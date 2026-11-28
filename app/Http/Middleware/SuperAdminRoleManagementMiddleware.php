@@ -12,11 +12,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SuperAdminRoleManagementMiddleware
 {
-    public function __construct(
-        protected ConstructionAuthorizationService $authz
-    ) {
-    }
-
     public function handle(Request $request, Closure $next): Response
     {
         $superAdmin = Auth::guard('superadmin')->user();
@@ -37,13 +32,15 @@ class SuperAdminRoleManagementMiddleware
             abort(403);
         }
 
+        $authz = app(ConstructionAuthorizationService::class);
+
         // Scoped company membership is required for non-SuperAdmin role management
-        if ($this->authz->resolveCompanyId($actor) === null) {
+        if ($authz->resolveCompanyId($actor) === null) {
             abort(403);
         }
 
         abort_unless(
-            $this->authz->hasAnyPermission($actor, [
+            $authz->hasAnyPermission($actor, [
                 'role.view',
                 'role.manage',
                 'role.create',
