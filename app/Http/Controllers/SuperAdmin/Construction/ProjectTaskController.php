@@ -17,6 +17,7 @@ use App\Models\SurveySubmission;
 use App\Models\SurveyVisit;
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\TaskManagementService;
 use App\Services\Construction\TaskMirrorSyncService;
@@ -1039,7 +1040,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
         return Redirect::back()->with('success', $msg);
     }
 
-    public function submitDraftDrawing(Request $request, Project $project): RedirectResponse
+    public function submitDraftDrawing(Request $request, Project $project, CadApprovalAssignmentService $cadApprovalAssignment): RedirectResponse
     {
         $actor = $this->constructionActor() ?? $request->user();
 
@@ -1054,8 +1055,8 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'scope_of_work' => ['nullable', 'string', 'max:5000'],
             'changes_made' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'dwg_file' => ['nullable', 'file', 'max:51200'],
-            'pdf_file' => ['nullable', 'file', 'max:51200'],
+            'dwg_file' => ['nullable', 'file', 'max:51200', \App\Services\Construction\ConstructionDocumentService::allowedDrawingFileRule()],
+            'pdf_file' => ['nullable', 'file', 'max:51200', \App\Services\Construction\ConstructionDocumentService::allowedDrawingFileRule()],
         ]);
 
         $draftingJob = null;
@@ -1079,9 +1080,10 @@ class ProjectTaskController extends Controller implements HasMiddleware
             );
         }
 
+        $documentService = app(\App\Services\Construction\ConstructionDocumentService::class);
         $dwgDoc = null;
         if ($request->hasFile('dwg_file')) {
-            $dwgDoc = app(\App\Services\Construction\ConstructionDocumentService::class)->storeDocument(
+            $dwgDoc = $documentService->storeDocument(
                 documentable: $draftingJob,
                 actor: $actor,
                 folder: 'construction/drawings/dwg',
@@ -1093,7 +1095,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
 
         $pdfDoc = null;
         if ($request->hasFile('pdf_file')) {
-            $pdfDoc = app(\App\Services\Construction\ConstructionDocumentService::class)->storeDocument(
+            $pdfDoc = $documentService->storeDocument(
                 documentable: $draftingJob,
                 actor: $actor,
                 folder: 'construction/drawings/pdf',
@@ -1115,6 +1117,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'drawing_no' => $validated['drawing_no'],
             'dwg_document_id' => $dwgDoc?->id,
             'pdf_document_id' => $pdfDoc?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDoc, $pdfDoc),
             'changes_made' => $validated['changes_made'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $actor instanceof Member ? $actor->id : null,
@@ -1122,7 +1125,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'status' => 'submitted',
         ]);
 
-        DrawingApproval::create([
+        $approval = DrawingApproval::create([
             'project_id' => $project->id,
             'drawing_revision_id' => $revision->id,
             'requested_by_type' => $actor ? $actor::class : null,
@@ -1130,6 +1133,8 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'requested_at' => now(),
             'decision' => 'pending',
         ]);
+
+        $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $actor);
 
         $jobUpdates = ['status' => 'submitted'];
         if ($request->filled('khasra_number')) {

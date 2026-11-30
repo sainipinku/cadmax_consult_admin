@@ -233,13 +233,13 @@ class CadApprovalAdminAssignmentFeatureTest extends TestCase
         ]);
     }
 
-    public function test_cad_submission_does_not_auto_assign_admin_and_only_company_admins_and_super_admins_can_assign(): void
+    public function test_cad_submission_auto_assigns_admin_and_only_company_admins_and_super_admins_can_assign(): void
     {
         $this->seedCorePermissionsAndRoles();
         $fixtureA = $this->createCompanyFixture('A');
         $fixtureB = $this->createCompanyFixture('B');
 
-        // 1. Draft person submits CAD drawing -> approval stays pending and UNASSIGNED (no auto-assign)
+        // 1. Draft person submits CAD drawing -> approval is pending and auto-assigned to a valid company admin
         $submitRes = $this->actingOnlyAs($fixtureA['draftsman'], 'admin')
             ->from(route('super.construction.projects.show', $fixtureA['project']->id))
             ->post(route('super.construction.projects.tasks-v2.submit-draft', $fixtureA['project']->id), [
@@ -255,8 +255,8 @@ class CadApprovalAdminAssignmentFeatureTest extends TestCase
         $approval = DrawingApproval::where('project_id', $fixtureA['project']->id)->latest('id')->first();
         $this->assertNotNull($approval);
         $this->assertSame('pending', $approval->decision);
-        $this->assertNull($approval->assigned_to_type, 'CAD approval must NOT auto-assign an admin on submission');
-        $this->assertNull($approval->assigned_to_id, 'CAD approval must NOT auto-assign an admin on submission');
+        $this->assertSame(Member::class, $approval->assigned_to_type, 'CAD approval must auto-assign an admin on Draft Person submission');
+        $this->assertContains((int) $approval->assigned_to_id, [$fixtureA['adminOne']->id, $fixtureA['adminTwo']->id]);
 
         // 2. SuperAdmin sees canAssignApprovalAdmin=true and ONLY Company A admins/superadmins in list
         $superShow = $this->actingOnlyAs($fixtureA['superAdmin'], 'superadmin')

@@ -10,6 +10,7 @@ use App\Models\DrawingApproval;
 use App\Models\DrawingRevision;
 use App\Models\SurveySubmission;
 use App\Models\Member;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionDocumentService;
 use Illuminate\Http\RedirectResponse;
@@ -181,7 +182,8 @@ class DraftingController extends Controller
         DraftingJob $draftingJob,
         Request $request,
         ConstructionActivityService $activityService,
-        ConstructionDocumentService $documentService
+        ConstructionDocumentService $documentService,
+        CadApprovalAssignmentService $cadApprovalAssignment
     ): RedirectResponse
     {
         $actor = $this->constructionActor();
@@ -189,8 +191,8 @@ class DraftingController extends Controller
 
         $validated = $request->validate([
             'notes' => ['nullable', 'string'],
-            'dwg_file' => ['nullable', 'file', 'max:51200'],
-            'pdf_file' => ['nullable', 'file', 'max:51200'],
+            'dwg_file' => ['nullable', 'file', 'max:51200', ConstructionDocumentService::allowedDrawingFileRule()],
+            'pdf_file' => ['nullable', 'file', 'max:51200', ConstructionDocumentService::allowedDrawingFileRule()],
             'dwg_file_name' => ['nullable', 'string', 'max:255'],
             'pdf_file_name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:draft,submitted'],
@@ -249,6 +251,7 @@ class DraftingController extends Controller
             'revision_no' => (int) $draftingJob->drawingRevisions()->max('revision_no') + 1,
             'dwg_document_id' => $dwgDocument?->id,
             'pdf_document_id' => $pdfDocument?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDocument, $pdfDocument),
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $actorMemberId,
             'uploaded_at' => now(),
@@ -256,7 +259,7 @@ class DraftingController extends Controller
         ]);
 
         if ($validated['status'] === 'submitted') {
-            DrawingApproval::create([
+            $approval = DrawingApproval::create([
                 'project_id' => $project->id,
                 'drawing_revision_id' => $revision->id,
                 'requested_by_type' => $actor ? $actor::class : null,
@@ -264,6 +267,8 @@ class DraftingController extends Controller
                 'requested_at' => now(),
                 'decision' => 'pending',
             ]);
+
+            $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $actor);
 
             $draftingJob->update(['status' => 'submitted']);
             $project->update(['current_stage' => 'drawing_approval_pending']);

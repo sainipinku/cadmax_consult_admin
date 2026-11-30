@@ -20,6 +20,7 @@ import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApp
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
+import { resolveDocumentUrl, isImageDocument } from "@/lib/constructionDocuments";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -1603,24 +1604,22 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                         onClick={() => setSelectedRoleFilter(option.key)}
                                         onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.04, y: -1 })}
                                         onMouseLeave={handleTaskPopLeave}
-                                        className={`et-filter-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors shadow-2xs ${
-                                            isSelected
-                                                ? isUnassignedPill
-                                                    ? "bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900"
-                                                    : "bg-indigo-600 text-white shadow-indigo-600/20 ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900"
-                                                : "bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:border-slate-800"
-                                        }`}
+                                        className={`et-filter-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors shadow-2xs ${isSelected
+                                            ? isUnassignedPill
+                                                ? "bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900"
+                                                : "bg-indigo-600 text-white shadow-indigo-600/20 ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900"
+                                            : "bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:border-slate-800"
+                                            }`}
                                     >
                                         <span className="text-xs leading-none">{option.icon}</span>
                                         <span>{option.label}</span>
                                         <span
-                                            className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                                                isSelected
-                                                    ? "bg-white/25 text-white"
-                                                    : option.count > 0
-                                                        ? "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                                                        : "bg-slate-100/60 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500"
-                                            }`}
+                                            className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${isSelected
+                                                ? "bg-white/25 text-white"
+                                                : option.count > 0
+                                                    ? "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                                                    : "bg-slate-100/60 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500"
+                                                }`}
                                         >
                                             {option.count}
                                         </span>
@@ -2527,13 +2526,11 @@ function TaskRow({
 
     const handleDraftSubmit = (e) => {
         e.preventDefault();
-        if (!draftUploadForm.data.dwg_file && !draftUploadForm.data.pdf_file) {
-            toast.error("Please upload at least a CAD (.DWG/.DXF) or PDF Drawing file.");
-            return;
-        }
         draftUploadForm.post(route("super.construction.projects.tasks-v2.submit-draft", project.id), {
             preserveScroll: true,
+            forceFormData: true,
             onSuccess: () => {
+                draftUploadForm.reset("dwg_file", "pdf_file", "changes_made");
                 setShowDraftUploadSection(false);
                 toast.success("CAD Drawing revision submitted successfully! Awaiting review.");
             },
@@ -2846,11 +2843,10 @@ function TaskRow({
                 data-et-index={taskIndex}
                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.014, y: -3 })}
                 onMouseLeave={(e) => onPopLeave?.(e)}
-                className={`et-task-card flex flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${
-                    isAssignedToCurrentUserPendingApproval
-                        ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
-                        : "border-slate-200/90 hover:border-indigo-300/80 hover:shadow-indigo-500/5 dark:border-slate-800 dark:hover:border-indigo-500/40"
-                }`}
+                className={`et-task-card flex flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${isAssignedToCurrentUserPendingApproval
+                    ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
+                    : "border-slate-200/90 hover:border-indigo-300/80 hover:shadow-indigo-500/5 dark:border-slate-800 dark:hover:border-indigo-500/40"
+                    }`}
             >
                 <div>
                     {/* 1. Compact Header: Task Code, Title, Badges & Administrative Actions */}
@@ -3087,8 +3083,8 @@ function TaskRow({
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
                                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xs transition-colors ${isDraftingAssigned
-                                        ? "border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
-                                        : "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500"
+                                    ? "border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+                                    : "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500"
                                     }`}
                                 title={isDraftingAssigned ? "Re-assign or transfer this task to another team member" : "Assign or transfer this task to a project team member"}
                             >
@@ -3899,10 +3895,23 @@ function TaskRow({
                                                 Submitted Drawing Revisions ({drawingRevisions.length})
                                             </p>
                                             {drawingRevisions.map((rev) => {
-                                                const dwgPath = rev.dwg_document?.file_path || rev.dwg_file_path || rev.dwg_url;
-                                                const pdfPath = rev.pdf_document?.file_path || rev.pdf_file_path || rev.pdf_url;
-                                                const dwgHref = dwgPath ? (String(dwgPath).startsWith("http") || String(dwgPath).startsWith("/") ? dwgPath : "/" + dwgPath) : null;
-                                                const pdfHref = pdfPath ? (String(pdfPath).startsWith("http") || String(pdfPath).startsWith("/") ? pdfPath : "/" + pdfPath) : null;
+                                                const dwgDoc = rev.dwg_document || rev.dwgDocument;
+                                                const pdfDoc = rev.pdf_document || rev.pdfDocument;
+                                                const dwgHref = resolveDocumentUrl(
+                                                    dwgDoc,
+                                                    rev.dwg_file_path || rev.dwg_url,
+                                                    "super.construction.documents.view"
+                                                );
+                                                const dwgDownloadHref = dwgDoc?.id
+                                                    ? route("super.construction.documents.download", dwgDoc.id)
+                                                    : dwgHref;
+                                                const pdfHref = resolveDocumentUrl(
+                                                    pdfDoc,
+                                                    rev.pdf_file_path || rev.pdf_url || (!dwgHref ? rev.preview_image_path : null),
+                                                    "super.construction.documents.view"
+                                                );
+                                                const dwgIsImage = isImageDocument(dwgDoc, dwgHref);
+                                                const pdfIsImage = isImageDocument(pdfDoc, pdfHref);
 
                                                 return (
                                                     <div
@@ -3931,15 +3940,40 @@ function TaskRow({
                                                         </div>
 
                                                         <div className="flex flex-wrap items-center gap-2">
-                                                            {dwgHref && (
+                                                            {dwgHref && dwgIsImage ? (
+                                                                <>
+                                                                    <a
+                                                                        href={dwgHref}
+                                                                        target="_blank"
+                                                                        rel="noreferrer noopener"
+                                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                                                                    >
+                                                                        <img
+                                                                            src={dwgHref}
+                                                                            alt={dwgDoc?.original_name || "CAD Preview"}
+                                                                            className="h-6 w-6 rounded object-cover border border-indigo-200"
+                                                                        />
+                                                                        <span>View CAD Image</span>
+                                                                    </a>
+                                                                    {dwgDownloadHref && (
+                                                                        <a
+                                                                            href={dwgDownloadHref}
+                                                                            download={dwgDoc?.original_name || true}
+                                                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                                                        >
+                                                                            📥 Download
+                                                                        </a>
+                                                                    )}
+                                                                </>
+                                                            ) : dwgDownloadHref && (
                                                                 <a
-                                                                    href={dwgHref}
+                                                                    href={dwgDownloadHref}
                                                                     target="_blank"
                                                                     rel="noreferrer noopener"
-                                                                    download
+                                                                    download={dwgDoc?.original_name || true}
                                                                     className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
                                                                 >
-                                                                    📥 Download DWG
+                                                                    📥 Download CAD File
                                                                 </a>
                                                             )}
                                                             {pdfHref && (
@@ -3949,7 +3983,7 @@ function TaskRow({
                                                                     rel="noreferrer noopener"
                                                                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
                                                                 >
-                                                                    📄 View PDF Sheet
+                                                                    {pdfIsImage ? "🖼️ View Sheet Image" : "📄 View PDF Sheet"}
                                                                 </a>
                                                             )}
                                                         </div>
@@ -3959,11 +3993,10 @@ function TaskRow({
 
                                             {/* Admin Drawing Approval Action Banner */}
                                             {!isCurrentUserDraftPerson && taskDraftingJob && (isDrawingSubmitted || isDrawingRevisionRequested) && (
-                                                <div className={`mt-3 rounded-xl border p-3.5 ${
-                                                    isAssignedToCurrentUserPendingApproval
-                                                        ? "cad-action-blink-border bg-rose-50/90 dark:bg-rose-950/35"
-                                                        : "border-amber-300 bg-amber-50/90 dark:border-amber-700 dark:bg-amber-950/40"
-                                                }`}>
+                                                <div className={`mt-3 rounded-xl border p-3.5 ${isAssignedToCurrentUserPendingApproval
+                                                    ? "cad-action-blink-border bg-rose-50/90 dark:bg-rose-950/35"
+                                                    : "border-amber-300 bg-amber-50/90 dark:border-amber-700 dark:bg-amber-950/40"
+                                                    }`}>
                                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                                         <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200">
                                                             {isAssignedToCurrentUserPendingApproval
@@ -4025,7 +4058,7 @@ function TaskRow({
                                         <form onSubmit={handleDraftSubmit} className="mt-4 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900">
                                             <h5 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                                 <span>📤</span>
-                                                <span>Submit CAD Drawing Files (DWG / PDF)</span>
+                                                <span>Submit CAD Drawing Files (DWG / PDF / Image)</span>
                                             </h5>
                                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                                 Upload your finished drawing files for admin approval. Once approved, the project will move to Construction Execution.
@@ -4119,26 +4152,35 @@ function TaskRow({
 
                                                 <div>
                                                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                                        CAD DWG / DXF File
+                                                        CAD DWG / DXF / Image File <span className="font-normal text-slate-400">(Optional)</span>
                                                     </label>
                                                     <input
                                                         type="file"
-                                                        accept=".dwg,.dxf,.zip"
-                                                        onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files[0])}
+                                                        accept=".dwg,.dxf,.zip,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic"
+                                                        onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files?.[0] || null)}
                                                         className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
                                                     />
+                                                    <p className="mt-1 text-[10px] text-slate-400">
+                                                        Optional — upload .DWG, .DXF, .ZIP archive, or image (.JPG, .PNG, .WEBP).
+                                                    </p>
+                                                    {draftUploadForm.errors?.dwg_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.dwg_file}</p>
+                                                    )}
                                                 </div>
 
                                                 <div>
                                                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                                        PDF Drawing Sheet / Print Preview
+                                                        PDF Drawing Sheet / Print Preview <span className="font-normal text-slate-400">(Optional)</span>
                                                     </label>
                                                     <input
                                                         type="file"
-                                                        accept=".pdf,image/*"
-                                                        onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files[0])}
+                                                        accept=".pdf,image/*,.jpg,.jpeg,.png,.webp,.gif"
+                                                        onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files?.[0] || null)}
                                                         className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-700 hover:file:bg-sky-100"
                                                     />
+                                                    {draftUploadForm.errors?.pdf_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.pdf_file}</p>
+                                                    )}
                                                 </div>
                                             </div>
 

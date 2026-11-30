@@ -12,6 +12,7 @@ use App\Models\ExecutionTask;
 use App\Models\Member;
 use App\Models\MemberRoleAssignment;
 use App\Models\Project;
+use App\Models\ProjectTeamMember;
 use App\Models\Role;
 use App\Models\SuperAdmin;
 use App\Models\SurveySubmission;
@@ -446,6 +447,121 @@ class CadApprovalAssignmentService
     }
 
     /**
+     * Resolve the default company/project Admin or Super Admin to auto-assign a pending CAD approval.
+     * Prioritizes active Admins assigned inside the project, then company Member Admins, then Super Admins.
+     *
+     * @return array{key: string, type: string, id: int, name: string, email: string, role_label: string, guard: string}|null
+     */
+    public function resolveDefaultApprovalAdmin(Project $project, ?Model $actor = null): ?array
+    {
+        $approvers = $this->getCompanyAdminApprovers($project);
+        if (empty($approvers)) {
+            return null;
+        }
+
+        $projectTeamMemberIds = ProjectTeamMember::query()
+            ->where('project_id', $project->id)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhereNotIn('status', ['inactive', 'removed', 'disabled', '0']);
+            })
+            ->pluck('member_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->all();
+
+        $projectScopedRoleMemberIds = MemberRoleAssignment::query()
+            ->where('project_id', $project->id)
+            ->where('status', 1)
+            ->pluck('member_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->all();
+
+        $projectInnerMemberIds = array_values(array_unique(array_merge(
+            $projectTeamMemberIds,
+            $projectScopedRoleMemberIds
+        )));
+
+        $scoreApprover = static function (array $approver) use ($project, $actor, $projectInnerMemberIds): int {
+            $isMember = $approver['type'] === Member::class;
+            $isProjectInner = $isMember && in_array((int) $approver['id'], $projectInnerMemberIds, true);
+            $isCreator = $project->created_by_type === $approver['type']
+                && (int) $project->created_by_id === (int) $approver['id'];
+            $isNotSubmitter = ! ($actor
+                && $approver['type'] === $actor::class
+                && (int) $approver['id'] === (int) $actor->getKey());
+
+            $tierScore = match (true) {
+                $isProjectInner => 400,
+                $isMember && $isCreator => 300,
+                $isMember => 200,
+                default => 100,
+            };
+
+            return $tierScore + ($isCreator ? 20 : 0) + ($isNotSubmitter ? 10 : 0);
+        };
+
+        usort($approvers, static function (array $a, array $b) use ($scoreApprover): int {
+            $scoreDiff = $scoreApprover($b) <=> $scoreApprover($a);
+            if ($scoreDiff !== 0) {
+                return $scoreDiff;
+            }
+
+            return ((int) $a['id']) <=> ((int) $b['id']);
+        });
+
+        return $approvers[0] ?? null;
+    }
+
+    /**
+     * Automatically assign a newly created pending CAD drawing approval to a project/company admin.
+     */
+    public function autoAssignPendingApproval(Project $project, DrawingApproval $approval, ?Model $actor = null): DrawingApproval
+    {
+        if (strtolower((string) $approval->decision) !== 'pending') {
+            return $approval;
+        }
+
+        if (! empty($approval->assigned_to_type) && ! empty($approval->assigned_to_id)) {
+            return $approval;
+        }
+
+        $target = $this->resolveDefaultApprovalAdmin($project, $actor);
+        if (! $target) {
+            return $approval;
+        }
+
+        $approval->forceFill([
+            'assigned_to_type' => $target['type'],
+            'assigned_to_id' => $target['id'],
+            'assigned_by_type' => $actor ? $actor::class : null,
+            'assigned_by_id' => $actor?->getKey(),
+            'assigned_at' => now(),
+        ])->save();
+
+        $this->activityService->log(
+            'drawing_approval',
+            'drawing_approval.auto_assigned_admin',
+            $actor,
+            $approval,
+            $project->company_id,
+            $project->id,
+            [
+                'drawing_revision_id' => $approval->drawing_revision_id,
+                'assigned_to_type' => $target['type'],
+                'assigned_to_id' => $target['id'],
+                'assigned_to_name' => $target['name'],
+                'assigned_to_role' => $target['role_label'],
+            ],
+            null,
+            "Auto-assigned CAD approval for review to {$target['name']} ({$target['role_label']})"
+        );
+
+        return $approval->fresh(['assignedTo', 'assignedBy', 'drawingRevision']);
+    }
+
+    /**
      * Resolve equivalent Member/SuperAdmin identities and allowed company IDs for an actor.
      *
      * @return array{
@@ -647,7 +763,7 @@ class CadApprovalAssignmentService
                     'revision_no' => $revision?->revision_no,
                     'drawing_no' => $revision?->drawing_no,
                     'drawing_type' => $revision?->drawing_type,
-                    'file_path' => $revision?->pdfDocument?->file_path ?? $revision?->dwgDocument?->file_path ?? null,
+                    'file_path' => $revision?->pdfDocument?->path ?? $revision?->dwgDocument?->path ?? $revision?->preview_image_path ?? null,
                     'assigned_at' => optional($approval->assigned_at)->toISOString(),
                     'assigned_by_name' => $approval->assignedBy?->name ?? null,
                     'requested_by_name' => $approval->requestedBy?->name ?? null,

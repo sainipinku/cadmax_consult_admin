@@ -29,6 +29,7 @@ use App\Models\VehicleLocationPing;
 use App\Models\DrawingRevision;
 use App\Models\DrawingApproval;
 use App\Models\Member;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionDocumentService;
@@ -923,7 +924,8 @@ return response()->json([
         DraftingJob $draftingJob,
         Request $request,
         ConstructionActivityService $activityService,
-        ConstructionDocumentService $documentService
+        ConstructionDocumentService $documentService,
+        CadApprovalAssignmentService $cadApprovalAssignment
     ) {
         $member = $request->user();
 
@@ -958,11 +960,13 @@ return response()->json([
                 'nullable',
                 'file',
                 'max:51200',
+                ConstructionDocumentService::allowedDrawingFileRule(),
             ],
             'pdf_file' => [
                 'nullable',
                 'file',
                 'max:51200',
+                ConstructionDocumentService::allowedDrawingFileRule(),
             ],
             'dwg_file_name' => [
                 'nullable',
@@ -1032,6 +1036,7 @@ return response()->json([
                     ->max('revision_no') + 1,
             'dwg_document_id' => $dwgDocument?->id,
             'pdf_document_id' => $pdfDocument?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDocument, $pdfDocument),
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $member->getKey(),
             'uploaded_at' => now(),
@@ -1046,6 +1051,8 @@ return response()->json([
             'requested_at' => now(),
             'decision' => 'pending',
         ]);
+
+        $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $member);
 
         $jobUpdates = ['status' => 'submitted'];
         if ($request->filled('khasra_number')) {

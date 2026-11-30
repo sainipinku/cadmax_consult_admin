@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useForm } from "@inertiajs/react";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
+import { resolveDocumentUrl, isImageDocument } from "@/lib/constructionDocuments";
 import {
     FaUserCheck,
     FaCheck,
@@ -204,31 +205,39 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                             <div>
                                 <p className="text-[11px] text-slate-400 font-medium">DWG & PDF Deliverables</p>
                                 <div className="mt-1 flex flex-wrap gap-2">
-                                    {latestRevision.dwg_document ? (
-                                        <a
-                                            href={`/storage/${latestRevision.dwg_document.path}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
-                                        >
-                                            <FaFileCode /> DWG File
-                                        </a>
-                                    ) : (
+                                    {latestRevision.dwg_document ? (() => {
+                                        const dwgUrl = resolveDocumentUrl(latestRevision.dwg_document, null);
+                                        const dwgImg = isImageDocument(latestRevision.dwg_document, dwgUrl);
+                                        return (
+                                            <a
+                                                href={dwgUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                            >
+                                                {dwgImg ? <FaImage /> : <FaFileCode />} {dwgImg ? "CAD Image" : "DWG File"}
+                                            </a>
+                                        );
+                                    })() : (
                                         <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                                            <FaFileCode /> DWG Ready
+                                            <FaFileCode /> CAD File (Optional)
                                         </span>
                                     )}
 
-                                    {latestRevision.pdf_document ? (
-                                        <a
-                                            href={`/storage/${latestRevision.pdf_document.path}`}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
-                                        >
-                                            <FaFilePdf /> PDF Drawing
-                                        </a>
-                                    ) : (
+                                    {latestRevision.pdf_document ? (() => {
+                                        const pdfUrl = resolveDocumentUrl(latestRevision.pdf_document, latestRevision.preview_image_path);
+                                        const pdfImg = isImageDocument(latestRevision.pdf_document, pdfUrl);
+                                        return (
+                                            <a
+                                                href={pdfUrl}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                                            >
+                                                {pdfImg ? <FaImage /> : <FaFilePdf />} {pdfImg ? "Sheet Image" : "PDF Drawing"}
+                                            </a>
+                                        );
+                                    })() : (
                                         <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
                                             <FaFilePdf /> PDF Ready
                                         </span>

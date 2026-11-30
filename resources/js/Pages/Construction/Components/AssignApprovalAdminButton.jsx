@@ -88,9 +88,9 @@ export default function AssignApprovalAdminButton({
                 type="button"
                 onClick={() => setOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 shadow-xs transition hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-900/50"
-                title={assignedName ? `Assigned to ${assignedName}` : "Assign an Admin or Super Admin to approve this CAD drawing"}
+                title={assignedName ? `Re-assign CAD approval (currently ${assignedName})` : "Re-assign CAD approval to a company Admin or Super Admin"}
             >
-                <span>{assignedName ? `Assigned: ${assignedName}` : "Assign to Admin"}</span>
+                <span>{assignedName ? `Re-assign (${assignedName})` : "Re-assign Admin"}</span>
             </button>
 
             <Modal show={open} maxWidth="md" onClose={() => setOpen(false)}>
@@ -98,7 +98,7 @@ export default function AssignApprovalAdminButton({
                     <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-800">
                         <div>
                             <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                                Assign CAD Approval to Admin
+                                {assignedName ? "Re-assign CAD Approval to Admin" : "Assign CAD Approval to Admin"}
                             </h3>
                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                 Select a company Admin or Super Admin to review and approve this submitted CAD drawing.
@@ -168,7 +168,7 @@ export default function AssignApprovalAdminButton({
                             disabled={form.processing || !form.data.assignee_key || adminsList.length === 0}
                             className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            {form.processing ? "Assigning..." : "Assign"}
+                            {form.processing ? "Assigning..." : assignedName ? "Re-assign Admin" : "Assign"}
                         </button>
                     </div>
                 </form>

@@ -1,4 +1,5 @@
 import Modal from "@/Components/Modal";
+import { resolveDocumentUrl, isImageDocument } from "@/lib/constructionDocuments";
 
 /**
  * Shared modal for reviewing and approving/requesting revisions on a submitted CAD drawing.
@@ -14,11 +15,16 @@ export default function CadReviewModal({
     }
 
     const latestRev = reviewTarget.latestRev || {};
-    const pdfPath =
-        latestRev?.pdf_document?.file_path ||
-        latestRev?.pdfDocument?.file_path ||
-        reviewTarget?.file_path ||
-        null;
+    const dwgDoc = latestRev?.dwg_document || latestRev?.dwgDocument;
+    const pdfDoc = latestRev?.pdf_document || latestRev?.pdfDocument;
+    const dwgPath = resolveDocumentUrl(dwgDoc, null);
+    const pdfPath = resolveDocumentUrl(
+        pdfDoc,
+        reviewTarget?.file_path || latestRev?.preview_image_path || null
+    );
+    const dwgIsImage = isImageDocument(dwgDoc, dwgPath);
+    const pdfIsImage = isImageDocument(pdfDoc, pdfPath);
+    const previewImg = (dwgIsImage && dwgPath) || (pdfIsImage && pdfPath) || null;
 
     return (
         <Modal show={Boolean(reviewTarget)} maxWidth="lg" onClose={onClose}>
@@ -57,20 +63,37 @@ export default function CadReviewModal({
                                     "-"}
                             </strong>
                         </div>
-                        {pdfPath && (
-                            <a
-                                href={
-                                    String(pdfPath).startsWith("/storage/")
-                                        ? pdfPath
-                                        : `/storage/${String(pdfPath).replace(/^\/+/, "")}`
-                                }
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-2 inline-block font-semibold text-indigo-600 underline"
-                            >
-                                Open CAD PDF
-                            </a>
+                        {previewImg && (
+                            <div className="mt-2">
+                                <img
+                                    src={previewImg}
+                                    alt={latestRev?.drawing_no || "CAD Preview"}
+                                    className="max-h-44 rounded-lg border border-slate-200 object-contain bg-white dark:border-slate-700"
+                                />
+                            </div>
                         )}
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                            {dwgPath && (
+                                <a
+                                    href={dwgPath}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-block font-semibold text-indigo-600 underline"
+                                >
+                                    {dwgIsImage ? "Open CAD Image" : "Download / Open CAD File"}
+                                </a>
+                            )}
+                            {pdfPath && (
+                                <a
+                                    href={pdfPath}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-block font-semibold text-indigo-600 underline"
+                                >
+                                    {pdfIsImage ? "Open Sheet Image" : "Open CAD PDF"}
+                                </a>
+                            )}
+                        </div>
                     </div>
 
                     <div>

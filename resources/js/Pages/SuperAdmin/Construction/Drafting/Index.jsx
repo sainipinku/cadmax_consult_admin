@@ -281,8 +281,18 @@ function RevisionFormCard({ job, routeName }) {
         >
             <h3 className="font-semibold text-slate-900 dark:text-white">Upload Revision</h3>
             <div className="mt-3 space-y-3">
-                <FileField form={form} name="dwg_file" label="DWG File" />
-                <FileField form={form} name="pdf_file" label="PDF File" />
+                <FileField
+                    form={form}
+                    name="dwg_file"
+                    label="CAD DWG / DXF / Image File (Optional)"
+                    accept=".dwg,.dxf,.zip,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic"
+                />
+                <FileField
+                    form={form}
+                    name="pdf_file"
+                    label="PDF Drawing / Image Preview (Optional)"
+                    accept=".pdf,image/*,.jpg,.jpeg,.png,.webp,.gif"
+                />
                 <TextAreaField form={form} name="notes" label="Revision Notes" rows={4} />
                 <SelectField form={form} name="status" label="Revision Status" options={[
                     { value: "draft", label: "Save as Draft" },
@@ -413,12 +423,13 @@ function SelectField({ form, name, label, options, onChange }) {
     );
 }
 
-function FileField({ form, name, label }) {
+function FileField({ form, name, label, accept }) {
     return (
         <div>
             <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200">{label}</label>
             <input
                 type="file"
+                accept={accept}
                 onChange={(e) => form.setData(name, e.target.files?.[0] || null)}
                 className="w-full rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
