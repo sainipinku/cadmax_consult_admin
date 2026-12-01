@@ -5,6 +5,7 @@ namespace App\Services\Construction;
 use App\Models\AttendanceRecord;
 use App\Models\DailyProgressItem;
 use App\Models\DailyProgressReport;
+use App\Models\DraftingJob;
 use App\Models\ExecutionPlan;
 use App\Models\ExecutionTask;
 use App\Models\ExecutionTaskAssignee;
@@ -13,6 +14,7 @@ use App\Models\ProjectTeamMember;
 use App\Models\Company;
 use App\Models\ConstructionRole;
 use App\Models\Member;
+use App\Models\MemberRoleAssignment;
 use App\Models\SuperAdmin;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
@@ -663,5 +665,205 @@ class ConstructionExecutionService
         $trimmed = trim((string) $role);
 
         return $trimmed !== '' ? $trimmed : null;
+    }
+
+    /**
+     * Resolve a valid, existing project for mobile attendance check-in.
+     * Ignores stale/nonexistent project IDs and filters all fallbacks against active projects.
+     *
+     * @param  array<int, int>  $accessibleProjectIds
+     * @return array{project: ?Project, error: ?string, error_code: ?string, status: int}
+     */
+    public function resolveCheckInProjectForMember(
+        Member $member,
+        mixed $requestedProjectId = null,
+        array $accessibleProjectIds = []
+    ): array {
+        $companyIds = $this->resolveMemberCompanyIds($member);
+        $validAccessibleIds = $this->filterExistingProjectIds($accessibleProjectIds);
+
+        if (is_numeric($requestedProjectId) && (int) $requestedProjectId > 0) {
+            $requestedProject = Project::query()->find((int) $requestedProjectId);
+            if ($requestedProject) {
+                $isAuthorized = $companyIds === []
+                    || in_array((int) $requestedProject->company_id, $companyIds, true)
+                    || $this->memberBelongsToProjectCompany($requestedProject, (int) $member->getKey())
+                    || in_array((int) $requestedProject->id, $validAccessibleIds, true);
+
+                if (!$isAuthorized) {
+                    return [
+                        'project' => null,
+                        'error' => 'You do not have access to the selected project.',
+                        'error_code' => 'PROJECT_ACCESS_DENIED',
+                        'status' => 403,
+                    ];
+                }
+
+                return [
+                    'project' => $requestedProject,
+                    'error' => null,
+                    'error_code' => null,
+                    'status' => 200,
+                ];
+            }
+        }
+
+        $activeProjectsSubquery = Project::query()->select('id');
+
+        $teamProjectId = ProjectTeamMember::query()
+            ->where('member_id', $member->getKey())
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhereNotIn('status', ['inactive', 'removed', 'disabled', '0']);
+            })
+            ->whereIn('project_id', $activeProjectsSubquery)
+            ->orderByDesc('is_primary')
+            ->orderByDesc('id')
+            ->value('project_id');
+
+        if ($teamProjectId && ($project = Project::find((int) $teamProjectId))) {
+            return ['project' => $project, 'error' => null, 'error_code' => null, 'status' => 200];
+        }
+
+        $roleProjectId = MemberRoleAssignment::query()
+            ->where('member_id', $member->getKey())
+            ->where('status', 1)
+            ->whereNotNull('project_id')
+            ->whereIn('project_id', Project::query()->select('id'))
+            ->orderByDesc('id')
+            ->value('project_id');
+
+        if ($roleProjectId && ($project = Project::find((int) $roleProjectId))) {
+            return ['project' => $project, 'error' => null, 'error_code' => null, 'status' => 200];
+        }
+
+        $draftingProjectId = DraftingJob::query()
+            ->where('assigned_to_member_id', $member->getKey())
+            ->whereIn('project_id', Project::query()->select('id'))
+            ->orderByDesc('id')
+            ->value('project_id');
+
+        if ($draftingProjectId && ($project = Project::find((int) $draftingProjectId))) {
+            return ['project' => $project, 'error' => null, 'error_code' => null, 'status' => 200];
+        }
+
+        if ($validAccessibleIds !== [] && ($project = Project::find($validAccessibleIds[0]))) {
+            return ['project' => $project, 'error' => null, 'error_code' => null, 'status' => 200];
+        }
+
+        if ($companyIds !== []) {
+            $companyProject = Project::query()
+                ->whereIn('company_id', $companyIds)
+                ->orderBy('id')
+                ->first();
+
+            if ($companyProject) {
+                return ['project' => $companyProject, 'error' => null, 'error_code' => null, 'status' => 200];
+            }
+
+            return [
+                'project' => null,
+                'error' => 'No active project found to record check-in. Please ask an admin to create or assign a project first.',
+                'error_code' => 'NO_ACTIVE_PROJECT_FOR_CHECKIN',
+                'status' => 422,
+            ];
+        }
+
+        $fallbackProject = Project::query()->orderBy('id')->first();
+        if ($fallbackProject) {
+            return ['project' => $fallbackProject, 'error' => null, 'error_code' => null, 'status' => 200];
+        }
+
+        return [
+            'project' => null,
+            'error' => 'No active project found to record check-in. Please ask an admin to create or assign a project first.',
+            'error_code' => 'NO_ACTIVE_PROJECT_FOR_CHECKIN',
+            'status' => 422,
+        ];
+    }
+
+    /**
+     * Validate that an optional execution_task_id exists and belongs to the check-in project.
+     */
+    public function resolveValidExecutionTaskId(int $projectId, mixed $executionTaskId): ?int
+    {
+        if (!is_numeric($executionTaskId) || (int) $executionTaskId <= 0) {
+            return null;
+        }
+
+        $exists = ExecutionTask::query()
+            ->where('id', (int) $executionTaskId)
+            ->where('project_id', $projectId)
+            ->exists();
+
+        return $exists ? (int) $executionTaskId : null;
+    }
+
+    /**
+     * @param  array<int, mixed>  $candidateIds
+     * @return array<int, int>
+     */
+    private function filterExistingProjectIds(array $candidateIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $candidateIds))));
+        if ($ids === []) {
+            return [];
+        }
+
+        return Project::query()
+            ->whereIn('id', $ids)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Resolve company IDs associated with a Member via direct link, creator, company name, or active roles.
+     *
+     * @return array<int, int>
+     */
+    private function resolveMemberCompanyIds(Member $member): array
+    {
+        $companyIds = [];
+
+        if (!empty($member->company_id)) {
+            $companyIds[] = (int) $member->company_id;
+        }
+
+        if ($member->created_by) {
+            $creatorCompanyId = SuperAdmin::where('id', $member->created_by)->value('company_id');
+            if ($creatorCompanyId) {
+                $companyIds[] = (int) $creatorCompanyId;
+            }
+        }
+
+        if (!empty($member->company_name)) {
+            $matched = Company::query()
+                ->where('name', $member->company_name)
+                ->orWhere('legal_name', $member->company_name)
+                ->pluck('id')
+                ->all();
+            foreach ($matched as $cid) {
+                $companyIds[] = (int) $cid;
+            }
+        }
+
+        $roleCompanyIds = MemberRoleAssignment::query()
+            ->where('construction_member_role_assignments.member_id', $member->getKey())
+            ->where('construction_member_role_assignments.status', 1)
+            ->join('construction_roles', 'construction_roles.id', '=', 'construction_member_role_assignments.role_id')
+            ->where('construction_roles.status', 'active')
+            ->whereNull('construction_roles.deleted_at')
+            ->whereNotNull('construction_roles.company_id')
+            ->pluck('construction_roles.company_id')
+            ->all();
+
+        foreach ($roleCompanyIds as $cid) {
+            $companyIds[] = (int) $cid;
+        }
+
+        return array_values(array_unique(array_filter($companyIds)));
     }
 }

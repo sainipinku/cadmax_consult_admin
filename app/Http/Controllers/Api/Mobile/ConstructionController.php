@@ -1175,18 +1175,24 @@ return response()->json([
             ]);
         }
 
-        $projectId = $request->input('project_id');
-        if (!$projectId) {
-            $projectId = ProjectTeamMember::where('member_id', $member->getKey())
-                ->where(function ($q) {
-                    $q->whereNull('status')->orWhere('status', '!=', 'inactive');
-                })
-                ->value('project_id')
-                ?? Project::where('company_id', $member->company_id)->value('id')
-                ?? Project::value('id');
+        $resolution = $executionService->resolveCheckInProjectForMember(
+            $member,
+            $request->input('project_id')
+        );
+
+        if (!$resolution['project']) {
+            return response()->json([
+                'success' => false,
+                'message' => $resolution['error'],
+                'error_code' => $resolution['error_code'],
+            ], $resolution['status']);
         }
 
-        $project = Project::findOrFail($projectId);
+        $project = $resolution['project'];
+        $executionTaskId = $executionService->resolveValidExecutionTaskId(
+            $project->id,
+            $request->input('execution_task_id')
+        );
 
         $lat = $request->input('check_in_latitude', $request->input('latitude'));
         $lng = $request->input('check_in_longitude', $request->input('longitude'));
@@ -1196,7 +1202,7 @@ return response()->json([
 
         $validated = [
             'project_id' => $project->id,
-            'execution_task_id' => $request->input('execution_task_id'),
+            'execution_task_id' => $executionTaskId,
             'attendance_date' => $attendanceDate,
             'check_in_latitude' => is_numeric($lat) ? $lat : null,
             'check_in_longitude' => is_numeric($lng) ? $lng : null,

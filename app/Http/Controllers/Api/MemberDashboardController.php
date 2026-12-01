@@ -36,6 +36,7 @@ use App\Models\TaskChecklist;
 use App\Models\TaskAssignment;
 use App\Models\VehicleAssignment;
 use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\Construction\ConstructionExecutionService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskMirrorSyncService;
 use App\Support\Construction\SurveyStatus;
@@ -139,7 +140,16 @@ class MemberDashboardController extends Controller
             $viaDraftingJob,
             $viaSurveyPlan
         );
-        return array_values(array_unique(array_map('intval', $merged)));
+        $ids = array_values(array_unique(array_filter(array_map('intval', $merged))));
+        if ($ids === []) {
+            return [];
+        }
+
+        return Project::whereIn('id', $ids)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->values()
+            ->all();
     }
 
     private function adminTaskProjectIds(Member $member, array $projectIds): array
@@ -3292,51 +3302,35 @@ $completed = SurveyPlan::whereHas(
                 'check_out_at' => now(),
             ]);
 
-        $projectId = $request->input('project_id');
-        if (!$projectId) {
-            $projectId = ProjectTeamMember::where('member_id', $member->id)
-                ->where(function ($q) {
-                    $q->whereNull('status')->orWhere('status', '!=', 'inactive');
-                })
-                ->value('project_id');
+        $executionService = app(ConstructionExecutionService::class);
+        $accessible = $this->accessibleProjectIds($member);
+        $resolution = $executionService->resolveCheckInProjectForMember(
+            $member,
+            $request->input('project_id'),
+            $accessible
+        );
+
+        if (!$resolution['project']) {
+            return response()->json([
+                'success' => false,
+                'message' => $resolution['error'],
+                'error_code' => $resolution['error_code'],
+            ], $resolution['status']);
         }
-        if (!$projectId) {
-            $projectId = MemberRoleAssignment::where('member_id', $member->id)
-                ->where('status', 1)
-                ->whereNotNull('project_id')
-                ->value('project_id');
-        }
-        if (!$projectId) {
-            $accessible = $this->accessibleProjectIds($member);
-            if (!empty($accessible)) {
-                $projectId = $accessible[0];
-            }
-        }
-        if (!$projectId) {
-            $companyId = !empty($member->company_id) ? (int) $member->company_id : null;
-            if (!$companyId && $member->created_by) {
-                $creator = SuperAdmin::find($member->created_by);
-                if ($creator && $creator->company_id) {
-                    $companyId = (int) $creator->company_id;
-                }
-            }
-            if (!$companyId && !empty($member->company_name)) {
-                $companyId = Company::where('name', $member->company_name)->orWhere('legal_name', $member->company_name)->value('id');
-            }
-            if ($companyId) {
-                $projectId = Project::where('company_id', $companyId)->value('id');
-            }
-        }
-        if (!$projectId) {
-            $projectId = Project::value('id');
-        }
+
+        $project = $resolution['project'];
+        $projectId = $project->id;
+        $executionTaskId = $executionService->resolveValidExecutionTaskId(
+            $projectId,
+            $request->input('execution_task_id')
+        );
 
         $notes = $request->input('notes', $request->input('check_in_notes'));
         $attendanceType = $request->input('attendance_type', 'present');
 
         $attendanceData = [
             'project_id' => $projectId,
-            'execution_task_id' => $request->input('execution_task_id'),
+            'execution_task_id' => $executionTaskId,
             'check_in_at' => now(),
             'attendance_type' => $attendanceType,
             'notes' => $notes,
@@ -3370,6 +3364,7 @@ $completed = SurveyPlan::whereHas(
             action: 'check_in',
             actor: $member,
             reference: $attendance,
+            companyId: $project->company_id,
             projectId: $attendance->project_id,
             description: "{$member->name} checked in for attendance" . ($notes ? ": {$notes}" : ''),
             meta: [
