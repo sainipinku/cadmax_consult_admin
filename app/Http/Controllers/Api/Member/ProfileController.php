@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @tags Member Profile
@@ -96,9 +97,10 @@ class ProfileController extends Controller
      *
      * @tags Member Profile
      * @param Request $request
+     * @param GeocodingService $geocodingService
      * @return \Illuminate\Http\JsonResponse
      */
-    public function update(Request $request)
+    public function update(Request $request, GeocodingService $geocodingService)
     {
         $member = $request->user();
 
