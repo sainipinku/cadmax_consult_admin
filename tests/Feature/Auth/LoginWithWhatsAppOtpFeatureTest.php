@@ -10,6 +10,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -275,5 +276,29 @@ class LoginWithWhatsAppOtpFeatureTest extends TestCase
         ])->assertStatus(201);
 
         Http::assertNothingSent();
+    }
+
+    public function test_send_otp_logs_error_when_whatsapp_config_is_missing_or_meta_fails(): void
+    {
+        $phone = '77' . random_int(10000000, 99999999);
+        $member = $this->createMember($phone);
+
+        Config::set('services.whatsapp.token', '');
+
+        Log::spy();
+
+        $this->postJson('/api/auth/send-otp', [
+            'phone' => $phone,
+        ])->assertStatus(502)
+            ->assertJson([
+                'success' => false,
+                'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
+            ]);
+
+        Log::shouldHaveReceived('error')->atLeast()->once();
+
+        $member->refresh();
+        $this->assertNull($member->otp);
+        $this->assertNull($member->otp_expire);
     }
 }

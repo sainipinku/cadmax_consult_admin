@@ -15,6 +15,7 @@ use App\Support\IndianPhoneNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -360,18 +361,8 @@ class AuthController extends Controller
             'otp_expire' => now()->addMinutes(5),
         ])->save();
 
-        try {
-            $whatsAppOtpService->sendOtp($whatsappPhone, $otp);
-        } catch (WhatsAppSendException) {
-            $member->forceFill([
-                'otp' => null,
-                'otp_expire' => null,
-            ])->save();
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
-            ], 502);
+        if ($failedResponse = $this->dispatchOtpViaWhatsApp($member, $whatsappPhone, $otp, $whatsAppOtpService)) {
+            return $failedResponse;
         }
 
         return response()->json([
@@ -379,6 +370,72 @@ class AuthController extends Controller
             'message' => 'OTP sent successfully on WhatsApp.',
             'expires_in' => 300,
         ]);
+    }
+
+    /**
+     * Dispatch a generated OTP via WhatsApp and log delivery failures without exposing OTP secrets.
+     */
+    protected function dispatchOtpViaWhatsApp(
+        Member $member,
+        string $whatsappPhone,
+        string $otp,
+        WhatsAppOtpService $whatsAppOtpService
+    ): ?\Illuminate\Http\JsonResponse {
+        try {
+            $whatsAppOtpService->sendOtp($whatsappPhone, $otp);
+
+            return null;
+        } catch (WhatsAppSendException $e) {
+            return $this->failWhatsAppOtpDelivery($member, 'auth.send_otp.whatsapp_failed', [
+                'member_id' => $member->id,
+                'phone_masked' => $this->maskPhone($whatsappPhone),
+                'http_status' => $e->httpStatus(),
+                'meta_code' => $e->metaCode(),
+                'fbtrace_id' => $e->fbTraceId(),
+                'error' => $e->getMessage(),
+            ]);
+        } catch (\Throwable $e) {
+            return $this->failWhatsAppOtpDelivery($member, 'auth.send_otp.unexpected_error', [
+                'member_id' => $member->id,
+                'phone_masked' => $this->maskPhone($whatsappPhone),
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Log OTP delivery failure, clear the pending OTP from the member record, and return HTTP 502.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function failWhatsAppOtpDelivery(Member $member, string $event, array $context): \Illuminate\Http\JsonResponse
+    {
+        Log::error($event, $context);
+
+        $member->forceFill([
+            'otp' => null,
+            'otp_expire' => null,
+        ])->save();
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
+        ], 502);
+    }
+
+    private function maskPhone(string $phone): string
+    {
+        $length = strlen($phone);
+        if ($length <= 4) {
+            return str_repeat('*', $length);
+        }
+
+        if ($length <= 6) {
+            return substr($phone, 0, 1) . str_repeat('*', $length - 3) . substr($phone, -2);
+        }
+
+        return substr($phone, 0, 2) . str_repeat('*', $length - 6) . substr($phone, -4);
     }
 
     /**

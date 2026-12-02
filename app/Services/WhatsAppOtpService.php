@@ -36,7 +36,18 @@ class WhatsAppOtpService
         $template = trim((string) ($config['otp_template'] ?? ''));
         $language = trim((string) ($config['otp_lang'] ?? 'en_US')) ?: 'en_US';
 
-        if ($version === '' || $phoneNumberId === '' || $token === '' || $template === '') {
+        $missingKeys = array_keys(array_filter([
+            'version' => $version,
+            'phone_number_id' => $phoneNumberId,
+            'token' => $token,
+            'otp_template' => $template,
+        ], static fn (string $value): bool => $value === ''));
+
+        if ($missingKeys !== []) {
+            Log::error('whatsapp.otp.misconfigured', [
+                'missing_keys' => $missingKeys,
+            ]);
+
             throw new WhatsAppSendException(
                 null,
                 502,
@@ -103,6 +114,10 @@ class WhatsAppOtpService
 
         $messageId = $response->json('messages.0.id');
         if (! is_string($messageId) || trim($messageId) === '') {
+            Log::error('whatsapp.otp.missing_message_id', [
+                'status' => $response->status(),
+            ]);
+
             throw new WhatsAppSendException(null, $response->status(), null, 'Missing WhatsApp message ID in response.');
         }
 
