@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Project;
 use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -72,9 +73,13 @@ class HandleInertiaRequests extends Middleware
 
         $userAvailableRoles = [];
         $activeRole = null;
+        $constructionPermissions = [];
+        $genericPermissions = [];
+        $mergedPermissions = [];
 
         if ($user) {
             if ($user instanceof \App\Models\Member) {
+                $user->loadMissing(['employee', 'roleAssignments']);
                 $slugs = $user->assigned_roles ?? [];
                 $names = $user->assigned_role_names ?? [];
 
@@ -99,13 +104,23 @@ class HandleInertiaRequests extends Middleware
                 }
             } elseif ($user instanceof \App\Models\SuperAdmin) {
                 $slugs = $user->roles ?? [];
-                if (is_array($slugs)) {
+                if (is_array($slugs) && !empty($slugs)) {
+                    $cRolesCatalog = ReferenceCatalogCache::instance()->constructionRoles();
                     foreach ($slugs as $s) {
-                        $cRole = \App\Models\ConstructionRole::where('slug', $s)->orWhere('name', $s)->first();
+                        $normS = strtolower(trim((string) $s));
+                        $cRole = $cRolesCatalog['by_slug'][$normS] ?? null;
+                        if ($cRole === null) {
+                            foreach (($cRolesCatalog['by_id'] ?? []) as $candidate) {
+                                if (strcasecmp((string) ($candidate['name'] ?? ''), (string) $s) === 0) {
+                                    $cRole = $candidate;
+                                    break;
+                                }
+                            }
+                        }
                         $userAvailableRoles[] = [
                             'id' => $s,
                             'slug' => $s,
-                            'name' => $cRole?->name ?? ucfirst(str_replace('_', ' ', $s)),
+                            'name' => $cRole['name'] ?? ucfirst(str_replace('_', ' ', (string) $s)),
                         ];
                     }
                 }
@@ -122,38 +137,39 @@ class HandleInertiaRequests extends Middleware
                 }
             }
 
-            if ($activeRole && !empty($activeRole['slug'])) {
+            if ($activeRole && !empty($activeRole['slug']) && $request->session()->get('active_role') !== $activeRole['slug']) {
                 session(['active_role' => $activeRole['slug']]);
             }
-        }
 
-        $constructionPermissions = $constructionAuthorization->permissionsFor($user);
-        $genericPermissions = [];
+            $constructionPermissions = $constructionAuthorization->permissionsFor($user);
 
-        $isRestrictedRole = $activeRole && !in_array($activeRole['slug'] ?? '', ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin']);
-        if (!$isRestrictedRole && $user && method_exists($user, 'getAllPermissions')) {
-            $genericPermissions = $user->getAllPermissions()->pluck('name')->all();
-        }
+            $isRestrictedRole = $activeRole && !in_array($activeRole['slug'] ?? '', ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin']);
+            if (!$isRestrictedRole && method_exists($user, 'getAllPermissions')) {
+                $genericPermissions = $user->getAllPermissions()->pluck('name')->all();
+            }
 
-        $mergedPermissions = collect($genericPermissions)
-            ->merge($constructionPermissions)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+            $mergedPermissions = collect($genericPermissions)
+                ->merge($constructionPermissions)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
 
-        try {
-            \Illuminate\Support\Facades\Log::info('[HandleInertiaRequests Middleware Shared Data]', [
-                'user_id' => $user?->id,
-                'user_name' => $user?->name,
-                'guard' => $guard,
-                'is_impersonating' => !empty($request->session()->get('impersonator')),
-                'construction_permissions_count' => count($constructionPermissions),
-                'merged_permissions_count' => count($mergedPermissions),
-                'sample_permissions' => array_slice($mergedPermissions, 0, 10),
-            ]);
-        } catch (\Throwable $e) {
-            // Fail-safe
+            if (config('app.debug') && env('INERTIA_DEBUG_LOG', false)) {
+                try {
+                    \Illuminate\Support\Facades\Log::info('[HandleInertiaRequests Middleware Shared Data]', [
+                        'user_id' => $user?->id,
+                        'user_name' => $user?->name,
+                        'guard' => $guard,
+                        'is_impersonating' => !empty($request->session()->get('impersonator')),
+                        'construction_permissions_count' => count($constructionPermissions),
+                        'merged_permissions_count' => count($mergedPermissions),
+                        'sample_permissions' => array_slice($mergedPermissions, 0, 10),
+                    ]);
+                } catch (\Throwable $e) {
+                    // Fail-safe
+                }
+            }
         }
 
         // Resolve the current project from the route (e.g. project show page)
@@ -165,7 +181,7 @@ class HandleInertiaRequests extends Middleware
         $routeProjectParam = $route ? $route->parameter('project') : null;
 
         if ($routeProjectParam instanceof Project) {
-            $currentProject = $routeProjectParam->load('client', 'company');
+            $currentProject = $routeProjectParam->loadMissing('client', 'company');
         } elseif ($routeProjectParam) {
             $currentProject = Project::with('client', 'company')
                 ->find($routeProjectParam);
@@ -178,9 +194,11 @@ class HandleInertiaRequests extends Middleware
 
         $impersonator = $request->session()->get('impersonator');
         $isImpersonating = !empty($impersonator);
-        $companyName = $user instanceof \App\Models\SuperAdmin && (int) $user->id !== 1
-            ? $user->company?->name
-            : null;
+        $companyName = null;
+        if ($user instanceof \App\Models\SuperAdmin && (int) $user->id !== 1 && $user->company_id) {
+            $companyName = ReferenceCatalogCache::instance()->companyNamesById()[(int) $user->company_id]
+                ?? $user->company?->name;
+        }
 
         $deleteApprovalRequestsMap = [];
         $pendingAssignedCadApprovals = [];
@@ -195,20 +213,8 @@ class HandleInertiaRequests extends Middleware
                 \Illuminate\Support\Facades\Log::warning('Pending CAD approvals share failed: ' . $e->getMessage());
                 $pendingAssignedCadApprovals = [];
             }
-        }
 
-        if ($user) {
-            $approvalReqs = \App\Models\ActionApprovalRequest::where('action', 'delete')->get();
-            foreach ($approvalReqs as $req) {
-                $statusVal = (int) $req->status;
-                $resType = strtolower($req->resource_type);
-                $resId = (string) $req->resource_id;
-                $deleteApprovalRequestsMap["{$resType}_{$resId}"] = [
-                    'id' => $req->id,
-                    'uuid' => $req->uuid,
-                    'status' => $statusVal,
-                ];
-            }
+            $deleteApprovalRequestsMap = ReferenceCatalogCache::instance()->deleteApprovalRequestsMap();
         }
 
         return array_merge(parent::share($request), [

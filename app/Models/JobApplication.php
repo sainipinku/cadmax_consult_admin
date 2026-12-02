@@ -92,7 +92,7 @@ class JobApplication extends Model
                     return Storage::disk('public')->url($diskRelativePath);
                 }
 
-                if (!empty($this->candidate_id)) {
+                if (!empty($this->candidate_id) && $this->relationLoaded('candidate')) {
                     $candidate = $this->candidate;
                     if ($candidate && !empty($candidate->uuid)) {
                         $folder = 'member-resumes/' . $candidate->uuid;
@@ -101,13 +101,6 @@ class JobApplication extends Model
                         $candidatePath = $folder . '/' . $filename;
                         if (Storage::disk('public')->exists($candidatePath)) {
                             return Storage::disk('public')->url($candidatePath);
-                        }
-
-                        if (!Str::startsWith($diskRelativePath, 'generated-resumes/')) {
-                            $files = Storage::disk('public')->files($folder);
-                            if (!empty($files)) {
-                                return Storage::disk('public')->url($files[0]);
-                            }
                         }
                     }
                 }

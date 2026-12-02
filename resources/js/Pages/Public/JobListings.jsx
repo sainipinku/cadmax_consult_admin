@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import { Briefcase, ArrowRight, Clock, MapPin, DollarSign, Bookmark, BookmarkCheck } from 'lucide-react';
 import { ThemeProvider } from '@/Contexts/ThemeContext';
 import { useTheme } from '@/Contexts/ThemeContext';
@@ -392,7 +392,7 @@ const JobDetailsModal = ({ job, isOpen, onClose, hasApplied, onApply }) => {
     );
 };
 
-function PublicJobListingsContent({ auth, jobs, filters = {} }) {
+function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters = {} }) {
     const [selectedJob, setSelectedJob] = useState(null);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const { isDark } = useTheme();
@@ -403,11 +403,44 @@ function PublicJobListingsContent({ auth, jobs, filters = {} }) {
     const isAuthenticated = !!auth?.user;
     const [savedJobs, setSavedJobs] = useState([]);
 
+    const lastServerFilterRef = useRef(JSON.stringify({
+        search: (filters.search ?? '').trim(),
+        job_type: filters.job_type ?? '',
+        location: (filters.location ?? '').trim(),
+    }));
+
     useEffect(() => {
         setSearchQuery(filters.search ?? '');
         setSelectedType(filters.job_type ?? '');
         setSelectedLocation(filters.location ?? '');
     }, [filters.job_type, filters.location, filters.search]);
+
+    useEffect(() => {
+        const nextFilters = {
+            search: searchQuery.trim(),
+            job_type: selectedType,
+            location: selectedLocation.trim(),
+        };
+        const serialized = JSON.stringify(nextFilters);
+        if (serialized === lastServerFilterRef.current) {
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            lastServerFilterRef.current = serialized;
+            const query = {};
+            if (nextFilters.search) query.search = nextFilters.search;
+            if (nextFilters.job_type) query.job_type = nextFilters.job_type;
+            if (nextFilters.location) query.location = nextFilters.location;
+            router.get(route('jobs.index'), query, {
+                preserveState: true,
+                preserveScroll: true,
+                replace: true,
+            });
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [searchQuery, selectedType, selectedLocation]);
 
     // Filter jobs based on search and filters
     useEffect(() => {
@@ -441,6 +474,22 @@ function PublicJobListingsContent({ auth, jobs, filters = {} }) {
 
     // Get unique locations from jobs
     const jobTypes = ['Full Time', 'Part Time', 'Contract', 'Internship', 'Freelance', 'Remote'];
+
+    const handlePageChange = (page) => {
+        if (!jobsPagination || page < 1 || page > jobsPagination.last_page || page === jobsPagination.current_page) {
+            return;
+        }
+
+        const query = { page };
+        if (searchQuery) query.search = searchQuery;
+        if (selectedType) query.job_type = selectedType;
+        if (selectedLocation) query.location = selectedLocation;
+
+        router.get(route('jobs.index'), query, {
+            preserveState: true,
+            preserveScroll: false,
+        });
+    };
 
     const handleViewDetails = (job) => {
         setSelectedJob(job);
@@ -480,7 +529,7 @@ function PublicJobListingsContent({ auth, jobs, filters = {} }) {
 
     return (
         <>
-            <Head title="Browse Jobs - ATS" />
+            <Head title="Browse Jobs - TrackMySurvey" />
             <HomepageLayout>
                 <div className={`min-h-screen ${bgColor}`}>
                 {/* Header */}
@@ -635,6 +684,46 @@ function PublicJobListingsContent({ auth, jobs, filters = {} }) {
                                     savedJobs={savedJobs}
                                 />
                             ))}
+                        </div>
+                    )}
+                    {jobsPagination && jobsPagination.last_page > 1 && (
+                        <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-gray-200 dark:border-gray-700 pt-6 text-sm text-gray-600 dark:text-gray-300">
+                            <div>
+                                Showing{' '}
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                    {jobsPagination.from ?? 0}
+                                </span>
+                                {' - '}
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                    {jobsPagination.to ?? 0}
+                                </span>
+                                {' of '}
+                                <span className="font-semibold text-gray-900 dark:text-white">
+                                    {jobsPagination.total ?? 0}
+                                </span>{' '}
+                                jobs
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={jobsPagination.current_page <= 1}
+                                    onClick={() => handlePageChange(jobsPagination.current_page - 1)}
+                                    className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                >
+                                    Previous
+                                </button>
+                                <span className="px-3 font-medium">
+                                    Page {jobsPagination.current_page} of {jobsPagination.last_page}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={jobsPagination.current_page >= jobsPagination.last_page}
+                                    onClick={() => handlePageChange(jobsPagination.current_page + 1)}
+                                    className="px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                >
+                                    Next
+                                </button>
+                            </div>
                         </div>
                     )}
                 </div>

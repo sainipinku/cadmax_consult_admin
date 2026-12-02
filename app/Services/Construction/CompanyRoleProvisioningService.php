@@ -132,6 +132,8 @@ class CompanyRoleProvisioningService
         }
 
         Log::info("[CompanyRoleProvisioningService] Successfully provisioned " . count($provisionedRoles) . " roles for company ID {$companyId}");
+        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
 
         return $provisionedRoles;
     }
@@ -182,6 +184,9 @@ class CompanyRoleProvisioningService
                 );
             }
         }
+
+        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
     }
 
     /**

@@ -37,7 +37,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const isImpersonating = Boolean(user.is_impersonating || user.auth?.is_impersonating);
 
     const isRestrictedRole = Boolean(
-        activeRoleSlug && 
+        activeRoleSlug &&
         !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
     );
 
@@ -55,10 +55,10 @@ export default function AuthenticatedLayout({ header, children }) {
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("super_admin") || authUser.roles.includes("superadmin")))
     );
 
-    const isAdminUser = 
+    const isAdminUser =
         isSuperAdmin ||
-        Boolean(authUser?.is_admin) || 
-        authUser?.slug === "admin" || 
+        Boolean(authUser?.is_admin) ||
+        authUser?.slug === "admin" ||
         (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("admin") || authUser.assigned_roles.includes("project_admin"))) ||
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("admin") || authUser.roles.includes("project_admin") || authUser.roles.includes(9) || authUser.roles.includes("9") || authUser.roles.includes(3) || authUser.roles.includes("3")));
 
@@ -254,7 +254,7 @@ export default function AuthenticatedLayout({ header, children }) {
             if (payload?.success) {
                 setUnreadCount(Number(payload.unread ?? 0));
             }
-        } catch (e) {}
+        } catch (e) { }
     };
 
     const fetchNotifications = async () => {
@@ -263,12 +263,12 @@ export default function AuthenticatedLayout({ header, children }) {
             const res = await fetch(
                 withSuperPrefix("/super/notifications/api/list") + "?per_page=10",
                 {
-                method: "GET",
-                credentials: "same-origin",
-                headers: {
-                    Accept: "application/json",
-                    "X-Requested-With": "XMLHttpRequest",
-                },
+                    method: "GET",
+                    credentials: "same-origin",
+                    headers: {
+                        Accept: "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
                 }
             );
             if (!res.ok) {
@@ -301,7 +301,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     "X-CSRF-TOKEN": getCsrfToken(),
                 },
             });
-        } catch (e) {}
+        } catch (e) { }
     };
 
     const markAllRead = async () => {
@@ -327,7 +327,7 @@ export default function AuthenticatedLayout({ header, children }) {
                     }))
                 );
             }
-        } catch (e) {}
+        } catch (e) { }
     };
 
     const notificationText = (n) => {
@@ -346,8 +346,25 @@ export default function AuthenticatedLayout({ header, children }) {
 
     useEffect(() => {
         fetchUnreadCount();
-        const id = setInterval(() => fetchUnreadCount(), 30000);
-        return () => clearInterval(id);
+
+        const pollIfVisible = () => {
+            if (typeof document === "undefined" || document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const id = setInterval(pollIfVisible, 30000);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => {
+            clearInterval(id);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
     }, []);
 
     useEffect(() => {
@@ -361,16 +378,14 @@ export default function AuthenticatedLayout({ header, children }) {
             <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} />
             <SettingsProvider>
                 <div
-                    className={`min-h-screen mainbg transition-[padding] duration-300 ease-in-out ${
-                        sidebarOpen ? "xl:pl-[288px]" : "xl:pl-0"
-                    }`}
+                    className={`min-h-screen mainbg transition-[padding] duration-300 ease-in-out ${sidebarOpen ? "xl:pl-[288px]" : "xl:pl-0"
+                        }`}
                 >
                     <nav
-                        className={`headerbg fixed top-0 z-50 py-[10px] px-[12px] print:hidden transition-[left,right] duration-300 ease-in-out ${
-                            sidebarOpen
+                        className={`headerbg fixed top-0 z-50 py-[10px] px-[12px] print:hidden transition-[left,right] duration-300 ease-in-out ${sidebarOpen
                                 ? "left-0 right-0 xl:left-[288px] xl:right-0"
                                 : "left-0 right-0"
-                        }`}
+                            }`}
                     >
                         <div className="navbg rounded-[12px] border border-[1px] borderbx shadow-sm">
                             <div className="mx-auto max-w-full px-[12px] py-0">
@@ -452,7 +467,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                     href={route("super.construction.projects.index")}
                                                     className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 transition"
                                                 >
-                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                                                     New Project
                                                 </Link>
                                             </div>
@@ -508,28 +523,28 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                         Math.max(
                                                                             0,
                                                                             prev -
-                                                                                (n.status === "unread" &&
+                                                                            (n.status === "unread" &&
                                                                                 !n.viewed_at
-                                                                                    ? 1
-                                                                                    : 0)
+                                                                                ? 1
+                                                                                : 0)
                                                                         )
                                                                     );
                                                                     setNotifications((prev) =>
                                                                         prev.map((x) =>
                                                                             x.uuid === n.uuid
                                                                                 ? {
-                                                                                      ...x,
-                                                                                      status: "read",
-                                                                                      viewed_at:
-                                                                                          x.viewed_at ??
-                                                                                          new Date().toISOString(),
-                                                                                  }
+                                                                                    ...x,
+                                                                                    status: "read",
+                                                                                    viewed_at:
+                                                                                        x.viewed_at ??
+                                                                                        new Date().toISOString(),
+                                                                                }
                                                                                 : x
                                                                         )
                                                                     );
-                                                                     window.location.href = withSuperPrefix(
-                                                                         "/super/job-requests"
-                                                                     );
+                                                                    window.location.href = withSuperPrefix(
+                                                                        "/super/job-requests"
+                                                                    );
                                                                 }}
                                                             >
                                                                 <div className="w-full flex items-start justify-between gap-2">
@@ -537,7 +552,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                         className={
                                                                             "text-sm " +
                                                                             (n.status === "unread" &&
-                                                                            !n.viewed_at
+                                                                                !n.viewed_at
                                                                                 ? "font-semibold"
                                                                                 : "font-normal")
                                                                         }
@@ -733,11 +748,10 @@ export default function AuthenticatedLayout({ header, children }) {
 function FlowNavLink({ href, active, children }) {
     return (
         <NavLink
-            className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
-                active
+            className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${active
                     ? "bg-blue-600 text-white shadow-md"
                     : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-            }`}
+                }`}
             href={href}
             active={active}
         >
@@ -750,11 +764,10 @@ function QuickPill({ href, active, icon, children }) {
     return (
         <Link
             href={href}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all duration-200 ${
-                active
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all duration-200 ${active
                     ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 ring-1 ring-indigo-200 dark:ring-indigo-800"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
+                }`}
         >
             {icon}
             <span>{children}</span>

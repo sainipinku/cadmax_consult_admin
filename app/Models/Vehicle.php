@@ -140,8 +140,9 @@ class Vehicle extends Model
                         return asset('storage/' . $path);
                     }
                 }
-                if ($this->relationLoaded('images') && $this->images->first()) {
-                    return $this->images->first()->image_url;
+                if ($this->relationLoaded('images')) {
+                    $firstImg = $this->images->first();
+                    return $firstImg ? $firstImg->image_url : asset('images/common/data_not_found.png');
                 }
                 $firstImg = $this->images()->first();
                 if ($firstImg) {

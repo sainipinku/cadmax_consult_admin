@@ -66,4 +66,15 @@ return [
         'api_key' => env('CARTO_API_KEY', env('VITE_CARTO_API_KEY')),
     ],
 
+    'whatsapp' => [
+        'version' => env('WHATSAPP_API_VERSION', env('WHATSAPP_GRAPH_VERSION', 'v25.0')),
+        'waba_id' => env('WHATSAPP_BUSINESS_ACCOUNT_ID', env('WHATSAPP_WABA_ID')),
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'token' => env('WHATSAPP_TOKEN', env('WHATSAPP_ACCESS_TOKEN')),
+        'app_id' => env('WHATSAPP_APP_ID'),
+        'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'otp_template' => env('WHATSAPP_OTP_TEMPLATE', 'track_my_survey_otp'),
+        'otp_lang' => env('WHATSAPP_OTP_LANG', 'en_US'),
+    ],
+
 ];

@@ -221,7 +221,7 @@ export default function Register() {
 
     return (
         <GuestLayout>
-            <Head title="Create Your Account | CadMax" />
+            <Head title="Create Your Account | TrackMySurvey" />
 
             <div className="w-full max-w-lg mx-auto">
                 <form
@@ -233,7 +233,7 @@ export default function Register() {
                             Create Your Account
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 text-sm sm:text-base">
-                            Join CadMax — Construction ERP
+                            Join TrackMySurvey — Construction ERP
                         </p>
                     </div>
 
@@ -590,7 +590,7 @@ function SelectField({
 function PendingStatusScreen({ successData, form, phoneDigits, onCheckAnother, onBackToRegister, onGoLogin }) {
     return (
         <GuestLayout>
-            <Head title="Registration Submitted | CadMax" />
+            <Head title="Registration Submitted | TrackMySurvey" />
             <div className="w-full max-w-lg mx-auto">
                 <div className="bg-white dark:bg-[#080626] shadow-xl rounded-2xl p-8 sm:p-10 border border-gray-100 dark:border-gray-700 text-center">
                     <div className="mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-amber-100 to-yellow-200 dark:from-amber-900/40 dark:to-yellow-900/30 flex items-center justify-center mb-6 shadow-lg">
@@ -657,7 +657,7 @@ function PendingStatusScreen({ successData, form, phoneDigits, onCheckAnother, o
 function StatusCheckScreen({ phone, setPhone, onCheck, isChecking, result, onBack, onGoLogin }) {
     return (
         <GuestLayout>
-            <Head title="Check Approval Status | CadMax" />
+            <Head title="Check Approval Status | TrackMySurvey" />
             <div className="w-full max-w-lg mx-auto">
                 <div className="bg-white dark:bg-[#080626] shadow-xl rounded-2xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700">
                     <button

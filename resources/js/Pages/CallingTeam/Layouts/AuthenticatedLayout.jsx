@@ -169,8 +169,25 @@ export default function AuthenticatedLayout({ children }) {
 
     useEffect(() => {
         fetchUnreadCount();
-        const intervalId = setInterval(fetchUnreadCount, 30000);
-        return () => clearInterval(intervalId);
+
+        const pollIfVisible = () => {
+            if (typeof document === "undefined" || document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const intervalId = setInterval(pollIfVisible, 30000);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => {
+            clearInterval(intervalId);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
     }, []);
 
     useEffect(() => {

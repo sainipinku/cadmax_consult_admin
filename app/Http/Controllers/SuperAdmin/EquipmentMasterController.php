@@ -33,6 +33,10 @@ class EquipmentMasterController extends Controller
 
         $isProductSuperAdmin = $this->isProductSuperAdmin($actor);
         $companyId = $actor->company_id ?? ($actor instanceof \App\Models\Member ? $actor->company_id : null);
+        $cacheKey = 'sync:construction_equipments_to_master:' . ($isProductSuperAdmin ? 'global' : ('company_' . ($companyId ?: 'none')));
+        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            return;
+        }
 
         $ceQuery = ConstructionEquipment::with(['project.company']);
         if (!$isProductSuperAdmin && $companyId) {
@@ -78,6 +82,8 @@ class EquipmentMasterController extends Controller
                 ]);
             }
         }
+
+        \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addMinutes(5));
     }
 
     public function index(Request $request)
@@ -127,25 +133,30 @@ class EquipmentMasterController extends Controller
 
                 $targetCompanyName = $actor->company?->name;
 
-                // Ensure every member belonging to this company has an employee record
-                $orphanMembers = \App\Models\Member::where(function ($sq) use ($actor, $companyAdminIds, $targetCompanyName) {
-                    if (!empty($companyAdminIds)) {
-                        $sq->whereIn('created_by', $companyAdminIds);
-                    }
-                    $sq->orWhere('created_by', $actor->id);
+                $orphanCacheKey = 'sync:orphan_employees:' . $actor->company_id . ':' . \App\Services\Performance\ReferenceCatalogCache::instance()->authGlobalVersion();
+                if (!\Illuminate\Support\Facades\Cache::has($orphanCacheKey)) {
+                    // Ensure every member belonging to this company has an employee record
+                    $orphanMembers = \App\Models\Member::where(function ($sq) use ($actor, $companyAdminIds, $targetCompanyName) {
+                        if (!empty($companyAdminIds)) {
+                            $sq->whereIn('created_by', $companyAdminIds);
+                        }
+                        $sq->orWhere('created_by', $actor->id);
 
-                    if (!empty($targetCompanyName)) {
-                        $sq->orWhere('company_name', $targetCompanyName);
-                    }
-                })
-                ->whereDoesntHave('employee')
-                ->get();
+                        if (!empty($targetCompanyName)) {
+                            $sq->orWhere('company_name', $targetCompanyName);
+                        }
+                    })
+                    ->whereDoesntHave('employee')
+                    ->get();
 
-                foreach ($orphanMembers as $orphan) {
-                    Employee::firstOrCreate(
-                        ['member_id' => $orphan->id],
-                        ['employee_id' => $orphan->employee_id ?: ('EMP-' . str_pad((string) $orphan->id, 5, '0', STR_PAD_LEFT))]
-                    );
+                    foreach ($orphanMembers as $orphan) {
+                        Employee::firstOrCreate(
+                            ['member_id' => $orphan->id],
+                            ['employee_id' => $orphan->employee_id ?: ('EMP-' . str_pad((string) $orphan->id, 5, '0', STR_PAD_LEFT))]
+                        );
+                    }
+
+                    \Illuminate\Support\Facades\Cache::put($orphanCacheKey, true, now()->addMinutes(5));
                 }
 
                 $employeesQuery->whereHas('member', function ($query) use ($actor, $companyAdminIds, $targetCompanyName) {

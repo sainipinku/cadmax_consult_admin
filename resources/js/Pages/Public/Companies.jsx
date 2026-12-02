@@ -6,14 +6,14 @@ import Footer from '@/Components/Homepage/Footer';
 export default function Companies({ companies }) {
     return (
         <ThemeProvider>
-            <Head title="Companies | ATS" />
+            <Head title="Companies | TrackMySurvey" />
             <HomepageLayout>
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
                     <div className="flex items-end justify-between gap-4 flex-wrap">
                         <div>
                             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Companies</h1>
                             <p className="mt-2 text-slate-600 dark:text-slate-400">
-                                Browse companies currently hiring on ATS.
+                                Browse companies currently hiring on TrackMySurvey.
                             </p>
                         </div>
                         <Link

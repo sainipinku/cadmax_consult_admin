@@ -18,13 +18,13 @@ class LegalPageService
         self::PRIVACY_POLICY => [
             'slug' => 'privacy-policy',
             'default_title' => 'Privacy Policy',
-            'default_html' => '<h1>Privacy Policy</h1><p>Your privacy is important to us. CadMax collects employee location and activity details solely for project management and attendance verification.</p>',
+            'default_html' => '<h1>Privacy Policy</h1><p>Your privacy is important to us. TrackMySurvey collects employee location and activity details solely for project management and attendance verification.</p>',
             'default_updated_at' => '2026-08-01 00:00:00',
         ],
         self::TERMS_AND_CONDITIONS => [
             'slug' => 'terms-and-conditions',
             'default_title' => 'Terms & Conditions',
-            'default_html' => '<h1>Terms & Conditions</h1><p>By using the CadMax employee application, you agree to comply with company field activity and reporting policies.</p>',
+            'default_html' => '<h1>Terms & Conditions</h1><p>By using the TrackMySurvey employee application, you agree to comply with company field activity and reporting policies.</p>',
             'default_updated_at' => '2026-08-01 00:00:00',
         ],
     ];

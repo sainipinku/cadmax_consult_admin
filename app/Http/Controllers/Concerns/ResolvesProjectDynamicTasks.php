@@ -114,74 +114,22 @@ trait ResolvesProjectDynamicTasks
             }
         }
 
-        // Identify unified tasks that do not yet have an ExecutionTask mirror
-        $sync = app(TaskMirrorSyncService::class);
-        $unifiedTasksNeedingMirror = [];
-        foreach ($unifiedTasks as $ut) {
-            $matched = $sync->findMatchingLegacyForUnified($ut);
-            if ($matched === null) {
-                $codeKey = !empty($ut->task_code) ? ($ut->project_id . ':' . strtolower(trim((string) $ut->task_code))) : null;
-                $titleKey = !empty($ut->title) ? ($ut->project_id . ':' . strtolower(trim((string) $ut->title))) : null;
-                $matched = ($codeKey && isset($execByCode[$codeKey]))
-                    ? $execByCode[$codeKey]
-                    : (($titleKey && isset($execByTitle[$titleKey])) ? $execByTitle[$titleKey] : null);
-            }
-
-            if ($matched) {
-                $sync->syncTaskCodeIfMissing($matched, $ut);
-                // If unified task has a nicer task_code or updated status, synchronize mirror
-                $needsSave = false;
-                if (empty($matched->task_code) && !empty($ut->task_code)) {
-                    $matched->task_code = $ut->task_code;
-                    $needsSave = true;
-                }
-                if (!empty($ut->status) && $matched->status !== $ut->status) {
-                    $matched->status = $ut->status;
-                    $needsSave = true;
-                }
-                if ($needsSave) {
-                    try {
-                        $matched->saveQuietly();
-                    } catch (\Throwable) {
-                    }
-                }
-            } else {
-                $unifiedTasksNeedingMirror[] = $ut;
-            }
-        }
-
-        // Safely mirror missing unified tasks into ExecutionTask via shared sync service
-        if (!empty($unifiedTasksNeedingMirror)) {
-            foreach ($unifiedTasksNeedingMirror as $ut) {
-                try {
-                    $mirror = $sync->ensureLegacyMirror($ut);
-                    $codeKey = $mirror->project_id . ':' . strtolower(trim((string) $mirror->task_code));
-                    $titleKey = $mirror->project_id . ':' . strtolower(trim((string) $mirror->title));
-                    $execByCode[$codeKey] = $mirror;
-                    $execByTitle[$titleKey] = $mirror;
-                    $executionTasks->push($mirror);
-                } catch (\Throwable $e) {
-                    report($e);
-                    $existing = $sync->findMatchingLegacyForUnified($ut);
-                    if ($existing) {
-                        $executionTasks->push($existing);
-                    }
-                }
-            }
-        }
-
-        // Failsafe: Ensure EVERY unified task for these projects is included even if mirror creation was bypassed
-        $existingCodes = $executionTasks->map(fn ($t) => $t->project_id . ':' . strtolower(trim((string) ($t->task_code ?? ''))))->filter()->all();
-        $existingTitles = $executionTasks->map(fn ($t) => $t->project_id . ':' . strtolower(trim((string) ($t->title ?? ''))))->filter()->all();
-
+        // Read-only merge: keep GET requests 100% write-free; write paths lazily mirror via resolveExecutionTaskId().
         foreach ($unifiedTasks as $ut) {
             $codeKey = !empty($ut->task_code) ? ($ut->project_id . ':' . strtolower(trim((string) $ut->task_code))) : null;
             $titleKey = !empty($ut->title) ? ($ut->project_id . ':' . strtolower(trim((string) $ut->title))) : null;
+            $matched = ($codeKey && isset($execByCode[$codeKey]))
+                ? $execByCode[$codeKey]
+                : (($titleKey && isset($execByTitle[$titleKey])) ? $execByTitle[$titleKey] : null);
 
-            $alreadyRepresented = ($codeKey && in_array($codeKey, $existingCodes, true))
-                || ($titleKey && in_array($titleKey, $existingTitles, true));
-
-            if (!$alreadyRepresented) {
+            if ($matched) {
+                if (empty($matched->task_code) && !empty($ut->task_code)) {
+                    $matched->task_code = $ut->task_code;
+                }
+                if (!empty($ut->status) && $matched->status !== $ut->status) {
+                    $matched->status = $ut->status;
+                }
+            } else {
                 $executionTasks->push((object) [
                     'id' => $ut->id,
                     'project_id' => $ut->project_id,

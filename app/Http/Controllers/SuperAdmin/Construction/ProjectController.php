@@ -225,6 +225,10 @@ class ProjectController extends Controller
         }
 
         $clientIp = ($ip && $ip !== '127.0.0.1' && !str_starts_with($ip, '192.168.') && !str_starts_with($ip, '10.')) ? $ip : '';
+        $cacheKey = 'geo:ip:' . ($clientIp ?: 'server');
+        if ($cached = \Illuminate\Support\Facades\Cache::get($cacheKey)) {
+            return response()->json($cached);
+        }
 
         // Provider 1: ip-api.com
         try {
@@ -234,7 +238,7 @@ class ProjectController extends Controller
                 $data = $resp->json();
                 if (($data['status'] ?? '') === 'success' && !empty($data['lat']) && !empty($data['lon'])) {
                     $parts = array_filter([$data['city'] ?? '', $data['regionName'] ?? '', $data['country'] ?? '']);
-                    return response()->json([
+                    $payload = [
                         'success' => true,
                         'latitude' => (float) $data['lat'],
                         'longitude' => (float) $data['lon'],
@@ -244,7 +248,9 @@ class ProjectController extends Controller
                         'postal_code' => $data['zip'] ?? '',
                         'formatted_address' => implode(', ', $parts),
                         'source' => 'ip',
-                    ]);
+                    ];
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $payload, now()->addMinutes(30));
+                    return response()->json($payload);
                 }
             }
         } catch (\Throwable $e) {
@@ -259,7 +265,7 @@ class ProjectController extends Controller
                 $data = $resp->json();
                 if (!empty($data['latitude']) && !empty($data['longitude'])) {
                     $parts = array_filter([$data['cityName'] ?? '', $data['regionName'] ?? '', $data['countryName'] ?? '']);
-                    return response()->json([
+                    $payload = [
                         'success' => true,
                         'latitude' => (float) $data['latitude'],
                         'longitude' => (float) $data['longitude'],
@@ -269,7 +275,9 @@ class ProjectController extends Controller
                         'postal_code' => $data['zipCode'] ?? '',
                         'formatted_address' => implode(', ', $parts),
                         'source' => 'ip',
-                    ]);
+                    ];
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $payload, now()->addMinutes(30));
+                    return response()->json($payload);
                 }
             }
         } catch (\Throwable $e) {
@@ -352,6 +360,8 @@ class ProjectController extends Controller
             'accountsProofDocument',
         ]);
 
+        \App\Models\SurveySubmission::preloadProjectSubmissionChecklists($project);
+
         // Ensure core construction roles exist.
         $defaultRoles = [
             [
@@ -425,19 +435,31 @@ class ProjectController extends Controller
 
         if ($officialRoles->isNotEmpty()) {
             $targetCompanyId = $companyId ?: null;
+            $officialSlugs = $officialRoles->pluck('slug')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $existingRoleSlugs = $officialSlugs->isNotEmpty()
+                ? ConstructionRole::where('company_id', $targetCompanyId)
+                    ->whereIn('slug', $officialSlugs)
+                    ->pluck('slug')
+                    ->flip()
+                : collect();
+
             foreach ($officialRoles as $officialRole) {
                 $slug = trim((string) $officialRole->slug);
-                if ($slug === '') {
+                if ($slug === '' || isset($existingRoleSlugs[$slug])) {
                     continue;
                 }
-                ConstructionRole::firstOrCreate(
-                    ['company_id' => $targetCompanyId, 'slug' => $slug],
-                    [
-                        'name' => trim((string) $officialRole->name) ?: ucwords(str_replace('_', ' ', $slug)),
-                        'status' => 'active',
-                        'is_system_role' => (bool) ($officialRole->is_default ?? false),
-                    ]
-                );
+                ConstructionRole::create([
+                    'company_id' => $targetCompanyId,
+                    'slug' => $slug,
+                    'name' => trim((string) $officialRole->name) ?: ucwords(str_replace('_', ' ', $slug)),
+                    'status' => 'active',
+                    'is_system_role' => (bool) ($officialRole->is_default ?? false),
+                ]);
             }
         }
 

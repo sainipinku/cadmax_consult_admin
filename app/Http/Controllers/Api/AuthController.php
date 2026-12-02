@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActionTypeEnum;
+use App\Exceptions\WhatsAppSendException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\ForgotPasswordOtpRequest;
 use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\Member;
 use App\Models\SuperAdmin;
-use App\Enums\ActionTypeEnum;
+use App\Services\WhatsAppOtpService;
+use App\Support\IndianPhoneNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -302,19 +305,25 @@ class AuthController extends Controller
     /**
      * Send OTP for Member Authentication
      *
-     * Issues and sends a 6-digit One-Time Password (OTP) to the member's registered phone number.
+     * Issues a random 6-digit One-Time Password (OTP) and delivers it to the member's Indian mobile number via Meta WhatsApp Cloud API.
      *
      * @tags Authentication
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function sendOtp(Request $request)
+    public function sendOtp(Request $request, WhatsAppOtpService $whatsAppOtpService)
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
         ]);
 
-        $member = Member::query()->where('phone', $validated['phone'])->first();
+        $resolved = $this->resolveIndianPhoneMember($validated['phone']);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+
+        $member = $resolved['member'];
+        $whatsappPhone = $resolved['normalized']['whatsapp'];
 
         if (! $member) {
             return response()->json([
@@ -345,19 +354,31 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $this->issueOtp($member);
+        $otp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $member->forceFill([
+            'otp' => $otp,
+            'otp_expire' => now()->addMinutes(5),
+        ])->save();
 
-        $payload = [
-            'success' => true,
-            'message' => 'OTP sent successfully.',
-        ];
+        try {
+            $whatsAppOtpService->sendOtp($whatsappPhone, $otp);
+        } catch (WhatsAppSendException) {
+            $member->forceFill([
+                'otp' => null,
+                'otp_expire' => null,
+            ])->save();
 
-        if (config('app.debug')) {
-            $payload['otp'] = $member->otp;
-            $payload['otp_expire_at'] = optional($member->otp_expire)->toISOString();
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
+            ], 502);
         }
 
-        return response()->json($payload);
+        return response()->json([
+            'success' => true,
+            'message' => 'OTP sent successfully on WhatsApp.',
+            'expires_in' => 300,
+        ]);
     }
 
     /**
@@ -377,7 +398,12 @@ class AuthController extends Controller
             'device_name' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $member = Member::query()->where('phone', $validated['phone'])->first();
+        $resolved = $this->resolveIndianPhoneMember($validated['phone']);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+
+        $member = $resolved['member'];
 
         if (! $member) {
             return response()->json([
@@ -393,7 +419,7 @@ class AuthController extends Controller
             ], 422);
         }
 
-        if ((string) $member->otp !== (string) $validated['otp']) {
+        if (! hash_equals((string) $member->otp, trim((string) $validated['otp']))) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid OTP.',
@@ -405,8 +431,6 @@ class AuthController extends Controller
             'otp_expire' => null,
             'phone_verify_at' => now(),
         ])->save();
-
-        $roles = is_array($member->roles) ? $member->roles : [];
 
         $tokenName = $validated['device_name'] ?? ($request->userAgent() ?: 'api-token');
         $token = $member->createToken($tokenName)->plainTextToken;
@@ -429,6 +453,32 @@ class AuthController extends Controller
             'member' => $member->loadMissing(['employee', 'fcm_token']),
             'role_names' => $member->role_names,
         ]);
+    }
+
+    /**
+     * Normalize an Indian phone input and look up the matching member across stored phone formats.
+     *
+     * @return array{normalized: array{whatsapp: string, local: string, candidates: array<int, string>}, member: ?Member}|\Illuminate\Http\JsonResponse
+     */
+    private function resolveIndianPhoneMember(string $rawPhone): array|\Illuminate\Http\JsonResponse
+    {
+        $normalized = IndianPhoneNormalizer::tryNormalize($rawPhone);
+        if (! $normalized) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => [
+                    'phone' => ['Please enter a valid 10-digit Indian mobile number (with or without +91).'],
+                ],
+            ], 422);
+        }
+
+        return [
+            'normalized' => $normalized,
+            'member' => Member::query()
+                ->whereIn('phone', $normalized['candidates'])
+                ->first(),
+        ];
     }
 
     /**

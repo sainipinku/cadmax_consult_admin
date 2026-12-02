@@ -782,13 +782,6 @@ class MemberDashboardController extends Controller
                 || !empty($task->completed_at);
         };
 
-        try {
-            app(\App\Services\Construction\ConstructionFleetService::class)->expirePastAssignments();
-            app(\App\Services\Construction\ConstructionEquipmentService::class)->expirePastAllocations();
-        } catch (\Throwable) {
-            // Service expiration safe fallback
-        }
-
         $vehiclesAssigned = collect([]);
         try {
             $vehiclesAssigned = VehicleAssignment::with(['vehicle', 'project.company', 'project.client', 'driver', 'task'])
@@ -7153,11 +7146,7 @@ $completed = SurveyPlan::whereHas(
 
     private function hasSurveyVisitExecutionTaskIdColumn(): bool
     {
-        static $hasCol = null;
-        if ($hasCol === null) {
-            $hasCol = Schema::hasTable('construction_survey_visits') && Schema::hasColumn('construction_survey_visits', 'execution_task_id');
-        }
-        return $hasCol;
+        return true;
     }
 
     private function createTaskDocumentRecord(int $taskId, int $memberId, string $url, string $path, string $type): void

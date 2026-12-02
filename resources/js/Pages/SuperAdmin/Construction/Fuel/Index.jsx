@@ -28,6 +28,7 @@ export default function Index({
     filters = {},
     kpis = {},
     fuelEntries = [],
+    fuelPagination = null,
     can = {},
     variant = "super",
 }) {
@@ -51,6 +52,9 @@ export default function Index({
             company_id: activeCompanyId,
             ...updates,
         };
+        if (!Object.prototype.hasOwnProperty.call(updates, "page")) {
+            delete query.page;
+        }
 
         // Remove empty keys
         Object.keys(query).forEach((k) => {
@@ -541,6 +545,58 @@ export default function Index({
                             </tbody>
                         </table>
                     </div>
+                    {fuelPagination && fuelPagination.last_page > 1 && (
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-3.5 border-t border-slate-100 dark:border-slate-700/80 text-xs text-slate-600 dark:text-slate-300">
+                            <div>
+                                Showing{" "}
+                                <span className="font-semibold text-slate-900 dark:text-white">
+                                    {fuelPagination.from ?? 0}
+                                </span>
+                                {" - "}
+                                <span className="font-semibold text-slate-900 dark:text-white">
+                                    {fuelPagination.to ?? 0}
+                                </span>
+                                {" of "}
+                                <span className="font-semibold text-slate-900 dark:text-white">
+                                    {fuelPagination.total ?? 0}
+                                </span>{" "}
+                                entries
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    disabled={fuelPagination.current_page <= 1}
+                                    onClick={() =>
+                                        handleFilterChange({
+                                            page: fuelPagination.current_page - 1,
+                                        })
+                                    }
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                >
+                                    Previous
+                                </button>
+                                <span className="px-2 font-medium">
+                                    Page {fuelPagination.current_page} of{" "}
+                                    {fuelPagination.last_page}
+                                </span>
+                                <button
+                                    type="button"
+                                    disabled={
+                                        fuelPagination.current_page >=
+                                        fuelPagination.last_page
+                                    }
+                                    onClick={() =>
+                                        handleFilterChange({
+                                            page: fuelPagination.current_page + 1,
+                                        })
+                                    }
+                                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                >
+                                    Next
+                                </button>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
 

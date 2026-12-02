@@ -32,19 +32,25 @@ class RolesController extends Controller
             abort(403);
         }
 
-        // Ensure global system ConstructionRole templates exist in Role table as default roles
-        $constructionRoles = ConstructionRole::whereNull('company_id')->get();
-        foreach ($constructionRoles as $cRole) {
-            Role::firstOrCreate(
-                ['slug' => $cRole->slug],
-                [
-                    'name' => $cRole->name,
-                    'status' => $cRole->status === 'active' ? 1 : 0,
-                    'is_default' => 1,
-                    'super_admin_id' => null,
-                    'created_by' => 1,
-                ]
-            );
+        // Ensure global system ConstructionRole templates exist in Role table only when genuinely missing
+        $constructionRoles = ConstructionRole::whereNull('company_id')->get(['id', 'name', 'slug', 'status']);
+        if ($constructionRoles->isNotEmpty()) {
+            $existingSlugs = Role::whereIn('slug', $constructionRoles->pluck('slug'))
+                ->pluck('slug')
+                ->flip();
+
+            foreach ($constructionRoles as $cRole) {
+                if (!isset($existingSlugs[$cRole->slug])) {
+                    Role::create([
+                        'slug' => $cRole->slug,
+                        'name' => $cRole->name,
+                        'status' => $cRole->status === 'active' ? 1 : 0,
+                        'is_default' => 1,
+                        'super_admin_id' => null,
+                        'created_by' => 1,
+                    ]);
+                }
+            }
         }
 
         $rolesQuery = Role::with(['creator', 'superAdmin'])
@@ -64,32 +70,53 @@ class RolesController extends Controller
             $companyId = (int) $request->input('company_id');
         }
 
+        $pageSlugs = $roles->getCollection()->pluck('slug')->filter()->unique()->values()->all();
+        $cRolesBySlug = [];
+        if (!empty($pageSlugs)) {
+            $matchedCRoles = ConstructionRole::whereIn('slug', $pageSlugs)
+                ->where(function ($q) use ($companyId) {
+                    $q->whereNull('company_id');
+                    if ($companyId) {
+                        $q->orWhere('company_id', $companyId);
+                    }
+                })
+                ->get(['id', 'slug', 'company_id']);
+
+            foreach ($matchedCRoles as $candidate) {
+                if (!isset($cRolesBySlug[$candidate->slug]) || ($companyId && (int) $candidate->company_id === (int) $companyId)) {
+                    $cRolesBySlug[$candidate->slug] = $candidate;
+                }
+            }
+        }
+
+        $cRoleIds = collect($cRolesBySlug)->pluck('id')->filter()->unique()->values()->all();
+        $permsByRoleId = [];
+        if (!empty($cRoleIds)) {
+            $permRows = DB::table('construction_role_permissions')
+                ->join('construction_permissions', 'construction_permissions.id', '=', 'construction_role_permissions.permission_id')
+                ->whereIn('construction_role_permissions.role_id', $cRoleIds)
+                ->get([
+                    'construction_role_permissions.role_id',
+                    'construction_permissions.id as permission_id',
+                    'construction_permissions.slug as permission_slug',
+                ]);
+
+            foreach ($permRows as $permRow) {
+                $rid = (int) $permRow->role_id;
+                $permsByRoleId[$rid]['ids'][] = (int) $permRow->permission_id;
+                $permsByRoleId[$rid]['slugs'][] = $permRow->permission_slug;
+            }
+        }
+
         // Map assigned permission IDs & slugs to each role
-        $roles->getCollection()->transform(function ($role) use ($companyId) {
+        $roles->getCollection()->transform(function ($role) use ($cRolesBySlug, $permsByRoleId) {
             $role->is_default = $role->isDefaultRole();
-            $cRole = null;
-            if ($companyId) {
-                $cRole = ConstructionRole::where('company_id', $companyId)->where('slug', $role->slug)->first();
-            }
-            if (!$cRole) {
-                $cRole = ConstructionRole::whereNull('company_id')->where('slug', $role->slug)->first();
-            }
-            if (!$cRole) {
-                $cRole = ConstructionRole::where('slug', $role->slug)->first();
-            }
+            $cRole = $cRolesBySlug[$role->slug] ?? null;
 
             if ($cRole) {
                 $role->construction_role_id = $cRole->id;
-                $role->permissions = DB::table('construction_role_permissions')
-                    ->join('construction_permissions', 'construction_permissions.id', '=', 'construction_role_permissions.permission_id')
-                    ->where('construction_role_permissions.role_id', $cRole->id)
-                    ->pluck('construction_permissions.id')
-                    ->toArray();
-                $role->permission_slugs = DB::table('construction_role_permissions')
-                    ->join('construction_permissions', 'construction_permissions.id', '=', 'construction_role_permissions.permission_id')
-                    ->where('construction_role_permissions.role_id', $cRole->id)
-                    ->pluck('construction_permissions.slug')
-                    ->toArray();
+                $role->permissions = $permsByRoleId[$cRole->id]['ids'] ?? [];
+                $role->permission_slugs = $permsByRoleId[$cRole->id]['slugs'] ?? [];
             } else {
                 $role->construction_role_id = null;
                 $role->permissions = [];
@@ -463,6 +490,8 @@ class RolesController extends Controller
             ->delete();
 
         if (empty($permissionIds)) {
+            \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+            \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
             return;
         }
 
@@ -479,6 +508,8 @@ class RolesController extends Controller
         }
 
         DB::table('construction_role_permissions')->insert($rowsToInsert);
+        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
     }
 
     /**

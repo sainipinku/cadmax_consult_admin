@@ -34,41 +34,38 @@ class DraftingController extends Controller
             ->get(['id', 'name', 'email', 'departments', 'designation', 'roles', 'slug']);
 
         $members->transform(function ($member) {
-            $desigStr = '';
-            if (!empty($member->designation)) {
-                if (is_array($member->designation)) {
-                    $desigValues = array_values($member->designation);
-                    if (isset($desigValues[0]) && is_numeric($desigValues[0])) {
-                        $desigStr = \App\Models\Designation::whereIn('id', $desigValues)->pluck('name')->implode(', ');
-                    } else {
-                        $desigStr = implode(', ', $desigValues);
-                    }
-                } else {
-                    $desigStr = (string)$member->designation;
-                }
-            }
-            $member->designation_text = $desigStr;
+            $member->designation_text = $member->designation_names;
             return $member;
         });
 
+        $draftingJobs = DraftingJob::with([
+            'project.company',
+            'surveySubmission.surveyVisit',
+            'surveySubmission.reviewedBy:id,name',
+            'surveySubmission.submittedBy',
+            'assignedTo',
+            'drawingRevisions.uploadedBy',
+            'drawingRevisions.dwgDocument',
+            'drawingRevisions.pdfDocument',
+            'drawingRevisions.approvals.approvedBy',
+        ])
+            ->whereIn('project_id', $projectIds)
+            ->latest()
+            ->get();
+
+        $approvedSurveySubmissions = SurveySubmission::with(['project', 'surveyVisit', 'reviewedBy:id,name'])
+            ->whereIn('project_id', $projectIds)
+            ->where('status', SurveySubmission::STATUS_APPROVED)
+            ->orderByDesc('submitted_at')
+            ->get();
+
+        SurveySubmission::preloadSubmissionChecklists(
+            $draftingJobs->pluck('surveySubmission')->filter()->merge($approvedSurveySubmissions)
+        );
+
         return Inertia::render('SuperAdmin/Construction/Drafting/Index', [
-            'draftingJobs' => DraftingJob::with([
-                'project.company',
-                'surveySubmission.submittedBy',
-                'assignedTo',
-                'drawingRevisions.uploadedBy',
-                'drawingRevisions.dwgDocument',
-                'drawingRevisions.pdfDocument',
-                'drawingRevisions.approvals.approvedBy',
-            ])
-                ->whereIn('project_id', $projectIds)
-                ->latest()
-                ->get(),
-            'approvedSurveySubmissions' => SurveySubmission::with('project')
-                ->whereIn('project_id', $projectIds)
-                ->where('status', SurveySubmission::STATUS_APPROVED)
-                ->orderByDesc('submitted_at')
-                ->get(),
+            'draftingJobs' => $draftingJobs,
+            'approvedSurveySubmissions' => $approvedSurveySubmissions,
             'members' => $members,
         ]);
     }

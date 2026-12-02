@@ -182,14 +182,26 @@ class Task extends Model
 
     public function creatorDynamic(): MorphTo
     {
-        return $this->morphTo('created_by');
+        return $this->morphTo(__FUNCTION__, 'created_by_type', 'created_by_id');
+    }
+
+    public function createdByMorph(): MorphTo
+    {
+        return $this->morphTo(__FUNCTION__, 'created_by_type', 'created_by_id');
     }
 
     public function getCreatorAttribute(): Member|SuperAdmin|Admin|null
     {
         if ($this->created_by_type && $this->created_by_id) {
+            if ($this->relationLoaded('createdByMorph')) {
+                return $this->getRelation('createdByMorph');
+            }
+            if ($this->relationLoaded('creatorDynamic')) {
+                return $this->getRelation('creatorDynamic');
+            }
             try {
-                $rel = $this->morphTo('created_by')->first();
+                $rel = $this->createdByMorph()->first();
+                $this->setRelation('createdByMorph', $rel);
                 if ($rel) {
                     return $rel;
                 }

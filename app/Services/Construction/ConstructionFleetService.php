@@ -160,10 +160,21 @@ class ConstructionFleetService
 
     public function expirePastAssignments(): int
     {
+        $now = now();
+        $hasExpired = VehicleAssignment::query()
+            ->where('status', 'active')
+            ->whereNotNull('assigned_to')
+            ->where('assigned_to', '<', $now)
+            ->exists();
+
+        if (!$hasExpired) {
+            return 0;
+        }
+
         return VehicleAssignment::query()
             ->where('status', 'active')
             ->whereNotNull('assigned_to')
-            ->where('assigned_to', '<', now())
+            ->where('assigned_to', '<', $now)
             ->update([
                 'status' => 'inactive',
             ]);

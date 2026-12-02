@@ -126,6 +126,8 @@ class ProjectController extends Controller
             'accountsProofDocument',
         ]);
 
+        \App\Models\SurveySubmission::preloadProjectSubmissionChecklists($project);
+
         $companyDraftsmen = $this->resolveCompanyDraftsmen($project);
         $cadApprovalAssignment = app(\App\Services\Construction\CadApprovalAssignmentService::class);
         $cadActor = $this->constructionActor();

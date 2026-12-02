@@ -139,19 +139,29 @@ class FuelController extends Controller
             });
         }
 
-        $allRecords = $fuelQuery->latest('fuel_date')->latest('id')->get();
+        $kpiAgg = (clone $fuelQuery)->toBase()->selectRaw("
+            COUNT(*) as total_records,
+            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+            SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+            COALESCE(SUM(quantity_liters), 0) as total_liters,
+            COALESCE(SUM(total_amount), 0) as total_amount,
+            COALESCE(SUM(CASE WHEN status = 'approved' THEN total_amount ELSE 0 END), 0) as approved_amount
+        ")->first();
 
-        // Calculate KPIs
-        $totalRecords = $allRecords->count();
-        $pendingCount = $allRecords->where('status', 'pending')->count();
-        $approvedCount = $allRecords->where('status', 'approved')->count();
-        $rejectedCount = $allRecords->where('status', 'rejected')->count();
-        $totalLiters = (float) $allRecords->sum('quantity_liters');
-        $totalAmount = (float) $allRecords->sum('total_amount');
-        $approvedAmount = (float) $allRecords->where('status', 'approved')->sum('total_amount');
+        $totalRecords = (int) ($kpiAgg->total_records ?? 0);
+        $pendingCount = (int) ($kpiAgg->pending_count ?? 0);
+        $approvedCount = (int) ($kpiAgg->approved_count ?? 0);
+        $rejectedCount = (int) ($kpiAgg->rejected_count ?? 0);
+        $totalLiters = (float) ($kpiAgg->total_liters ?? 0);
+        $totalAmount = (float) ($kpiAgg->total_amount ?? 0);
+        $approvedAmount = (float) ($kpiAgg->approved_amount ?? 0);
+
+        $perPage = min(max((int) $request->input('per_page', 25), 1), 100);
+        $paginated = $fuelQuery->latest('fuel_date')->latest('id')->paginate($perPage)->withQueryString();
 
         // Transform records
-        $fuelEntries = $allRecords->map(function ($entry) {
+        $fuelEntries = collect($paginated->items())->map(function ($entry) {
             $liters = (float) ($entry->quantity_liters ?? 0);
             $amount = (float) ($entry->total_amount ?? 0);
             $ratePerLiter = $liters > 0 ? round($amount / $liters, 2) : 0.0;
@@ -235,6 +245,14 @@ class FuelController extends Controller
                 'approved_amount' => $approvedAmount,
             ],
             'fuelEntries' => $fuelEntries,
+            'fuelPagination' => [
+                'current_page' => $paginated->currentPage(),
+                'last_page' => $paginated->lastPage(),
+                'per_page' => $paginated->perPage(),
+                'total' => $paginated->total(),
+                'from' => $paginated->firstItem(),
+                'to' => $paginated->lastItem(),
+            ],
             'can' => [
                 'view' => true,
                 'details' => true,

@@ -18,7 +18,9 @@ use App\Models\SuperAdmin;
 use App\Models\SurveySubmission;
 use App\Models\SurveyVisit;
 use App\Models\Task;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -586,7 +588,7 @@ class CadApprovalAssignmentService
             $equivalentMemberIds[] = $actorId;
             if ($email !== '' && $allowedCompanyIds !== null && ! empty($allowedCompanyIds)) {
                 $equivalentSuperAdminIds = SuperAdmin::whereIn('company_id', $allowedCompanyIds)
-                    ->whereRaw('LOWER(email) = ?', [$email])
+                    ->where('email', $email)
                     ->pluck('id')
                     ->map(fn ($id) => (int) $id)
                     ->all();
@@ -596,7 +598,7 @@ class CadApprovalAssignmentService
             if ($email !== '' && $allowedCompanyIds !== null && ! empty($allowedCompanyIds)) {
                 $companyAdminIds = SuperAdmin::whereIn('company_id', $allowedCompanyIds)->pluck('id')->all();
                 if (! empty($companyAdminIds)) {
-                    $equivalentMemberIds = Member::whereRaw('LOWER(email) = ?', [$email])
+                    $equivalentMemberIds = Member::where('email', $email)
                         ->whereIn('created_by', $companyAdminIds)
                         ->pluck('id')
                         ->map(fn ($id) => (int) $id)
@@ -684,6 +686,25 @@ class CadApprovalAssignmentService
             return [];
         }
 
+        $ref = ReferenceCatalogCache::instance();
+        $authVer = $ref->authGlobalVersion();
+        $dashVer = $ref->constructionDashboardVersion();
+        $cacheKey = 'perf:cad:pending_approvals:' . $authVer . ':' . $dashVer . ':' . md5($actor->getMorphClass() . '|' . $actor->getKey() . '|' . ($actor->company_id ?? '0'));
+
+        return $ref->memo('cad_pending_approvals', $cacheKey, function () use ($actor, $cacheKey): array {
+            try {
+                return Cache::remember($cacheKey, 300, fn () => $this->computePendingApprovalsForActor($actor));
+            } catch (\Throwable) {
+                return $this->computePendingApprovalsForActor($actor);
+            }
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    protected function computePendingApprovalsForActor(Model $actor): array
+    {
         $scope = $this->resolveActorEquivalentScope($actor);
         $allowedCompanyIds = $scope['allowed_company_ids'];
         if ($allowedCompanyIds !== null && empty($allowedCompanyIds)) {
@@ -963,26 +984,18 @@ class CadApprovalAssignmentService
 
         if ($draftingJob) {
             if ($decision === 'approved') {
-                $jobUpdates = ['status' => 'approved'];
-                if (Schema::hasColumn('construction_drafting_jobs', 'rejection_reason')) {
-                    $jobUpdates['rejection_reason'] = null;
-                }
-                $draftingJob->update($jobUpdates);
+                $draftingJob->update([
+                    'status' => 'approved',
+                    'rejection_reason' => null,
+                ]);
             } else {
-                $jobUpdates = ['status' => 'revision_requested'];
-                if (Schema::hasColumn('construction_drafting_jobs', 'rejection_reason')) {
-                    $jobUpdates['rejection_reason'] = $remarks;
-                }
-                if (Schema::hasColumn('construction_drafting_jobs', 'rejected_at')) {
-                    $jobUpdates['rejected_at'] = $now;
-                }
-                if (Schema::hasColumn('construction_drafting_jobs', 'rejected_by_member_id')) {
-                    $jobUpdates['rejected_by_member_id'] = $actor instanceof Member ? $actor->id : null;
-                }
-                if (Schema::hasColumn('construction_drafting_jobs', 'rejection_count')) {
-                    $jobUpdates['rejection_count'] = (int) ($draftingJob->rejection_count ?? 0) + 1;
-                }
-                $draftingJob->update($jobUpdates);
+                $draftingJob->update([
+                    'status' => 'revision_requested',
+                    'rejection_reason' => $remarks,
+                    'rejected_at' => $now,
+                    'rejected_by_member_id' => $actor instanceof Member ? $actor->id : null,
+                    'rejection_count' => (int) ($draftingJob->rejection_count ?? 0) + 1,
+                ]);
             }
         }
 
@@ -1068,13 +1081,6 @@ class CadApprovalAssignmentService
         $submission = SurveySubmission::query()->where('project_id', $project->id)->find($submissionId);
         if (! $submission) {
             return $ids;
-        }
-
-        if (Schema::hasColumn('construction_survey_submissions', 'execution_task_id')) {
-            $ids = $this->appendProjectTaskCandidate($project, $submission->execution_task_id, $ids, true);
-        }
-        if (Schema::hasColumn('construction_survey_submissions', 'task_id')) {
-            $ids = $this->appendProjectTaskCandidate($project, $submission->task_id, $ids);
         }
 
         if ($submission->survey_visit_id) {

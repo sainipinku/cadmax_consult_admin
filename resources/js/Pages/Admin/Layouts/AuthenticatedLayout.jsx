@@ -51,16 +51,16 @@ export default function AuthenticatedLayout({ header, children }) {
     const isSuperAdmin = !isImpersonating && (
         guard === "superadmin" ||
         authUser?.email === "superadmin@gmail.com" ||
-        Boolean(authUser?.is_super_admin) || 
-        authUser?.slug === "super-admin" || 
+        Boolean(authUser?.is_super_admin) ||
+        authUser?.slug === "super-admin" ||
         authUser?.slug === "super_admin" ||
         (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("super_admin") || authUser.assigned_roles.includes("superadmin"))) ||
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("super_admin") || authUser.roles.includes("superadmin")))
     );
-    const isAdminUser = 
+    const isAdminUser =
         isSuperAdmin ||
-        Boolean(authUser?.is_admin) || 
-        authUser?.slug === "admin" || 
+        Boolean(authUser?.is_admin) ||
+        authUser?.slug === "admin" ||
         (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("admin") || authUser.assigned_roles.includes("project_admin"))) ||
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("admin") || authUser.roles.includes("project_admin") || authUser.roles.includes(9) || authUser.roles.includes("9") || authUser.roles.includes(3) || authUser.roles.includes("3")));
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
@@ -329,8 +329,25 @@ export default function AuthenticatedLayout({ header, children }) {
 
     useEffect(() => {
         fetchUnreadCount();
-        const id = setInterval(() => fetchUnreadCount(), 30000);
-        return () => clearInterval(id);
+
+        const pollIfVisible = () => {
+            if (typeof document === "undefined" || document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const id = setInterval(pollIfVisible, 30000);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => {
+            clearInterval(id);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
     }, []);
 
     useEffect(() => {
@@ -369,8 +386,8 @@ export default function AuthenticatedLayout({ header, children }) {
             >
                 <nav
                     className={`headerbg fixed top-0 z-50 py-[10px] px-[12px] print:hidden transition-[left,right] duration-300 ease-in-out ${sidebarOpen
-                            ? "left-0 right-0 xl:left-[288px] xl:right-0"
-                            : "left-0 right-0"
+                        ? "left-0 right-0 xl:left-[288px] xl:right-0"
+                        : "left-0 right-0"
                         }`}
                 >
                     <div className="navbg rounded-[12px] border border-[1px] borderbx shadow-sm">
@@ -696,8 +713,8 @@ function QuickPill({ href, active, icon, children }) {
         <Link
             href={href}
             className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all duration-200 ${active
-                    ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 ring-1 ring-violet-200 dark:ring-violet-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 ring-1 ring-violet-200 dark:ring-violet-800"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                 }`}
         >
             {icon}

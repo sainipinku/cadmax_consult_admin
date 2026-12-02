@@ -127,22 +127,19 @@ class TaskMirrorSyncService
         $projectId = $unified->project_id ? (int) $unified->project_id : null;
 
         // 1. Direct SurveyVisit linkage
-        if (Schema::hasTable('construction_survey_visits')
-            && Schema::hasColumn('construction_survey_visits', 'execution_task_id')) {
-            $linkedExecId = SurveyVisit::query()
-                ->where('task_id', $unified->id)
-                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
-                ->whereNotNull('execution_task_id')
-                ->orderByDesc('id')
-                ->value('execution_task_id');
+        $linkedExecId = SurveyVisit::query()
+            ->where('task_id', $unified->id)
+            ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+            ->whereNotNull('execution_task_id')
+            ->orderByDesc('id')
+            ->value('execution_task_id');
 
-            if ($linkedExecId) {
-                $byVisit = ExecutionTask::query()
-                    ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
-                    ->find((int) $linkedExecId);
-                if ($byVisit !== null) {
-                    return $byVisit;
-                }
+        if ($linkedExecId) {
+            $byVisit = ExecutionTask::query()
+                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+                ->find((int) $linkedExecId);
+            if ($byVisit !== null) {
+                return $byVisit;
             }
         }
 
@@ -195,22 +192,19 @@ class TaskMirrorSyncService
         $projectId = $legacy->project_id ? (int) $legacy->project_id : null;
 
         // 1. Direct SurveyVisit linkage
-        if (Schema::hasTable('construction_survey_visits')
-            && Schema::hasColumn('construction_survey_visits', 'execution_task_id')) {
-            $linkedTaskId = SurveyVisit::query()
-                ->where('execution_task_id', $legacy->id)
-                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
-                ->whereNotNull('task_id')
-                ->orderByDesc('id')
-                ->value('task_id');
+        $linkedTaskId = SurveyVisit::query()
+            ->where('execution_task_id', $legacy->id)
+            ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+            ->whereNotNull('task_id')
+            ->orderByDesc('id')
+            ->value('task_id');
 
-            if ($linkedTaskId) {
-                $byVisit = Task::query()
-                    ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
-                    ->find((int) $linkedTaskId);
-                if ($byVisit !== null) {
-                    return $byVisit;
-                }
+        if ($linkedTaskId) {
+            $byVisit = Task::query()
+                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+                ->find((int) $linkedTaskId);
+            if ($byVisit !== null) {
+                return $byVisit;
             }
         }
 
@@ -754,11 +748,6 @@ class TaskMirrorSyncService
 
     private function shareSurveyVisit(ExecutionTask $legacy, Task $unified): bool
     {
-        if (!Schema::hasTable('construction_survey_visits')
-            || !Schema::hasColumn('construction_survey_visits', 'execution_task_id')) {
-            return false;
-        }
-
         if ($legacy->relationLoaded('surveyVisits') && $unified->relationLoaded('surveyVisits')) {
             $legacyVisitIds = $legacy->surveyVisits->pluck('id')->filter()->all();
             $unifiedVisitIds = $unified->surveyVisits->pluck('id')->filter()->all();

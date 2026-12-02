@@ -55,16 +55,49 @@ class InnerLogoBrandingUnitTest extends TestCase
         $this->assertStringNotContainsString('betaxtech', $content);
     }
 
-    public function test_public_homepage_and_homepage_layout_keep_original_branding(): void
+    public function test_public_homepage_and_homepage_layout_use_track_my_survey_logo_1_branding(): void
     {
+        $brandMark = resource_path('js/Components/PublicBrandMark.jsx');
+        $this->assertFileExists($brandMark);
+        $brandMarkContent = file_get_contents($brandMark);
+        $this->assertStringContainsString('INNER_PROJECT_LOGO_FALLBACK_SRC', $brandMarkContent);
+        $this->assertStringContainsString('Track My Survey', $brandMarkContent);
+
         $homepageLayout = file_get_contents(resource_path('js/Layouts/HomepageLayout.jsx'));
         $homepage = file_get_contents(resource_path('js/Pages/Homepage.jsx'));
+        $footer = file_get_contents(resource_path('js/Components/Homepage/Footer.jsx'));
 
-        $this->assertStringContainsString('/images/cadmax_con_logo.jpeg', $homepageLayout);
-        $this->assertStringNotContainsString('/storage/Logo_1.jpeg', $homepageLayout);
+        $this->assertStringContainsString('PublicBrandMark', $homepageLayout);
+        $this->assertStringNotContainsString('/images/cadmax_con_logo.jpeg', $homepageLayout);
+        $this->assertStringNotContainsString('betaxtech', $homepageLayout);
 
-        $this->assertStringContainsString('/images/cadmax_con_logo.jpeg', $homepage);
-        $this->assertStringNotContainsString('/storage/Logo_1.jpeg', $homepage);
+        $this->assertStringContainsString('PublicBrandMark', $homepage);
+        $this->assertStringContainsString('Track My Survey', $homepage);
+        $this->assertStringNotContainsString('/images/cadmax_con_logo.jpeg', $homepage);
+        $this->assertStringNotContainsString('betaxtech', $homepage);
+
+        $this->assertStringContainsString('PublicBrandMark', $footer);
+        $this->assertStringContainsString('Track My Survey', $footer);
+        $this->assertStringContainsString('support@trackmysurvey.com', $footer);
+        $this->assertDoesNotMatchRegularExpression('/\bATS\b/', $footer);
+        $this->assertStringNotContainsString('support@ats.com', $footer);
+
+        $websitePages = [
+            'resources/js/Pages/Public/Companies.jsx',
+            'resources/js/Pages/Public/About.jsx',
+            'resources/js/Pages/Public/Contact.jsx',
+            'resources/js/Pages/Public/JobListings.jsx',
+            'resources/js/Pages/Welcome.jsx',
+            'resources/js/Pages/UserLogin.jsx',
+            'resources/js/Pages/Register.jsx',
+            'resources/js/Pages/Auth/Register.jsx',
+        ];
+
+        foreach ($websitePages as $relativePath) {
+            $pageContent = file_get_contents(base_path($relativePath));
+            $this->assertStringContainsString('TrackMySurvey', $pageContent, "{$relativePath} must use TrackMySurvey name");
+            $this->assertDoesNotMatchRegularExpression('/\bATS\b/', $pageContent, "{$relativePath} must not contain legacy ATS name");
+        }
     }
 
     public function test_logo_1_is_unignored_for_git_deploy_and_has_tracked_public_images_fallback(): void

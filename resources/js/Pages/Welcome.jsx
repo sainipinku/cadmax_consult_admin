@@ -53,15 +53,15 @@ export default function Welcome({ auth, laravelVersion, phpVersion }) {
 
     return (
         <GuestLayout>
-            <Head title="ATS - Coming Soon" />
+            <Head title="TrackMySurvey - Coming Soon" />
 
             <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900">
                 <div className="container mx-auto px-4 py-16">
                     <div className="mb-12 text-center">
                         <h1 className="text-5xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent dark:from-indigo-400 dark:to-purple-400">
-                            ATS
+                            TrackMySurvey
                         </h1>
-                        <p className="mt-2 text-gray-600 dark:text-gray-400">Applicant Tracking System</p>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Survey & Construction Management Platform</p>
                     </div>
 
                     <div className="mx-auto max-w-4xl text-center">
@@ -146,7 +146,7 @@ export default function Welcome({ auth, laravelVersion, phpVersion }) {
 
                     <div className="mt-20 border-t border-gray-200 pt-8 text-center dark:border-gray-700">
                         <p className="text-gray-600 dark:text-gray-400">
-                            © {new Date().getFullYear()} ATS. All rights reserved.
+                            © {new Date().getFullYear()} TrackMySurvey. All rights reserved.
                         </p>
                     </div>
                 </div>

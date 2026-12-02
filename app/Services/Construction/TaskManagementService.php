@@ -628,11 +628,6 @@ class TaskManagementService
                 'deleted_at' => now(),
             ]);
 
-            if (Schema::hasColumn((new DailyProgressReport())->getTable(), 'primary_task_id')) {
-                DailyProgressReport::query()
-                    ->where('primary_task_id', $task->id)
-                    ->update(['primary_task_id' => null]);
-            }
             DailyProgressReport::query()
                 ->where('execution_task_id', $task->id)
                 ->update(['execution_task_id' => null]);

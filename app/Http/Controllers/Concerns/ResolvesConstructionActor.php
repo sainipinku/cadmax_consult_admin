@@ -43,7 +43,9 @@ trait ResolvesConstructionActor
         }
 
         if (!empty($actor->email)) {
-            $memberId = \App\Models\Member::where('email', $actor->email)->value('id');
+            $ref = \App\Services\Performance\ReferenceCatalogCache::instance();
+            $email = strtolower(trim((string) $actor->email));
+            $memberId = $ref->memo('actor_member_id', $email, static fn () => \App\Models\Member::where('email', $email)->value('id'));
             if ($memberId) {
                 return (int) $memberId;
             }
@@ -319,14 +321,8 @@ trait ResolvesConstructionActor
                 ? Company::whereIn('id', $ownCompanyIds)->pluck('name')->filter()->unique()->values()
                 : collect();
 
-            $hasMemberCompanyId = Schema::hasColumn('members', 'company_id');
-
-            $memberQuery = Member::query()->where(function ($q) use ($coOwnerSuperAdminIds, $ownCompanyIds, $companyNames, $hasMemberCompanyId) {
+            $memberQuery = Member::query()->where(function ($q) use ($coOwnerSuperAdminIds, $companyNames) {
                 $q->whereIn('created_by', $coOwnerSuperAdminIds);
-
-                if ($hasMemberCompanyId && $ownCompanyIds->isNotEmpty()) {
-                    $q->orWhereIn('company_id', $ownCompanyIds);
-                }
 
                 if ($companyNames->isNotEmpty()) {
                     $q->orWhere(function ($cq) use ($companyNames, $coOwnerSuperAdminIds) {
@@ -576,84 +572,103 @@ trait ResolvesConstructionActor
 
     protected function getAssignedProjectIdsForMemberId(int $memberId): \Illuminate\Support\Collection
     {
-        $assignedProjectIds = \App\Models\ProjectTeamMember::where('member_id', $memberId)
-            ->where(function ($q) {
-                $q->whereNull('status')->orWhereNotIn('status', ['inactive', 'removed', 'disabled']);
-            })
-            ->pluck('project_id')
-            ->merge(
-                \App\Models\MemberRoleAssignment::where('member_id', $memberId)
-                    ->where('status', 1)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \App\Models\ExecutionTask::where('supervisor_member_id', $memberId)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('construction_execution_task_assignees')
-                    ->where('member_id', $memberId)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('task_assignments')
-                    ->where('assigned_to', $memberId)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \App\Models\Task::where(function ($q) use ($memberId) {
-                    $q->where('member_id', $memberId)
-                      ->orWhere('assigned_supervisor_member_id', $memberId);
-                })
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('construction_survey_plan_members')
-                    ->join('construction_survey_plans', 'construction_survey_plans.id', '=', 'construction_survey_plan_members.survey_plan_id')
-                    ->where('construction_survey_plan_members.member_id', $memberId)
-                    ->whereNotNull('construction_survey_plans.project_id')
-                    ->pluck('construction_survey_plans.project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('construction_drafting_jobs')
-                    ->where('assigned_to_member_id', $memberId)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('construction_drawing_approvals')
-                    ->where('assigned_to_type', \App\Models\Member::class)
-                    ->where('assigned_to_id', $memberId)
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \App\Models\VehicleAssignment::where('driver_member_id', $memberId)
-                    ->where('status', 'active')
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->merge(
-                \Illuminate\Support\Facades\DB::table('construction_equipment_allocations')
-                    ->where('assigned_to_member_id', $memberId)
-                    ->where('status', 'active')
-                    ->whereNotNull('project_id')
-                    ->pluck('project_id')
-            )
-            ->unique()
-            ->filter()
-            ->values();
+        $ref = \App\Services\Performance\ReferenceCatalogCache::instance();
+        $authVer = $ref->authGlobalVersion();
+        $dashVer = $ref->constructionDashboardVersion();
+        $cacheKey = "perf:actor:assigned_projects:{$authVer}:{$dashVer}:{$memberId}";
 
-        if ($assignedProjectIds->isEmpty()) {
-            return collect();
-        }
+        $ids = $ref->memo('actor_assigned_projects', $cacheKey, function () use ($cacheKey, $memberId): array {
+            try {
+                return \Illuminate\Support\Facades\Cache::remember($cacheKey, 300, function () use ($memberId): array {
+                    $assignedProjectIds = \App\Models\ProjectTeamMember::where('member_id', $memberId)
+                        ->where(function ($q) {
+                            $q->whereNull('status')->orWhereNotIn('status', ['inactive', 'removed', 'disabled']);
+                        })
+                        ->pluck('project_id')
+                        ->merge(
+                            \App\Models\MemberRoleAssignment::where('member_id', $memberId)
+                                ->where('status', 1)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \App\Models\ExecutionTask::where('supervisor_member_id', $memberId)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('construction_execution_task_assignees')
+                                ->where('member_id', $memberId)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('task_assignments')
+                                ->where('assigned_to', $memberId)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \App\Models\Task::where(function ($q) use ($memberId) {
+                                $q->where('member_id', $memberId)
+                                  ->orWhere('assigned_supervisor_member_id', $memberId);
+                            })
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('construction_survey_plan_members')
+                                ->join('construction_survey_plans', 'construction_survey_plans.id', '=', 'construction_survey_plan_members.survey_plan_id')
+                                ->where('construction_survey_plan_members.member_id', $memberId)
+                                ->whereNotNull('construction_survey_plans.project_id')
+                                ->pluck('construction_survey_plans.project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('construction_drafting_jobs')
+                                ->where('assigned_to_member_id', $memberId)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('construction_drawing_approvals')
+                                ->where('assigned_to_type', \App\Models\Member::class)
+                                ->where('assigned_to_id', $memberId)
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \App\Models\VehicleAssignment::where('driver_member_id', $memberId)
+                                ->where('status', 'active')
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->merge(
+                            \Illuminate\Support\Facades\DB::table('construction_equipment_allocations')
+                                ->where('assigned_to_member_id', $memberId)
+                                ->where('status', 'active')
+                                ->whereNotNull('project_id')
+                                ->pluck('project_id')
+                        )
+                        ->unique()
+                        ->filter()
+                        ->values();
 
-        return \App\Models\Project::whereIn('id', $assignedProjectIds)->pluck('id');
+                    if ($assignedProjectIds->isEmpty()) {
+                        return [];
+                    }
+
+                    return \App\Models\Project::whereIn('id', $assignedProjectIds)
+                        ->pluck('id')
+                        ->map(fn ($id) => (int) $id)
+                        ->values()
+                        ->all();
+                });
+            } catch (\Throwable) {
+                return [];
+            }
+        });
+
+        return collect($ids);
     }
 
     protected function getAccessibleCompanyId(?Model $actor = null): ?int

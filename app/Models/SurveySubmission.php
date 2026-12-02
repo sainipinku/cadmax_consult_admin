@@ -30,6 +30,13 @@ public const STATUS_REJECTED = SurveyStatus::REJECTED;
 
     protected $table = 'construction_survey_submissions';
 
+    /**
+     * Batch-preloaded checklists for avoiding N+1 TaskChecklist queries in submission_details accessor.
+     *
+     * @var array<int, array<string, mixed>>|null
+     */
+    protected ?array $preloadedChecklists = null;
+
     protected $fillable = [
         'project_id',
         'survey_visit_id',
@@ -66,6 +73,101 @@ public const STATUS_REJECTED = SurveyStatus::REJECTED;
         return SurveyStatus::label((int) $this->status);
     }
 
+    public function setPreloadedChecklists(array $checklists): void
+    {
+        $this->preloadedChecklists = $checklists;
+    }
+
+    /**
+     * Preload task checklists for a collection of SurveySubmissions in a single WHERE IN query.
+     *
+     * @param iterable<int, self> $submissions
+     */
+    public static function preloadProjectSubmissionChecklists(Project $project): void
+    {
+        $submissions = collect();
+
+        if ($project->relationLoaded('surveySubmissions')) {
+            $submissions = $submissions->merge($project->surveySubmissions);
+        }
+        if ($project->relationLoaded('surveyPlans')) {
+            foreach ($project->surveyPlans as $plan) {
+                if ($plan->relationLoaded('visits')) {
+                    foreach ($plan->visits as $visit) {
+                        if ($visit->relationLoaded('submission') && $visit->submission) {
+                            $submissions->push($visit->submission);
+                        }
+                    }
+                }
+            }
+        }
+        foreach (['executionTasks', 'tasks'] as $taskRel) {
+            if ($project->relationLoaded($taskRel)) {
+                foreach ($project->getRelation($taskRel) as $task) {
+                    if ($task->relationLoaded('surveyVisits')) {
+                        foreach ($task->surveyVisits as $visit) {
+                            if ($visit->relationLoaded('submission') && $visit->submission) {
+                                $submissions->push($visit->submission);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($submissions->isNotEmpty()) {
+            static::preloadSubmissionChecklists($submissions);
+        }
+    }
+
+    public static function preloadSubmissionChecklists(iterable $submissions): void
+    {
+        $items = [];
+        $taskIds = [];
+
+        foreach ($submissions as $sub) {
+            if (!$sub instanceof self) {
+                continue;
+            }
+            $items[] = $sub;
+            $visit = $sub->relationLoaded('surveyVisit') ? $sub->surveyVisit : null;
+            if ($visit && !empty($visit->task_id)) {
+                $taskIds[] = (int) $visit->task_id;
+            }
+        }
+
+        if (empty($items)) {
+            return;
+        }
+
+        $grouped = [];
+        $uniqueTaskIds = array_values(array_unique($taskIds));
+        if (!empty($uniqueTaskIds)) {
+            try {
+                $rows = TaskChecklist::whereIn('execution_task_id', $uniqueTaskIds)
+                    ->get(['id', 'execution_task_id', 'item_title', 'is_completed', 'notes', 'status']);
+
+                foreach ($rows as $c) {
+                    $grouped[(int) $c->execution_task_id][] = [
+                        'id' => $c->id,
+                        'item_title' => $c->item_title,
+                        'is_completed' => (bool) $c->is_completed,
+                        'notes' => $c->notes,
+                        'status' => $c->status,
+                    ];
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        foreach ($items as $sub) {
+            $visit = $sub->relationLoaded('surveyVisit') ? $sub->surveyVisit : null;
+            $tid = ($visit && !empty($visit->task_id)) ? (int) $visit->task_id : 0;
+            $sub->setPreloadedChecklists($tid > 0 ? ($grouped[$tid] ?? []) : []);
+        }
+    }
+
     public function getSubmissionDetailsAttribute(): array
     {
         $visit = $this->surveyVisit;
@@ -83,7 +185,9 @@ public const STATUS_REJECTED = SurveyStatus::REJECTED;
 
         $taskId = $visit?->task_id;
         $checklists = [];
-        if ($taskId) {
+        if ($this->preloadedChecklists !== null) {
+            $checklists = $this->preloadedChecklists;
+        } elseif ($taskId) {
             try {
                 $checklists = TaskChecklist::where('execution_task_id', $taskId)
                     ->get(['id', 'item_title', 'is_completed', 'notes', 'status'])

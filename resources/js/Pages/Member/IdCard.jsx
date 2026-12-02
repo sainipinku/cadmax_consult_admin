@@ -2,7 +2,6 @@ import React from "react";
 import Modal from "@/Components/Modal";
 import { usePage } from "@inertiajs/react";
 const IdCard = ({ user, isOpen, onClose }) => {
-    console.log(user);
   const generateEmployeeId = () => {
     const deptCode = user?.department?.substring(0, 4).toUpperCase() || "SEPL";
     const year = new Date().getFullYear().toString().substring(2);

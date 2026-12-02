@@ -661,7 +661,7 @@ class MemberController extends Controller
             ? 'calling_team'
             : ($isAdminMember ? 'admin' : 'member');
 
-        SendAccountCreationEmail::dispatchSync(
+        SendAccountCreationEmail::dispatch(
             $email,
             $name,
             $username,
