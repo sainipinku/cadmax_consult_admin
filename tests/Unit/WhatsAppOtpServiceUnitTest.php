@@ -28,7 +28,25 @@ class WhatsAppOtpServiceUnitTest extends TestCase
         $this->assertStringContainsString('WHATSAPP_APP_SECRET', $servicesCode);
         $this->assertStringContainsString('WHATSAPP_OTP_TEMPLATE', $servicesCode);
         $this->assertStringContainsString('WHATSAPP_OTP_LANG', $servicesCode);
+        $this->assertStringContainsString('WHATSAPP_OTP_INCLUDE_BUTTON', $servicesCode);
         $this->assertSame('en_US', config('services.whatsapp.otp_lang'));
+        $this->assertTrue((bool) config('services.whatsapp.otp_include_button', true));
+
+        $envExample = file_get_contents(base_path('.env.example'));
+        $this->assertIsString($envExample);
+        foreach ([
+            'WHATSAPP_API_VERSION',
+            'WHATSAPP_BUSINESS_ACCOUNT_ID',
+            'WHATSAPP_PHONE_NUMBER_ID',
+            'WHATSAPP_TOKEN',
+            'WHATSAPP_OTP_TEMPLATE',
+            'WHATSAPP_OTP_LANG',
+            'WHATSAPP_OTP_INCLUDE_BUTTON',
+            'WHATSAPP_APP_ID',
+            'WHATSAPP_APP_SECRET',
+        ] as $envKey) {
+            $this->assertStringContainsString($envKey, $envExample);
+        }
     }
 
     public function test_indian_phone_normalizer_accepts_valid_indian_formats_and_rejects_others(): void
@@ -186,5 +204,96 @@ class WhatsAppOtpServiceUnitTest extends TestCase
 
         $this->expectException(WhatsAppSendException::class);
         (new WhatsAppOtpService())->sendOtp('919876543210', '654321');
+    }
+
+    public function test_send_otp_omits_button_component_when_disabled(): void
+    {
+        Config::set('services.whatsapp', [
+            'version' => 'v25.0',
+            'waba_id' => '123456789012345',
+            'phone_number_id' => '998877665544332',
+            'token' => 'test-meta-token',
+            'otp_template' => 'track_my_survey_otp',
+            'otp_lang' => 'en',
+            'otp_include_button' => false,
+        ]);
+
+        Http::fake([
+            'https://graph.facebook.com/v25.0/998877665544332/messages' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'messages' => [['id' => 'wamid.bodyonly']],
+            ], 200),
+        ]);
+
+        $messageId = (new WhatsAppOtpService())->sendOtp('919876543210', '482916');
+
+        $this->assertSame('wamid.bodyonly', $messageId);
+        Http::assertSent(function (ClientRequest $request) {
+            $components = $request['template']['components'] ?? [];
+
+            return $request['template']['language']['code'] === 'en'
+                && count($components) === 1
+                && $components[0] === [
+                    'type' => 'body',
+                    'parameters' => [['type' => 'text', 'text' => '482916']],
+                ];
+        });
+    }
+
+    public function test_send_otp_logs_template_language_waba_error_details_and_reason_for_meta_132001(): void
+    {
+        Config::set('services.whatsapp', [
+            'version' => 'v25.0',
+            'waba_id' => '2221507915459812',
+            'phone_number_id' => '1464759756723795',
+            'token' => 'test-meta-token-secret',
+            'otp_template' => 'track_my_survey_otp',
+            'otp_lang' => 'en_US',
+            'otp_include_button' => true,
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'error' => [
+                    'message' => '(#132001) Template name does not exist in the translation',
+                    'type' => 'OAuthException',
+                    'code' => 132001,
+                    'error_data' => [
+                        'messaging_product' => 'whatsapp',
+                        'details' => 'template name (track_my_survey_otp) does not exist in en_US',
+                    ],
+                    'fbtrace_id' => 'Trace132001',
+                ],
+            ], 404),
+        ]);
+
+        Log::shouldReceive('warning')
+            ->once()
+            ->withArgs(function (string $message, array $context): bool {
+                $serialized = json_encode($context);
+
+                return $message === 'whatsapp.otp.send_failed'
+                    && ($context['status'] ?? null) === 404
+                    && ($context['code'] ?? null) === 132001
+                    && ($context['template'] ?? null) === 'track_my_survey_otp'
+                    && ($context['language'] ?? null) === 'en_US'
+                    && ($context['waba_id'] ?? null) === '2221507915459812'
+                    && ($context['phone_number_id'] ?? null) === '1464759756723795'
+                    && ($context['error_details'] ?? null) === 'template name (track_my_survey_otp) does not exist in en_US'
+                    && str_contains((string) ($context['reason'] ?? ''), 'WHATSAPP_OTP_LANG')
+                    && str_contains((string) ($context['reason'] ?? ''), 'track_my_survey_otp')
+                    && is_string($serialized)
+                    && ! str_contains($serialized, '654321')
+                    && ! str_contains($serialized, 'test-meta-token-secret');
+            });
+
+        try {
+            (new WhatsAppOtpService())->sendOtp('919876543210', '654321');
+            $this->fail('Expected WhatsAppSendException for Meta 132001.');
+        } catch (WhatsAppSendException $e) {
+            $this->assertSame(132001, $e->metaCode());
+            $this->assertSame('template name (track_my_survey_otp) does not exist in en_US', $e->errorDetails());
+            $this->assertStringContainsString('WHATSAPP_OTP_LANG', (string) $e->reason());
+        }
     }
 }

@@ -15,7 +15,9 @@ class WhatsAppSendException extends RuntimeException
         private readonly int $httpStatus = 502,
         private readonly ?string $fbTraceId = null,
         string $message = 'WhatsApp OTP delivery failed.',
-        ?Throwable $previous = null
+        ?Throwable $previous = null,
+        private readonly ?string $errorDetails = null,
+        private readonly ?string $reason = null
     ) {
         parent::__construct($message, $metaCode ?? 0, $previous);
     }
@@ -33,5 +35,15 @@ class WhatsAppSendException extends RuntimeException
     public function fbTraceId(): ?string
     {
         return $this->fbTraceId;
+    }
+
+    public function errorDetails(): ?string
+    {
+        return $this->errorDetails;
+    }
+
+    public function reason(): ?string
+    {
+        return $this->reason;
     }
 }

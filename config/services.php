@@ -75,6 +75,7 @@ return [
         'app_secret' => env('WHATSAPP_APP_SECRET'),
         'otp_template' => env('WHATSAPP_OTP_TEMPLATE', 'track_my_survey_otp'),
         'otp_lang' => env('WHATSAPP_OTP_LANG', 'en_US'),
+        'otp_include_button' => filter_var(env('WHATSAPP_OTP_INCLUDE_BUTTON', true), FILTER_VALIDATE_BOOL),
     ],
 
 ];

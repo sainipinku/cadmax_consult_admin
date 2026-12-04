@@ -130,7 +130,10 @@ class WhatsAppOtpLoggingUnitTest extends TestCase
                 131030,
                 400,
                 'TraceXYZ',
-                '(#131030) Recipient phone number not in allowed list'
+                '(#131030) Recipient phone number not in allowed list',
+                null,
+                'recipient not allowed',
+                'Meta rejected the recipient number because it is not in the sandbox allowed list.'
             ));
 
         Log::shouldReceive('error')
@@ -145,6 +148,8 @@ class WhatsAppOtpLoggingUnitTest extends TestCase
                     && ($context['meta_code'] ?? null) === 131030
                     && ($context['fbtrace_id'] ?? null) === 'TraceXYZ'
                     && ($context['error'] ?? null) === '(#131030) Recipient phone number not in allowed list'
+                    && ($context['error_details'] ?? null) === 'recipient not allowed'
+                    && str_contains((string) ($context['reason'] ?? ''), 'allowed list')
                     && is_string($serialized)
                     && ! str_contains($serialized, '123456')
                     && ! str_contains($serialized, '7733884515');

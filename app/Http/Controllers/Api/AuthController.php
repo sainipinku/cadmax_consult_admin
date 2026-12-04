@@ -400,6 +400,8 @@ class AuthController extends Controller
                 'meta_code' => $e->metaCode(),
                 'fbtrace_id' => $e->fbTraceId(),
                 'error' => $e->getMessage(),
+                'error_details' => $e->errorDetails(),
+                'reason' => $e->reason(),
             ]);
         } catch (\Throwable $e) {
             return $this->failWhatsAppOtpDelivery($member, 'auth.send_otp.unexpected_error', [
