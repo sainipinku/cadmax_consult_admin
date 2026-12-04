@@ -218,4 +218,77 @@ class WhatsAppOtpLoggingUnitTest extends TestCase
         $this->assertNull($member->otp);
         $this->assertNull($member->otp_expire);
     }
+
+    public function test_whatsapp_service_strips_accidental_bearer_prefix_from_token(): void
+    {
+        Config::set('services.whatsapp', [
+            'version' => 'v25.0',
+            'phone_number_id' => '998877665544332',
+            'token' => 'Bearer test-meta-token',
+            'otp_template' => 'track_my_survey_otp',
+            'otp_lang' => 'en_US',
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'messages' => [['id' => 'wamid.clean123']],
+            ], 200),
+        ]);
+
+        $messageId = (new WhatsAppOtpService())->sendOtp('917733884515', '654321');
+
+        $this->assertSame('wamid.clean123', $messageId);
+        Http::assertSent(function ($request): bool {
+            return $request->hasHeader('Authorization', 'Bearer test-meta-token');
+        });
+    }
+
+    public function test_whatsapp_service_logs_subcode_type_phone_id_and_hashed_token_on_meta_failure(): void
+    {
+        Config::set('services.whatsapp', [
+            'version' => 'v25.0',
+            'phone_number_id' => '998877665544332',
+            'token' => 'secret-token-xyz',
+            'otp_template' => 'track_my_survey_otp',
+            'otp_lang' => 'en_US',
+        ]);
+
+        Http::fake([
+            '*' => Http::response([
+                'error' => [
+                    'message' => 'Authentication Error',
+                    'type' => 'OAuthException',
+                    'code' => 190,
+                    'error_subcode' => 463,
+                    'fbtrace_id' => 'Trace190',
+                ],
+            ], 401),
+        ]);
+
+        $expectedHash = substr(hash('sha256', 'secret-token-xyz'), 0, 8);
+
+        Log::shouldReceive('warning')
+            ->once()
+            ->withArgs(function (string $message, array $context) use ($expectedHash): bool {
+                $serialized = json_encode($context);
+
+                return $message === 'whatsapp.otp.send_failed'
+                    && ($context['status'] ?? null) === 401
+                    && ($context['code'] ?? null) === 190
+                    && ($context['subcode'] ?? null) === 463
+                    && ($context['type'] ?? null) === 'OAuthException'
+                    && ($context['phone_number_id'] ?? null) === '998877665544332'
+                    && ($context['version'] ?? null) === 'v25.0'
+                    && ($context['token_length'] ?? null) === 16
+                    && ($context['token_hash'] ?? null) === $expectedHash
+                    && is_string($serialized)
+                    && ! str_contains($serialized, 'secret-token-xyz')
+                    && ! str_contains($serialized, '654321');
+            });
+
+        $this->expectException(WhatsAppSendException::class);
+
+        (new WhatsAppOtpService())->sendOtp('917733884515', '654321');
+    }
 }

@@ -32,7 +32,7 @@ class WhatsAppOtpService
         $config = config('services.whatsapp', []);
         $version = trim((string) ($config['version'] ?? 'v25.0'), '/');
         $phoneNumberId = trim((string) ($config['phone_number_id'] ?? ''));
-        $token = trim((string) ($config['token'] ?? ''));
+        $token = trim((string) preg_replace('/^Bearer\s+/i', '', trim((string) ($config['token'] ?? ''))));
         $template = trim((string) ($config['otp_template'] ?? ''));
         $language = trim((string) ($config['otp_lang'] ?? 'en_US')) ?: 'en_US';
 
@@ -57,6 +57,12 @@ class WhatsAppOtpService
         }
 
         $endpoint = "https://graph.facebook.com/{$version}/{$phoneNumberId}/messages";
+        $diagnostics = [
+            'phone_number_id' => $phoneNumberId,
+            'version' => $version,
+            'token_length' => strlen($token),
+            'token_hash' => substr(hash('sha256', $token), 0, 8),
+        ];
 
         try {
             $response = Http::withToken($token)
@@ -90,17 +96,22 @@ class WhatsAppOtpService
                     ],
                 ]);
         } catch (ConnectionException $e) {
-            $this->logSendFailure(0, null, $e->getMessage(), null);
+            $this->logSendFailure(0, null, $e->getMessage(), null, $diagnostics);
 
             throw new WhatsAppSendException(null, 502, null, 'Unable to reach WhatsApp Cloud API.', $e);
         }
 
         if ($response->failed()) {
             $metaCode = $response->json('error.code');
+            $metaSubcode = $response->json('error.error_subcode');
+            $metaType = $response->json('error.type');
             $metaMessage = $response->json('error.message');
             $fbTraceId = $response->json('error.fbtrace_id');
 
-            $this->logSendFailure($response->status(), $metaCode, $metaMessage, $fbTraceId);
+            $this->logSendFailure($response->status(), $metaCode, $metaMessage, $fbTraceId, array_merge($diagnostics, [
+                'subcode' => $metaSubcode,
+                'type' => $metaType,
+            ]));
 
             throw new WhatsAppSendException(
                 is_numeric($metaCode) ? (int) $metaCode : null,
@@ -125,15 +136,22 @@ class WhatsAppOtpService
     }
 
     /**
-     * Log Meta delivery failures without ever recording OTP codes or request payloads.
+     * Log Meta delivery failures without ever recording OTP codes, raw tokens, or request payloads.
+     *
+     * @param array<string, mixed> $diagnostics
      */
-    private function logSendFailure(int $status, mixed $code, mixed $message, mixed $trace): void
-    {
-        Log::warning('whatsapp.otp.send_failed', [
+    private function logSendFailure(
+        int $status,
+        mixed $code,
+        mixed $message,
+        mixed $trace,
+        array $diagnostics = []
+    ): void {
+        Log::warning('whatsapp.otp.send_failed', array_merge([
             'status' => $status,
             'code' => $code,
             'message' => $message,
             'trace' => $trace,
-        ]);
+        ], $diagnostics));
     }
 }
