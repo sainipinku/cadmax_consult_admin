@@ -35,7 +35,7 @@ class WhatsAppOtpService
         $phoneNumberId = trim((string) ($config['phone_number_id'] ?? ''));
         $token = trim((string) preg_replace('/^Bearer\s+/i', '', trim((string) ($config['token'] ?? ''))));
         $template = trim((string) ($config['otp_template'] ?? ''));
-        $language = trim((string) ($config['otp_lang'] ?? 'en_US')) ?: 'en_US';
+        $language = trim((string) ($config['otp_lang'] ?? 'en')) ?: 'en';
         $includeButton = array_key_exists('otp_include_button', $config)
             ? filter_var($config['otp_include_button'], FILTER_VALIDATE_BOOL)
             : true;

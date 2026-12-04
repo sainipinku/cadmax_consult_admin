@@ -29,7 +29,7 @@ class WhatsAppOtpServiceUnitTest extends TestCase
         $this->assertStringContainsString('WHATSAPP_OTP_TEMPLATE', $servicesCode);
         $this->assertStringContainsString('WHATSAPP_OTP_LANG', $servicesCode);
         $this->assertStringContainsString('WHATSAPP_OTP_INCLUDE_BUTTON', $servicesCode);
-        $this->assertSame('en_US', config('services.whatsapp.otp_lang'));
+        $this->assertSame('en', config('services.whatsapp.otp_lang'));
         $this->assertTrue((bool) config('services.whatsapp.otp_include_button', true));
 
         $envExample = file_get_contents(base_path('.env.example'));
@@ -40,7 +40,7 @@ class WhatsAppOtpServiceUnitTest extends TestCase
             'WHATSAPP_PHONE_NUMBER_ID',
             'WHATSAPP_TOKEN',
             'WHATSAPP_OTP_TEMPLATE',
-            'WHATSAPP_OTP_LANG',
+            'WHATSAPP_OTP_LANG=en',
             'WHATSAPP_OTP_INCLUDE_BUTTON',
             'WHATSAPP_APP_ID',
             'WHATSAPP_APP_SECRET',
