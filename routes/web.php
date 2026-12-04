@@ -58,9 +58,10 @@ Route::prefix('super')->name('super.')->group(function () {
             Route::get('/api/unread-count', [AdminDashboardController::class, 'notificationsUnreadCount'])->name('api.unread_count');
             Route::get('/api/list', [AdminDashboardController::class, 'notificationsList'])->name('api.list');
             Route::patch('/api/{notification}/read', [AdminDashboardController::class, 'notificationsMarkRead'])->name('api.read');
+            Route::patch('/api/{notification}/unread', [AdminDashboardController::class, 'notificationsMarkUnread'])->name('api.unread');
             Route::patch('/api/read-all', [AdminDashboardController::class, 'notificationsMarkAllRead'])->name('api.read_all');
-            Route::delete('/api/{notification}', [AdminDashboardController::class, 'notificationsDelete'])->name('api.delete');
             Route::delete('/api/delete-all', [AdminDashboardController::class, 'notificationsDeleteAll'])->name('api.delete_all');
+            Route::delete('/api/{notification}', [AdminDashboardController::class, 'notificationsDelete'])->name('api.delete');
         });
 
         // Super Admin & Admin Account Management Routes
@@ -312,9 +313,10 @@ Route::prefix('admin')->middleware(['admin'])->group(function () {
     Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('admin.api.notifications.unread_count');
     Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('admin.api.notifications.list');
     Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('admin.api.notifications.read');
+    Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkUnread'])->name('admin.api.notifications.unread');
     Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('admin.api.notifications.read_all');
-    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('admin.api.notifications.delete');
     Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('admin.api.notifications.delete_all');
+    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('admin.api.notifications.delete');
 
     Route::post('/logout', [App\Http\Controllers\Admin\AdminController::class, 'logout'])->name('admin.logout');
     Route::get('/profile', [App\Http\Controllers\Admin\AdminController::class, 'userProfile'])->name('admin.profile');
@@ -974,9 +976,10 @@ Route::prefix('calling-team')->group(function () {
         Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('callingteam.api.notifications.unread_count');
         Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('callingteam.api.notifications.list');
         Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('callingteam.api.notifications.read');
+        Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkUnread'])->name('callingteam.api.notifications.unread');
         Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('callingteam.api.notifications.read_all');
-        Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('callingteam.api.notifications.delete');
         Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('callingteam.api.notifications.delete_all');
+        Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('callingteam.api.notifications.delete');
 
         Route::post('/logout', [CallingTeamPortalController::class, 'logout'])->name('callingteam.logout');
     });
@@ -1082,12 +1085,13 @@ Route::prefix('member')->middleware(['member'])->group(function () {
     Route::redirect('/my-applications', '/member/construction/dashboard')->name('member.applications.index');
     Route::delete('/applications/{application}/withdraw', [App\Http\Controllers\Member\CandidateJobController::class, 'withdraw'])->name('member.applications.withdraw');
 
-    Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('member.api.notifications.unread_count');
-    Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('member.api.notifications.list');
-    Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('member.api.notifications.read');
-    Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('member.api.notifications.read_all');
-    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('member.api.notifications.delete');
-    Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('member.api.notifications.delete_all');
+    Route::get('/api/notifications/unread-count', [App\Http\Controllers\Member\NotificationController::class, 'notificationsUnreadCount'])->name('member.api.notifications.unread_count');
+    Route::get('/api/notifications/list', [App\Http\Controllers\Member\NotificationController::class, 'notificationsList'])->name('member.api.notifications.list');
+    Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkRead'])->name('member.api.notifications.read');
+    Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkUnread'])->name('member.api.notifications.unread');
+    Route::patch('/api/notifications/read-all', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkAllRead'])->name('member.api.notifications.read_all');
+    Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Member\NotificationController::class, 'notificationsDeleteAll'])->name('member.api.notifications.delete_all');
+    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Member\NotificationController::class, 'notificationsDelete'])->name('member.api.notifications.delete');
 });
 /** MEMBER ROUTES END HERE **/
 

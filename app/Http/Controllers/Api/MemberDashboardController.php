@@ -3605,6 +3605,7 @@ $completed = SurveyPlan::whereHas(
         return response()->json([
             'success' => true,
             'data' => $this->getNotifications($member),
+            'unread' => $member instanceof Member ? $member->unreadAppNotificationsCount('member') : 0,
         ]);
     }
 
@@ -4212,17 +4213,16 @@ $completed = SurveyPlan::whereHas(
 
     protected function getNotifications($member)
     {
-        $notifications = $member->appNotifications('member')->latest()->take(10)->get();
+        $notifications = $member->appNotifications('member')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
 
-        return $notifications->map(function ($n) {
-            return [
-                'id' => $n->uuid ?? (string) $n->id,
-                'title' => $n->data['title'] ?? ($n->type ? ucfirst(str_replace('_', ' ', $n->type)) : 'Notification'),
-                'type' => $n->type ?? 'general',
-                'time_ago' => $n->created_at ? $n->created_at->diffForHumans() : 'Just now',
-                'is_read' => $n->status === 'read',
-            ];
-        })->values()->toArray();
+        return $notifications
+            ->map(static fn (\App\Models\Notification $n): array => $n->toMemberApiPayload())
+            ->values()
+            ->toArray();
     }
 
     /**

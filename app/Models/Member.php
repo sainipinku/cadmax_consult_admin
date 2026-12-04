@@ -626,14 +626,17 @@ class Member extends Authenticatable
             }
         );
     }
-   public function notify_tokens()
+    public function notify_tokens()
     {
-        return $this->hasMany(FcmToken::class, 'user_id');
+        return $this->hasMany(FcmToken::class, 'user_id')
+            ->where('guard', 'member');
     }
 
     public function fcm_token()
     {
-        return $this->hasOne(FcmToken::class,'user_id')->latestOfMany();
+        return $this->hasOne(FcmToken::class, 'user_id')
+            ->where('guard', 'member')
+            ->latestOfMany();
     }
 
     public function currentAge(): Attribute
@@ -1157,6 +1160,21 @@ class Member extends Authenticatable
         $notification->update([
             'status' => 'read',
             'viewed_at' => $notification->viewed_at ?? now(),
+        ]);
+
+        return true;
+    }
+
+    public function markAppNotificationAsUnread(string $uuid, string $model = 'member'): bool
+    {
+        $notification = $this->appNotifications($model)->where('uuid', $uuid)->first();
+        if (!$notification) {
+            return false;
+        }
+
+        $notification->update([
+            'status' => 'unread',
+            'viewed_at' => null,
         ]);
 
         return true;

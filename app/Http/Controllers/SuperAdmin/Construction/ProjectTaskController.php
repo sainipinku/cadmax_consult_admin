@@ -19,6 +19,7 @@ use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
+use App\Services\Construction\TaskAssignmentNotificationService;
 use App\Services\Construction\TaskManagementService;
 use App\Services\Construction\TaskMirrorSyncService;
 use App\Support\Construction\SurveyStatus;
@@ -381,6 +382,23 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 $request,
                 $taskId
             ) {
+                $wasAlreadyActive = false;
+                if ($legacyTask) {
+                    $wasAlreadyActive = ExecutionTaskAssignee::query()
+                        ->where('execution_task_id', $legacyTask->id)
+                        ->where('member_id', $memberId)
+                        ->where('status', 'active')
+                        ->exists();
+                }
+                if (! $wasAlreadyActive && $unifiedTask) {
+                    $wasAlreadyActive = TaskAssignment::query()
+                        ->where('task_id', $unifiedTask->id)
+                        ->where('assigned_to', $memberId)
+                        ->whereNull('deleted_at')
+                        ->where('status', TaskAssignmentStatus::ACTIVE->value)
+                        ->exists();
+                }
+
                 if ($legacyTask) {
                     $legacyTask->supervisor_member_id = $memberId;
                     if ($dueDate) {
@@ -558,6 +576,25 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 } catch (\Throwable $e) {
                     report($e);
                 }
+
+                if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {
+                    $taskCode = $legacyTask?->task_code ?? $unifiedTask?->task_code;
+                    $taskTitle = $legacyTask?->title ?? $unifiedTask?->title;
+                    app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
+                        'task_key' => $taskCode
+                            ? "project:{$project->id}:code:{$taskCode}"
+                            : 'task:' . ($unifiedTask?->id ?? $legacyTask?->id ?? $taskId),
+                        'task_id' => $unifiedTask?->id,
+                        'execution_task_id' => $legacyTask?->id,
+                        'task_code' => $taskCode,
+                        'task_title' => $taskTitle,
+                        'task_source' => $unifiedTask ? 'task' : 'execution',
+                        'project_id' => $project->id,
+                        'project_name' => $project->name,
+                        'assignment_role' => $roleInput,
+                        'due_date' => $dueDate?->toDateString(),
+                    ], $actor);
+                }
             });
 
             $successMsg = $shouldCreateDraftingJob
@@ -690,6 +727,25 @@ class ProjectTaskController extends Controller implements HasMiddleware
                     );
                 } catch (\Throwable $e) {
                     report($e);
+                }
+
+                if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {
+                    $taskCode = $legacyTask?->task_code ?? $unifiedTask?->task_code;
+                    $taskTitle = $legacyTask?->title ?? $unifiedTask?->title;
+                    app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
+                        'task_key' => $taskCode
+                            ? "project:{$project->id}:code:{$taskCode}"
+                            : 'task:' . ($unifiedTask?->id ?? $legacyTask?->id ?? $taskId),
+                        'task_id' => $unifiedTask?->id,
+                        'execution_task_id' => $legacyTask?->id,
+                        'task_code' => $taskCode,
+                        'task_title' => $taskTitle,
+                        'task_source' => $unifiedTask ? 'task' : 'execution',
+                        'project_id' => $project->id,
+                        'project_name' => $project->name,
+                        'assignment_role' => $roleInput,
+                        'due_date' => $dueDate?->toDateString(),
+                    ], $actor);
                 }
             });
 

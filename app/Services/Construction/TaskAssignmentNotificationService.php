@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Services\Construction;
+
+use App\Models\Member;
+use App\Models\Notification;
+use App\Services\FirebaseNotificationService;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Coordinates persistent member notifications and post-commit FCM pushes for task assignments.
+ */
+class TaskAssignmentNotificationService
+{
+    /** @var array<string, bool> */
+    private array $dispatchedKeys = [];
+
+    public function __construct(
+        private readonly FirebaseNotificationService $firebaseNotificationService
+    ) {
+    }
+
+    /**
+     * Create a web/mobile inbox notification and schedule an after-commit FCM push when a task is assigned.
+     *
+     * @param  array{
+     *     task_key?: string,
+     *     task_id?: int|null,
+     *     execution_task_id?: int|null,
+     *     task_code?: string|null,
+     *     task_title?: string|null,
+     *     task_source?: string|null,
+     *     project_id?: int|null,
+     *     project_name?: string|null,
+     *     assignment_role?: string|null,
+     *     due_date?: string|null,
+     * }  $taskContext
+     */
+    public function notifyTaskAssigned(Member $assignee, array $taskContext, ?Model $actor = null): ?Notification
+    {
+        if (! $assignee->getKey()) {
+            return null;
+        }
+
+        if ($assignee->status !== null && (int) $assignee->status !== Member::STATUS_ACTIVE) {
+            return null;
+        }
+
+        if ($actor instanceof Member && (int) $actor->getKey() === (int) $assignee->getKey()) {
+            return null;
+        }
+
+        $taskId = $taskContext['task_id'] ?? null;
+        $executionTaskId = $taskContext['execution_task_id'] ?? null;
+        $projectId = $taskContext['project_id'] ?? null;
+        $taskCode = trim((string) ($taskContext['task_code'] ?? ''));
+        $taskTitle = trim((string) ($taskContext['task_title'] ?? '')) ?: ($taskCode !== '' ? $taskCode : 'Assigned Task');
+        $projectName = trim((string) ($taskContext['project_name'] ?? ''));
+        $role = trim((string) ($taskContext['assignment_role'] ?? ''));
+        $dueDate = trim((string) ($taskContext['due_date'] ?? ''));
+
+        $canonicalTaskKey = trim((string) ($taskContext['task_key'] ?? ''));
+        if ($canonicalTaskKey === '') {
+            $canonicalTaskKey = $taskCode !== ''
+                ? "project:{$projectId}:code:{$taskCode}"
+                : 'task:' . ($taskId ?? $executionTaskId ?? $taskTitle);
+        }
+
+        $dedupeKey = $assignee->getKey() . '|' . $canonicalTaskKey;
+        if (isset($this->dispatchedKeys[$dedupeKey])) {
+            return null;
+        }
+        $this->dispatchedKeys[$dedupeKey] = true;
+
+        $assignedByName = $this->resolveActorName($actor);
+        $title = 'New Task Assigned';
+        $body = $projectName !== ''
+            ? "You have been assigned to \"{$taskTitle}\" in {$projectName}."
+            : "You have been assigned to \"{$taskTitle}\".";
+
+        $actionUrl = $projectId
+            ? "/member/construction/projects/{$projectId}"
+            : '/member/construction/execution';
+
+        $data = array_filter([
+            'title' => $title,
+            'message' => $body,
+            'task_id' => $taskId ? (int) $taskId : null,
+            'execution_task_id' => $executionTaskId ? (int) $executionTaskId : null,
+            'task_code' => $taskCode !== '' ? $taskCode : null,
+            'task_title' => $taskTitle,
+            'task_source' => $taskContext['task_source'] ?? null,
+            'project_id' => $projectId ? (int) $projectId : null,
+            'project_name' => $projectName !== '' ? $projectName : null,
+            'assignment_role' => $role !== '' ? $role : null,
+            'due_date' => $dueDate !== '' ? $dueDate : null,
+            'assigned_by_name' => $assignedByName,
+            'action_url' => $actionUrl,
+        ], static fn ($value): bool => $value !== null && $value !== '');
+
+        $notification = $this->persistNotificationRecord([
+            'model' => 'member',
+            'listing_id' => (int) $assignee->getKey(),
+            'job_id' => null,
+            'type' => 'task_assigned',
+            'status' => 'unread',
+            'data' => $data,
+        ]);
+
+        $pushData = array_merge($data, [
+            'type' => 'task_assigned',
+            'notification_uuid' => (string) $notification->uuid,
+        ]);
+
+        $this->runAfterCommit(function () use ($assignee, $title, $body, $pushData): void {
+            $this->dispatchPushCallback(function () use ($assignee, $title, $body, $pushData): void {
+                try {
+                    $this->firebaseNotificationService->sendToMember($assignee, $title, $body, $pushData);
+                } catch (Throwable $e) {
+                    Log::error('firebase.task_assigned_push_failed', [
+                        'member_id' => $assignee->getKey(),
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
+        });
+
+        return $notification;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function persistNotificationRecord(array $attributes): Notification
+    {
+        return Notification::create($attributes);
+    }
+
+    protected function runAfterCommit(callable $callback): void
+    {
+        DB::afterCommit($callback);
+    }
+
+    protected function dispatchPushCallback(callable $callback): void
+    {
+        dispatch(static function () use ($callback): void {
+            $callback();
+        })->afterResponse();
+    }
+
+    private function resolveActorName(?Model $actor): ?string
+    {
+        if (! $actor) {
+            return null;
+        }
+
+        $name = trim((string) ($actor->name ?? ''));
+
+        return $name !== '' ? $name : null;
+    }
+}

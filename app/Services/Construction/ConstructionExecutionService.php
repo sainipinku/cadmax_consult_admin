@@ -225,6 +225,12 @@ class ConstructionExecutionService
     {
         $this->ensureMemberBelongsToProject($task->project, (int) $validated['member_id'], 'member_id');
 
+        $wasActive = ExecutionTaskAssignee::query()
+            ->where('execution_task_id', $task->id)
+            ->where('member_id', $validated['member_id'])
+            ->where('status', 'active')
+            ->exists();
+
         $assignment = ExecutionTaskAssignee::updateOrCreate(
             [
                 'execution_task_id' => $task->id,
@@ -250,6 +256,23 @@ class ConstructionExecutionService
             projectId: $task->project_id,
             request: $request
         );
+
+        if (! $wasActive && ($assignee = Member::query()->find($validated['member_id']))) {
+            $project = $task->project;
+            app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
+                'task_key' => $task->task_code
+                    ? "project:{$task->project_id}:code:{$task->task_code}"
+                    : 'execution_task:' . $task->id,
+                'execution_task_id' => $task->id,
+                'task_code' => $task->task_code,
+                'task_title' => $task->title,
+                'task_source' => 'execution',
+                'project_id' => $task->project_id,
+                'project_name' => $project?->name,
+                'assignment_role' => $assignment->assignment_role,
+                'due_date' => $validated['assigned_to'] ?? ($task->planned_end_date ? \Illuminate\Support\Carbon::parse($task->planned_end_date)->toDateString() : null),
+            ], $actor);
+        }
 
         return $assignment;
     }

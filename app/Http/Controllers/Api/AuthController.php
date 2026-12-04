@@ -10,6 +10,7 @@ use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\Member;
 use App\Models\SuperAdmin;
+use App\Services\FcmTokenService;
 use App\Services\WhatsAppOtpService;
 use App\Support\IndianPhoneNormalizer;
 use Illuminate\Http\Request;
@@ -205,12 +206,14 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function login(Request $request)
+    public function login(Request $request, FcmTokenService $fcmTokens)
     {
         $validated = $request->validate([
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
         ]);
 
         $identifier = $validated['identifier'];
@@ -279,6 +282,10 @@ class AuthController extends Controller
         $member->tokens()->where('name', $tokenName)->delete();
 
         $token = $member->createToken($tokenName)->plainTextToken;
+
+        if (! empty($validated['fcm_token'])) {
+            $fcmTokens->registerForMember($member, $validated['fcm_token'], $validated['device_id'] ?? null);
+        }
 
         ActivityLog::create([
             'user_id'     => $member->id,
@@ -447,12 +454,14 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function verifyOtp(Request $request)
+    public function verifyOtp(Request $request, FcmTokenService $fcmTokens)
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
             'otp' => ['required', 'string', 'max:10'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
         ]);
 
         $resolved = $this->resolveIndianPhoneMember($validated['phone']);
@@ -491,6 +500,10 @@ class AuthController extends Controller
 
         $tokenName = $validated['device_name'] ?? ($request->userAgent() ?: 'api-token');
         $token = $member->createToken($tokenName)->plainTextToken;
+
+        if (! empty($validated['fcm_token'])) {
+            $fcmTokens->registerForMember($member, $validated['fcm_token'], $validated['device_id'] ?? null);
+        }
 
         ActivityLog::create([
             'user_id'     => $member->id,
@@ -747,10 +760,25 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function logout(Request $request)
+    public function logout(Request $request, FcmTokenService $fcmTokens)
     {
+        $validated = $request->validate([
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
+            'all_devices' => ['nullable', 'boolean'],
+        ]);
+
         $member = $request->user();
         $token = $member?->currentAccessToken();
+
+        if ($member instanceof Member) {
+            $fcmTokens->removeForMember(
+                $member,
+                $validated['fcm_token'] ?? null,
+                $validated['device_id'] ?? null,
+                (bool) ($validated['all_devices'] ?? false)
+            );
+        }
 
         if ($token) {
             $tokenName = $token->name;

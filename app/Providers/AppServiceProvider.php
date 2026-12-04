@@ -50,6 +50,7 @@ use App\Models\TaskComment;
 use App\Models\Vehicle;
 use App\Models\VehicleAssignment;
 use App\Observers\CacheInvalidationObserver;
+use App\Services\Construction\TaskAssignmentNotificationService;
 use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Vite;
@@ -63,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(ReferenceCatalogCache::class, static fn () => new ReferenceCatalogCache());
+        $this->app->scoped(TaskAssignmentNotificationService::class);
     }
 
     /**

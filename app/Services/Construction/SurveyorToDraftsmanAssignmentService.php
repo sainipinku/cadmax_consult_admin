@@ -101,6 +101,23 @@ class SurveyorToDraftsmanAssignmentService
 
             $sync->syncDraftsmanAssignmentToCounterpart($task, $draftsman, $dueDate, $actor, (int) $project->id);
 
+            $taskTitle = $task->title ?? $counterpart?->title;
+            $taskCode = $task->task_code ?? $counterpart?->task_code;
+            app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($draftsman, [
+                'task_key' => $taskCode
+                    ? "project:{$project->id}:code:{$taskCode}"
+                    : ($taskSource . ':' . $task->id),
+                'task_id' => $task instanceof Task ? $task->id : $counterpart?->id,
+                'execution_task_id' => $task instanceof ExecutionTask ? $task->id : $counterpart?->id,
+                'task_code' => $taskCode,
+                'task_title' => $taskTitle,
+                'task_source' => $taskSource,
+                'project_id' => $project->id,
+                'project_name' => $project->name,
+                'assignment_role' => 'draft_person',
+                'due_date' => $dueDate,
+            ], $actor);
+
             return $task->refresh();
         });
     }

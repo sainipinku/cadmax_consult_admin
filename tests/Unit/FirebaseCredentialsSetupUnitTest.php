@@ -7,6 +7,8 @@ use Tests\TestCase;
 
 class FirebaseCredentialsSetupUnitTest extends TestCase
 {
+    private const EXPECTED_RELATIVE_PATH = 'storage/app/private/firebase/trackmyservey-firebase-adminsdk-fbsvc-66a0167641.json';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -59,7 +61,7 @@ class FirebaseCredentialsSetupUnitTest extends TestCase
 
         $this->assertIsString($envExample);
         $this->assertStringContainsString(
-            'FIREBASE_CREDENTIALS=storage/app/private/firebase/firebase-credentials.json',
+            'FIREBASE_CREDENTIALS=' . self::EXPECTED_RELATIVE_PATH,
             $envExample
         );
     }
@@ -74,11 +76,8 @@ class FirebaseCredentialsSetupUnitTest extends TestCase
             }
         };
 
-        $resolved = $manager->exposeResolveJsonCredentials('storage/app/private/firebase/firebase-credentials.json');
+        $resolved = $manager->exposeResolveJsonCredentials(self::EXPECTED_RELATIVE_PATH);
 
-        $this->assertSame(
-            base_path('storage/app/private/firebase/firebase-credentials.json'),
-            $resolved
-        );
+        $this->assertSame(base_path(self::EXPECTED_RELATIVE_PATH), $resolved);
     }
 }

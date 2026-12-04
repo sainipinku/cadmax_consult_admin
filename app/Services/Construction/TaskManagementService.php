@@ -203,10 +203,12 @@ class TaskManagementService
                 );
             });
 
-            $add->each(function (array $row) use ($task, $actor) {
+            $addedAssignments = [];
+            $add->each(function (array $row) use ($task, $actor, &$addedAssignments) {
                 $payload = $this->assignmentRowPayload($task, $row, $actor, patch: false);
                 /** @var TaskAssignment $assign */
                 $assign = TaskAssignment::query()->create($payload);
+                $addedAssignments[(int) $assign->assigned_to] = $assign;
                 $this->activity->log(
                     module: 'task_assignment',
                     action: 'assigned',
@@ -220,6 +222,36 @@ class TaskManagementService
                     ],
                 );
             });
+
+            if ($addedAssignments !== []) {
+                $project = $task->project ?? Project::query()->find($task->project_id);
+                $membersById = Member::query()
+                    ->whereIn('id', array_keys($addedAssignments))
+                    ->get()
+                    ->keyBy('id');
+                $notifier = app(TaskAssignmentNotificationService::class);
+
+                foreach ($addedAssignments as $memberId => $assign) {
+                    $assignee = $membersById->get((int) $memberId);
+                    if (! $assignee) {
+                        continue;
+                    }
+
+                    $notifier->notifyTaskAssigned($assignee, [
+                        'task_key' => $task->task_code
+                            ? "project:{$task->project_id}:code:{$task->task_code}"
+                            : 'task:' . $task->id,
+                        'task_id' => $task->id,
+                        'task_code' => $task->task_code,
+                        'task_title' => $task->title,
+                        'task_source' => 'task',
+                        'project_id' => $task->project_id,
+                        'project_name' => $project?->name,
+                        'assignment_role' => $assign->assignment_role,
+                        'due_date' => $assign->assigned_until ? \Illuminate\Support\Carbon::parse($assign->assigned_until)->toDateString() : ($task->end_date ? \Illuminate\Support\Carbon::parse($task->end_date)->toDateString() : null),
+                    ], $actor);
+                }
+            }
 
             return TaskAssignment::query()
                 ->where('task_id', $task->id)

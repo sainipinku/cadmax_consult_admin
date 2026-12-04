@@ -115,14 +115,17 @@ class SuperAdmin extends Authenticatable
     //     return 'https://ui-avatars.com/api/?name=' . urlencode($name) . '&color=B8EA3F&background=000000&size=128';
     // }
 
-       public function notify_tokens()
+    public function notify_tokens()
     {
-        return $this->hasMany(FcmToken::class, 'user_id');
+        return $this->hasMany(FcmToken::class, 'user_id')
+            ->where('guard', 'superadmin');
     }
 
     public function fcm_token()
     {
-        return $this->hasOne(FcmToken::class,'user_id')->latestOfMany();
+        return $this->hasOne(FcmToken::class, 'user_id')
+            ->where('guard', 'superadmin')
+            ->latestOfMany();
     }
     public function profilePhotoUrl(): Attribute
     {
@@ -199,6 +202,21 @@ class SuperAdmin extends Authenticatable
         $notification->update([
             'status' => 'read',
             'viewed_at' => $notification->viewed_at ?? now(),
+        ]);
+
+        return true;
+    }
+
+    public function markNotificationAsUnread(string $uuid): bool
+    {
+        $notification = $this->notifications()->where('uuid', $uuid)->first();
+        if (!$notification) {
+            return false;
+        }
+
+        $notification->update([
+            'status' => 'unread',
+            'viewed_at' => null,
         ]);
 
         return true;

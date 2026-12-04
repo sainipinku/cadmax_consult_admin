@@ -62,6 +62,13 @@ trait ResolvesAppNotificationContext
             : $user->markAllAppNotificationsAsRead($model);
     }
 
+    protected function markNotificationUnreadForActor(object $user, string $model, string $uuid): bool
+    {
+        return $user instanceof SuperAdmin
+            ? $user->markNotificationAsUnread($uuid)
+            : $user->markAppNotificationAsUnread($uuid, $model);
+    }
+
     protected function deleteAllNotificationsForActor(object $user, string $model): int
     {
         return $user instanceof SuperAdmin
@@ -88,10 +95,20 @@ trait ResolvesAppNotificationContext
 
         $query = $this->notificationQueryForActor($user, $model)
             ->with(['job:id,uuid,title,company,status,created_by'])
-            ->orderByDesc('created_at');
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
 
         if ($request->filled('type')) {
             $query->where('type', $request->string('type')->toString());
+        }
+
+        $statusFilter = strtolower(trim($request->string('status')->toString()));
+        if ($statusFilter === 'unread') {
+            $query->where('status', 'unread')->whereNull('viewed_at');
+        } elseif ($statusFilter === 'read') {
+            $query->where(function ($sub) {
+                $sub->where('status', 'read')->orWhereNotNull('viewed_at');
+            });
         }
 
         $notifications = $query->paginate($perPage)->withQueryString();
@@ -117,6 +134,24 @@ trait ResolvesAppNotificationContext
             'status' => 'read',
             'viewed_at' => $notification->viewed_at ?? now(),
         ]);
+
+        return response()->json([
+            'success' => true,
+            'unread' => $this->unreadNotificationsCountForActor($user, $model),
+        ]);
+    }
+
+    public function notificationsMarkUnread(Request $request, Notification $notification): JsonResponse
+    {
+        $context = $this->resolveNotificationContext($this->notificationGuardPriority());
+        $model = $context['model'];
+        $user = $context['user'];
+
+        if ($notification->model !== $model || (int) $notification->listing_id !== (int) $user->id) {
+            abort(404);
+        }
+
+        $this->markNotificationUnreadForActor($user, $model, (string) $notification->uuid);
 
         return response()->json([
             'success' => true,

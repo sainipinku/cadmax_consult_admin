@@ -41,4 +41,30 @@ class Notification extends Model
     {
         return $this->belongsTo(Job::class, 'job_id');
     }
+
+    /**
+     * Format notification consistently for mobile API responses.
+     *
+     * @return array<string, mixed>
+     */
+    public function toMemberApiPayload(): array
+    {
+        $data = is_array($this->data) ? $this->data : [];
+        $title = $data['title'] ?? ($this->type ? ucfirst(str_replace('_', ' ', $this->type)) : 'Notification');
+        $isRead = $this->status === 'read' || $this->viewed_at !== null;
+
+        return [
+            'id' => $this->uuid ?? (string) $this->id,
+            'uuid' => $this->uuid,
+            'title' => $title,
+            'message' => $data['message'] ?? $title,
+            'type' => $this->type ?? 'general',
+            'status' => $isRead ? 'read' : 'unread',
+            'is_read' => $isRead,
+            'viewed_at' => $this->viewed_at?->toISOString(),
+            'data' => $data,
+            'time_ago' => $this->created_at ? $this->created_at->diffForHumans() : 'Just now',
+            'created_at' => $this->created_at?->toISOString(),
+        ];
+    }
 }
