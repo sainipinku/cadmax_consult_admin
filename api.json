@@ -2520,7 +2520,7 @@
         "/auth/forgot-password": {
             "post": {
                 "operationId": "auth.forgotPassword",
-                "description": "Initiates the forgot-password flow by generating a static 6-digit `reset_otp` (`123456`) with a 2-minute expiration window and saving it on the member record.",
+                "description": "Initiates the forgot-password flow by generating a random 6-digit `reset_otp` with a 5-minute expiration window and sending it to the member's WhatsApp number via Meta Cloud API.",
                 "summary": "Request Password Reset OTP",
                 "tags": [
                     "Authentication"
@@ -2555,7 +2555,7 @@
         "/auth/forgot-password/resend-otp": {
             "post": {
                 "operationId": "auth.resendResetOtp",
-                "description": "Re-issues the static 6-digit `reset_otp` (`123456`) and resets the 2-minute expiration timer for an ongoing password reset request.",
+                "description": "Generates a fresh 6-digit `reset_otp`, resets the 5-minute expiration timer, and re-sends it via WhatsApp Cloud API.",
                 "summary": "Resend Password Reset OTP",
                 "tags": [
                     "Authentication"
@@ -2590,7 +2590,7 @@
         "/auth/forgot-password/verify-otp": {
             "post": {
                 "operationId": "auth.verifyResetOtp",
-                "description": "Validates the submitted `reset_otp` (`otp`) against the stored value within the 2-minute expiry window and returns a short-lived `reset_token` to authorize password reset.",
+                "description": "Validates the submitted `reset_otp` (`otp`) against the stored value within the 5-minute expiry window and returns a short-lived `reset_token` to authorize password reset.",
                 "summary": "Verify Password Reset OTP",
                 "tags": [
                     "Authentication"

@@ -7,7 +7,10 @@ use App\Models\Member;
 use App\Models\SuperAdmin;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -16,13 +19,30 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
 {
     use DatabaseTransactions;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Config::set('services.whatsapp', [
+            'version' => 'v25.0',
+            'waba_id' => '123456789012345',
+            'phone_number_id' => '998877665544332',
+            'token' => 'test-meta-token',
+            'app_id' => '112233445566778',
+            'app_secret' => 'test-app-secret',
+            'otp_template' => 'track_my_survey_otp',
+            'otp_lang' => 'en',
+            'otp_include_button' => true,
+        ]);
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();
         parent::tearDown();
     }
 
-    private function createActiveMember(): Member
+    private function createActiveMember(?string $phone = null): Member
     {
         $suffix = Str::lower(Str::random(6));
         $company = Company::create([
@@ -35,8 +55,8 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
             'company_id' => $company->id,
             'name' => "SA {$suffix}",
             'email' => "sa-otp-{$suffix}@example.com",
-            'phone' => (string) random_int(7000000000, 9999999999),
-            'whatsapp_phone' => (string) random_int(7000000000, 9999999999),
+            'phone' => '98' . random_int(10000000, 99999999),
+            'whatsapp_phone' => '98' . random_int(10000000, 99999999),
             'password' => Hash::make('password123'),
             'status' => 1,
         ]);
@@ -49,7 +69,7 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
             'username' => "otp_user_{$suffix}",
             'slug' => "otp-user-{$suffix}",
             'email' => "member-otp-{$suffix}@example.com",
-            'phone' => (string) random_int(7000000000, 9999999999),
+            'phone' => $phone ?? ('98' . random_int(10000000, 99999999)),
             'password' => Hash::make('OldPassword@123'),
             'status' => Member::STATUS_ACTIVE,
             'roles' => [1],
@@ -65,10 +85,19 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
 
     public function test_forgot_password_resend_verify_and_reset_password_end_to_end_flow(): void
     {
+        Config::set('app.debug', true);
         Carbon::setTestNow(Carbon::parse('2026-11-26 12:00:00'));
         $member = $this->createActiveMember();
 
-        // 1. Hit forgot-password POST -> stores static reset_otp = 123456 with +2 min expiry
+        Http::fake([
+            'https://graph.facebook.com/v25.0/998877665544332/messages' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'contacts' => [['input' => '91' . $member->phone, 'wa_id' => '91' . $member->phone]],
+                'messages' => [['id' => 'wamid.reset1', 'message_status' => 'accepted']],
+            ], 200),
+        ]);
+
+        // 1. Hit forgot-password POST -> sends dynamic 6-digit reset_otp via WhatsApp with +5 min expiry, never exposing otp
         $forgotRes = $this->postJson('/api/auth/forgot-password', [
             'identifier' => $member->email,
         ]);
@@ -76,30 +105,44 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
         $forgotRes->assertOk()
             ->assertJson([
                 'success' => true,
-                'expires_in_seconds' => 120,
-            ]);
+                'expires_in_seconds' => 300,
+                'expires_in' => 300,
+            ])
+            ->assertJsonMissingPath('otp');
 
         $member->refresh();
-        $this->assertSame('123456', $member->reset_otp);
+        $firstOtp = (string) $member->reset_otp;
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $firstOtp);
         $this->assertNotNull($member->reset_otp_expires_at);
-        $this->assertSame('2026-11-26 12:02:00', $member->reset_otp_expires_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-26 12:05:00', $member->reset_otp_expires_at->format('Y-m-d H:i:s'));
         $this->assertNull($member->reset_otp_verified_at);
 
-        // 2. Hit resend OTP API after 90 seconds -> refreshes static 123456 and resets +2 min expiry
+        Http::assertSent(function (ClientRequest $request) use ($member, $firstOtp) {
+            return $request['to'] === '91' . $member->phone
+                && $request['template']['name'] === 'track_my_survey_otp'
+                && $request['template']['language']['code'] === 'en'
+                && ($request['template']['components'][0]['parameters'][0]['text'] ?? null) === $firstOtp
+                && ($request['template']['components'][1]['parameters'][0]['text'] ?? null) === $firstOtp;
+        });
+
+        // 2. Hit resend OTP API with +91 formatted phone after 90 seconds -> sends new WhatsApp OTP and resets +5 min expiry
         Carbon::setTestNow(Carbon::parse('2026-11-26 12:01:30'));
         $resendRes = $this->postJson('/api/auth/forgot-password/resend-otp', [
-            'identifier' => $member->phone,
+            'identifier' => '+91 ' . $member->phone,
         ]);
 
         $resendRes->assertOk()
             ->assertJson([
                 'success' => true,
-                'expires_in_seconds' => 120,
-            ]);
+                'expires_in_seconds' => 300,
+                'expires_in' => 300,
+            ])
+            ->assertJsonMissingPath('otp');
 
         $member->refresh();
-        $this->assertSame('123456', $member->reset_otp);
-        $this->assertSame('2026-11-26 12:03:30', $member->reset_otp_expires_at->format('Y-m-d H:i:s'));
+        $secondOtp = (string) $member->reset_otp;
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $secondOtp);
+        $this->assertSame('2026-11-26 12:06:30', $member->reset_otp_expires_at->format('Y-m-d H:i:s'));
 
         // 3. Cannot reset password BEFORE verify-otp is completed
         $prematureReset = $this->postJson('/api/auth/reset-password', [
@@ -112,15 +155,15 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
         // 4. Wrong OTP fails verification
         $wrongOtpRes = $this->postJson('/api/auth/forgot-password/verify-otp', [
             'identifier' => $member->email,
-            'otp' => '999999',
+            'otp' => $secondOtp === '999999' ? '111111' : '999999',
         ]);
         $wrongOtpRes->assertStatus(422)
             ->assertJson(['success' => false]);
 
-        // 5. Valid static OTP 123456 verifies cleanly within 2 minutes and issues reset_token
+        // 5. Valid dynamic OTP verifies cleanly within 5 minutes and issues reset_token
         $verifyRes = $this->postJson('/api/auth/forgot-password/verify-otp', [
-            'identifier' => $member->email,
-            'otp' => '123456',
+            'identifier' => '+91-' . $member->phone,
+            'otp' => $secondOtp,
         ]);
         $verifyRes->assertOk()
             ->assertJson([
@@ -168,24 +211,77 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
         $loginRes->assertOk()->assertJson(['success' => true]);
     }
 
-    public function test_verify_otp_rejects_expired_reset_otp_after_two_minutes(): void
+    public function test_verify_otp_rejects_expired_reset_otp_after_five_minutes(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-26 14:00:00'));
         $member = $this->createActiveMember();
+
+        Http::fake([
+            '*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'messages' => [['id' => 'wamid.resetexp']],
+            ], 200),
+        ]);
 
         $this->postJson('/api/auth/forgot-password', [
             'identifier' => $member->email,
         ])->assertOk();
 
-        // Advance time past the 2-minute expiration window
-        Carbon::setTestNow(Carbon::parse('2026-11-26 14:02:01'));
+        $sentOtp = (string) $member->refresh()->reset_otp;
+
+        // Advance time past the 5-minute expiration window
+        Carbon::setTestNow(Carbon::parse('2026-11-26 14:05:01'));
 
         $expiredRes = $this->postJson('/api/auth/forgot-password/verify-otp', [
             'identifier' => $member->email,
-            'otp' => '123456',
+            'otp' => $sentOtp,
         ]);
         $expiredRes->assertStatus(422)
             ->assertJson(['success' => false]);
+    }
+
+    public function test_forgot_password_returns_502_and_clears_reset_otp_when_whatsapp_fails(): void
+    {
+        $member = $this->createActiveMember();
+
+        Http::fake([
+            '*' => Http::response([
+                'error' => [
+                    'message' => '(#131030) Recipient phone number not in allowed list',
+                    'type' => 'OAuthException',
+                    'code' => 131030,
+                    'fbtrace_id' => 'ResetTrace131030',
+                ],
+            ], 400),
+        ]);
+
+        $this->postJson('/api/auth/forgot-password', [
+            'phone' => $member->phone,
+        ])->assertStatus(502)
+            ->assertJson([
+                'success' => false,
+                'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
+            ]);
+
+        $member->refresh();
+        $this->assertNull($member->reset_otp);
+        $this->assertNull($member->reset_otp_expires_at);
+    }
+
+    public function test_forgot_password_rejects_member_without_valid_indian_phone(): void
+    {
+        Http::fake();
+        $member = $this->createActiveMember('5123456789');
+
+        $this->postJson('/api/auth/forgot-password', [
+            'email' => $member->email,
+        ])->assertStatus(422)
+            ->assertJson([
+                'success' => false,
+                'error_code' => 'INVALID_MEMBER_PHONE',
+            ]);
+
+        Http::assertNothingSent();
     }
 
     public function test_api_json_documents_forgot_password_otp_endpoints(): void
