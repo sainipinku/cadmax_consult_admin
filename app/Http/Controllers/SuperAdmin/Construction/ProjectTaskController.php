@@ -17,8 +17,11 @@ use App\Models\SurveySubmission;
 use App\Models\SurveyVisit;
 use App\Models\Task;
 use App\Models\TaskAssignment;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
+use App\Services\Construction\TaskAssignmentNotificationService;
 use App\Services\Construction\TaskManagementService;
+use App\Services\Construction\TaskMirrorSyncService;
 use App\Support\Construction\SurveyStatus;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -211,7 +214,8 @@ class ProjectTaskController extends Controller implements HasMiddleware
 
         try {
             $patch = $this->mapEditorToService($request, $project);
-            $this->tasks->update($task, $patch, $actor, $request);
+            $updated = $this->tasks->update($task, $patch, $actor, $request);
+            app(TaskMirrorSyncService::class)->syncUnifiedToLegacy($updated);
             return Redirect::back()->with('success', 'Task updated.');
         } catch (ValidationException $e) {
             return Redirect::back()->withErrors($e->errors())->withInput();
@@ -230,7 +234,12 @@ class ProjectTaskController extends Controller implements HasMiddleware
         }
 
         try {
+            $sync = app(TaskMirrorSyncService::class);
+            $legacyCounterpart = $sync->findMatchingLegacyForUnified($task);
             $this->tasks->deleteTask($task, $actor, $request);
+            if ($legacyCounterpart) {
+                $sync->deleteLegacyCounterpart($legacyCounterpart);
+            }
         } catch (Throwable $e) {
             report($e);
             return Redirect::back()->with('error', config('app.debug') ? $e->getMessage() : 'Failed to delete task.');
@@ -317,26 +326,39 @@ class ProjectTaskController extends Controller implements HasMiddleware
             ]);
         }
 
-        $roleInput = strtolower(trim((string) ($validated['assignment_role'] ?? 'executor')));
+        $rawRole = $validated['assignment_role'] ?? null;
+        $roleInput = ($rawRole !== null && trim((string) $rawRole) !== '')
+            ? strtolower(trim((string) $rawRole))
+            : null;
         $dueDate = $this->parseInputDate($validated['due_date'] ?? null);
         $notes = !empty($validated['notes']) ? trim((string) $validated['notes']) : null;
-        $shouldCreateDraftingJob = !empty($validated['create_drafting_job']) || in_array($roleInput, ['draft_person', 'drafting', 'drafter', 'draftsman'], true);
+        $shouldCreateDraftingJob = !empty($validated['create_drafting_job'])
+            || ($roleInput !== null && in_array($roleInput, ['draft_person', 'drafting', 'drafter', 'draftsman'], true));
 
         $taskId = (int) $taskId;
-        $legacyTask = ExecutionTask::where('project_id', $project->id)->find($taskId);
-        $unifiedTask = Task::where('project_id', $project->id)->find($taskId);
+        $sync = app(TaskMirrorSyncService::class);
+        $pair = $sync->resolvePair(
+            $taskId,
+            $project->id,
+            $request->input('task_source'),
+            $request->filled('legacy_task_id') ? (int) $request->input('legacy_task_id') : null,
+            $request->filled('unified_task_id') ? (int) $request->input('unified_task_id') : null
+        );
+        $legacyTask = $pair['legacy'];
+        $unifiedTask = $pair['unified'];
 
         if (!$legacyTask && !$unifiedTask) {
-            $legacyTask = ExecutionTask::find($taskId);
-            $unifiedTask = Task::find($taskId);
-            if (($legacyTask && (int) $legacyTask->project_id !== (int) $project->id) ||
-                ($unifiedTask && (int) $unifiedTask->project_id !== (int) $project->id)) {
+            $wrongLegacy = ExecutionTask::find($taskId);
+            $wrongUnified = Task::find($taskId);
+            if (($wrongLegacy && (int) $wrongLegacy->project_id !== (int) $project->id) ||
+                ($wrongUnified && (int) $wrongUnified->project_id !== (int) $project->id)) {
                 return Redirect::back()->with('error', 'Task does not belong to this project.');
             }
+            return Redirect::back()->with('error', 'Task not found in this project.');
         }
 
-        if (!$legacyTask && !$unifiedTask) {
-            return Redirect::back()->with('error', 'Task not found in this project.');
+        if ($legacyTask && $unifiedTask) {
+            $sync->syncTaskCodeIfMissing($legacyTask, $unifiedTask);
         }
 
         if ($shouldCreateDraftingJob) {
@@ -360,6 +382,23 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 $request,
                 $taskId
             ) {
+                $wasAlreadyActive = false;
+                if ($legacyTask) {
+                    $wasAlreadyActive = ExecutionTaskAssignee::query()
+                        ->where('execution_task_id', $legacyTask->id)
+                        ->where('member_id', $memberId)
+                        ->where('status', 'active')
+                        ->exists();
+                }
+                if (! $wasAlreadyActive && $unifiedTask) {
+                    $wasAlreadyActive = TaskAssignment::query()
+                        ->where('task_id', $unifiedTask->id)
+                        ->where('assigned_to', $memberId)
+                        ->whereNull('deleted_at')
+                        ->where('status', TaskAssignmentStatus::ACTIVE->value)
+                        ->exists();
+                }
+
                 if ($legacyTask) {
                     $legacyTask->supervisor_member_id = $memberId;
                     if ($dueDate) {
@@ -384,15 +423,17 @@ class ProjectTaskController extends Controller implements HasMiddleware
                         ],
                         [
                             'project_id' => $project->id,
-                            'assignment_role' => match ($roleInput) {
-                                'driver', 'vehicle_driver', 'vehicle driver' => 'driver',
-                                'draft_person', 'drafting', 'drafter', 'draftsman' => 'draft_person',
-                                'surveyor' => 'surveyor',
-                                'supervisor' => 'supervisor',
-                                'operator' => 'operator',
-                                'worker' => 'worker',
-                                default => 'executor',
-                            },
+                            'assignment_role' => $roleInput !== null
+                                ? match ($roleInput) {
+                                    'driver', 'vehicle_driver', 'vehicle driver' => 'driver',
+                                    'draft_person', 'drafting', 'drafter', 'draftsman' => 'draft_person',
+                                    'surveyor' => 'surveyor',
+                                    'supervisor' => 'supervisor',
+                                    'operator' => 'operator',
+                                    'worker' => 'worker',
+                                    default => 'executor',
+                                }
+                                : null,
                             'is_primary' => true,
                             'assigned_from' => now()->toDateString(),
                             'assigned_to' => $dueDate?->toDateString(),
@@ -437,7 +478,9 @@ class ProjectTaskController extends Controller implements HasMiddleware
                         ],
                         [
                             'project_id' => $project->id,
-                            'assignment_role' => in_array($roleInput, ['owner', 'executor', 'reviewer', 'checker', 'verifier'], true) ? $roleInput : 'executor',
+                            'assignment_role' => $roleInput !== null
+                                ? (in_array($roleInput, ['owner', 'executor', 'reviewer', 'checker', 'verifier', 'surveyor', 'draft_person'], true) ? $roleInput : 'executor')
+                                : null,
                             'is_primary' => true,
                             'assigned_from' => now(),
                             'assigned_until' => $dueDate,
@@ -533,6 +576,25 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 } catch (\Throwable $e) {
                     report($e);
                 }
+
+                if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {
+                    $taskCode = $legacyTask?->task_code ?? $unifiedTask?->task_code;
+                    $taskTitle = $legacyTask?->title ?? $unifiedTask?->title;
+                    app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
+                        'task_key' => $taskCode
+                            ? "project:{$project->id}:code:{$taskCode}"
+                            : 'task:' . ($unifiedTask?->id ?? $legacyTask?->id ?? $taskId),
+                        'task_id' => $unifiedTask?->id,
+                        'execution_task_id' => $legacyTask?->id,
+                        'task_code' => $taskCode,
+                        'task_title' => $taskTitle,
+                        'task_source' => $unifiedTask ? 'task' : 'execution',
+                        'project_id' => $project->id,
+                        'project_name' => $project->name,
+                        'assignment_role' => $roleInput,
+                        'due_date' => $dueDate?->toDateString(),
+                    ], $actor);
+                }
             });
 
             $successMsg = $shouldCreateDraftingJob
@@ -551,38 +613,25 @@ class ProjectTaskController extends Controller implements HasMiddleware
         $actor = $this->constructionActor() ?? $request->user();
 
         $taskId = (int) $taskId;
-        $legacyTask = ExecutionTask::find($taskId);
-        $unifiedTask = Task::find($taskId);
-
-        if ($legacyTask === null && $unifiedTask !== null) {
-            if (!empty($unifiedTask->task_code)) {
-                $legacyTask = ExecutionTask::where('task_code', $unifiedTask->task_code)->first();
-            }
-            if ($legacyTask === null && !empty($unifiedTask->title) && !empty($unifiedTask->project_id)) {
-                $legacyTask = ExecutionTask::where('project_id', $unifiedTask->project_id)
-                    ->where('title', $unifiedTask->title)
-                    ->first();
-            }
-        } elseif ($unifiedTask === null && $legacyTask !== null) {
-            if (!empty($legacyTask->task_code)) {
-                $unifiedTask = Task::where('task_code', $legacyTask->task_code)->first();
-            }
-            if ($unifiedTask === null && !empty($legacyTask->title) && !empty($legacyTask->project_id)) {
-                $unifiedTask = Task::where('project_id', $legacyTask->project_id)
-                    ->where('title', $legacyTask->title)
-                    ->first();
-            }
-        }
+        $sync = app(TaskMirrorSyncService::class);
+        $pair = $sync->resolvePair(
+            $taskId,
+            $project->id,
+            $request->input('task_source'),
+            $request->filled('legacy_task_id') ? (int) $request->input('legacy_task_id') : null,
+            $request->filled('unified_task_id') ? (int) $request->input('unified_task_id') : null
+        );
+        $legacyTask = $pair['legacy'];
+        $unifiedTask = $pair['unified'];
 
         if (!$legacyTask && !$unifiedTask) {
+            $wrongLegacy = ExecutionTask::find($taskId);
+            $wrongUnified = Task::find($taskId);
+            if (($wrongLegacy && (int) $wrongLegacy->project_id !== (int) $project->id) ||
+                ($wrongUnified && (int) $wrongUnified->project_id !== (int) $project->id)) {
+                abort(403, 'Task does not belong to this project.');
+            }
             return Redirect::back()->with('error', 'Task not found.');
-        }
-
-        if ($legacyTask && (int) $legacyTask->project_id !== (int) $project->id) {
-            abort(403, 'Task does not belong to this project.');
-        }
-        if ($unifiedTask && (int) $unifiedTask->project_id !== (int) $project->id) {
-            abort(403, 'Task does not belong to this project.');
         }
 
         try {
@@ -679,6 +728,25 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 } catch (\Throwable $e) {
                     report($e);
                 }
+
+                if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {
+                    $taskCode = $legacyTask?->task_code ?? $unifiedTask?->task_code;
+                    $taskTitle = $legacyTask?->title ?? $unifiedTask?->title;
+                    app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
+                        'task_key' => $taskCode
+                            ? "project:{$project->id}:code:{$taskCode}"
+                            : 'task:' . ($unifiedTask?->id ?? $legacyTask?->id ?? $taskId),
+                        'task_id' => $unifiedTask?->id,
+                        'execution_task_id' => $legacyTask?->id,
+                        'task_code' => $taskCode,
+                        'task_title' => $taskTitle,
+                        'task_source' => $unifiedTask ? 'task' : 'execution',
+                        'project_id' => $project->id,
+                        'project_name' => $project->name,
+                        'assignment_role' => $roleInput,
+                        'due_date' => $dueDate?->toDateString(),
+                    ], $actor);
+                }
             });
 
             return Redirect::back()->with('success', 'Task unassigned successfully. Member removed.');
@@ -717,25 +785,16 @@ class ProjectTaskController extends Controller implements HasMiddleware
         };
 
         $taskId = (int) $taskId;
-        $legacyTask = ExecutionTask::find($taskId);
-        $unifiedTask = Task::find($taskId);
-
-        if ($legacyTask === null && $unifiedTask !== null) {
-            if (!empty($unifiedTask->task_code)) {
-                $legacyTask = ExecutionTask::where('task_code', $unifiedTask->task_code)->first();
-            }
-            if ($legacyTask === null && !empty($unifiedTask->title)) {
-                $legacyTask = ExecutionTask::where('project_id', $project->id)->where('title', $unifiedTask->title)->first();
-            }
-        }
-        if ($unifiedTask === null && $legacyTask !== null) {
-            if (!empty($legacyTask->task_code)) {
-                $unifiedTask = Task::where('task_code', $legacyTask->task_code)->first();
-            }
-            if ($unifiedTask === null && !empty($legacyTask->title)) {
-                $unifiedTask = Task::where('project_id', $project->id)->where('title', $legacyTask->title)->first();
-            }
-        }
+        $sync = app(TaskMirrorSyncService::class);
+        $pair = $sync->resolvePair(
+            $taskId,
+            $project->id,
+            $request->input('task_source'),
+            $request->filled('legacy_task_id') ? (int) $request->input('legacy_task_id') : null,
+            $request->filled('unified_task_id') ? (int) $request->input('unified_task_id') : null
+        );
+        $legacyTask = $pair['legacy'];
+        $unifiedTask = $pair['unified'];
 
         $taskIds = array_values(array_unique(array_filter([$taskId, $legacyTask?->id, $unifiedTask?->id])));
         $hasExecCol = \Illuminate\Support\Facades\Schema::hasTable('construction_survey_visits')
@@ -1037,7 +1096,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
         return Redirect::back()->with('success', $msg);
     }
 
-    public function submitDraftDrawing(Request $request, Project $project): RedirectResponse
+    public function submitDraftDrawing(Request $request, Project $project, CadApprovalAssignmentService $cadApprovalAssignment): RedirectResponse
     {
         $actor = $this->constructionActor() ?? $request->user();
 
@@ -1052,8 +1111,8 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'scope_of_work' => ['nullable', 'string', 'max:5000'],
             'changes_made' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'dwg_file' => ['nullable', 'file', 'max:51200'],
-            'pdf_file' => ['nullable', 'file', 'max:51200'],
+            'dwg_file' => ['nullable', 'file', 'max:51200', \App\Services\Construction\ConstructionDocumentService::allowedDrawingFileRule()],
+            'pdf_file' => ['nullable', 'file', 'max:51200', \App\Services\Construction\ConstructionDocumentService::allowedDrawingFileRule()],
         ]);
 
         $draftingJob = null;
@@ -1077,9 +1136,10 @@ class ProjectTaskController extends Controller implements HasMiddleware
             );
         }
 
+        $documentService = app(\App\Services\Construction\ConstructionDocumentService::class);
         $dwgDoc = null;
         if ($request->hasFile('dwg_file')) {
-            $dwgDoc = app(\App\Services\Construction\ConstructionDocumentService::class)->storeDocument(
+            $dwgDoc = $documentService->storeDocument(
                 documentable: $draftingJob,
                 actor: $actor,
                 folder: 'construction/drawings/dwg',
@@ -1091,7 +1151,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
 
         $pdfDoc = null;
         if ($request->hasFile('pdf_file')) {
-            $pdfDoc = app(\App\Services\Construction\ConstructionDocumentService::class)->storeDocument(
+            $pdfDoc = $documentService->storeDocument(
                 documentable: $draftingJob,
                 actor: $actor,
                 folder: 'construction/drawings/pdf',
@@ -1113,6 +1173,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'drawing_no' => $validated['drawing_no'],
             'dwg_document_id' => $dwgDoc?->id,
             'pdf_document_id' => $pdfDoc?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDoc, $pdfDoc),
             'changes_made' => $validated['changes_made'] ?? null,
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $actor instanceof Member ? $actor->id : null,
@@ -1120,7 +1181,7 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'status' => 'submitted',
         ]);
 
-        DrawingApproval::create([
+        $approval = DrawingApproval::create([
             'project_id' => $project->id,
             'drawing_revision_id' => $revision->id,
             'requested_by_type' => $actor ? $actor::class : null,
@@ -1128,6 +1189,8 @@ class ProjectTaskController extends Controller implements HasMiddleware
             'requested_at' => now(),
             'decision' => 'pending',
         ]);
+
+        $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $actor);
 
         $jobUpdates = ['status' => 'submitted'];
         if ($request->filled('khasra_number')) {
@@ -1159,47 +1222,80 @@ class ProjectTaskController extends Controller implements HasMiddleware
     public function reviewDraftingJob(Request $request, Project $project, DraftingJob $draftingJob): RedirectResponse
     {
         $actor = $this->constructionActor() ?? $request->user();
+        $this->ensureProjectAccess($project, $actor);
+        abort_unless((int) $draftingJob->project_id === (int) $project->id, 404);
 
         $validated = $request->validate([
             'decision' => ['required', 'in:approved,revision_requested,rejected'],
             'remarks' => ['nullable', 'string', 'max:2000'],
+            'drawing_approval_id' => ['nullable', 'integer'],
+            'drawing_revision_id' => ['nullable', 'integer'],
         ]);
 
         $decision = $validated['decision'];
         $remarks = $validated['remarks'] ?? null;
+        $cadService = app(\App\Services\Construction\CadApprovalAssignmentService::class);
 
-        if ($decision === 'approved') {
+        $targetApproval = null;
+        if (! empty($validated['drawing_approval_id'])) {
+            $targetApproval = DrawingApproval::where('project_id', $project->id)
+                ->whereKey((int) $validated['drawing_approval_id'])
+                ->first();
+        }
+
+        if (! $targetApproval && ! empty($validated['drawing_revision_id'])) {
+            $rev = $draftingJob->drawingRevisions()
+                ->whereKey((int) $validated['drawing_revision_id'])
+                ->first();
+            if ($rev) {
+                $targetApproval = DrawingApproval::where('drawing_revision_id', $rev->id)
+                    ->orderByRaw("CASE WHEN decision = 'pending' THEN 0 ELSE 1 END")
+                    ->latest('id')
+                    ->first();
+            }
+        }
+
+        if (! $targetApproval) {
+            $revisionIds = $draftingJob->drawingRevisions()
+                ->orderByDesc('revision_no')
+                ->orderByDesc('id')
+                ->pluck('id')
+                ->all();
+
+            if (! empty($revisionIds)) {
+                $targetApproval = DrawingApproval::whereIn('drawing_revision_id', $revisionIds)
+                    ->orderByRaw("CASE WHEN decision = 'pending' THEN 0 ELSE 1 END")
+                    ->orderByDesc('id')
+                    ->first();
+            }
+        }
+
+        if ($targetApproval) {
+            $cadService->processDrawingApprovalDecision($targetApproval, $decision, $remarks, $actor);
+        } elseif ($decision === 'approved') {
             $jobUpdates = ['status' => 'approved'];
             if (Schema::hasColumn('construction_drafting_jobs', 'rejection_reason')) {
                 $jobUpdates['rejection_reason'] = null;
             }
             $draftingJob->update($jobUpdates);
 
-            $latestRev = $draftingJob->drawingRevisions()->latest()->first();
+            $latestRev = $draftingJob->drawingRevisions()
+                ->orderByDesc('revision_no')
+                ->orderByDesc('id')
+                ->first();
             if ($latestRev) {
-                $latestRev->update(['status' => 'approved', 'is_locked' => true]);
-                DrawingApproval::where('drawing_revision_id', $latestRev->id)
-                    ->where('decision', 'pending')
-                    ->update([
-                        'decision' => 'approved',
-                        'approved_at' => now(),
-                        'approved_by_type' => $actor ? $actor::class : null,
-                        'approved_by_id' => $actor?->getKey(),
-                        'remarks' => $remarks,
-                    ]);
+                $draftingJob->drawingRevisions()->update(['status' => 'approved', 'is_locked' => true]);
             }
 
-            // Advance associated tasks to completed / ready
-            ExecutionTask::where('project_id', $project->id)
-                ->where('status', 'drafting_in_progress')
-                ->update(['status' => 'completed']);
+            // Advance associated tasks across Task & ExecutionTask mirrors to completed
+            $cadService->completeTasksOnCadApproval($project, $draftingJob, $actor);
 
-            Task::where('project_id', $project->id)
-                ->where('status', 'drafting_in_progress')
-                ->update(['status' => 'completed']);
-
-            // Advance project stage to Construction Execution
-            $project->update(['current_stage' => 'ready_for_construction']);
+            $hasRemainingPending = DrawingApproval::where('project_id', $project->id)
+                ->where('decision', 'pending')
+                ->exists();
+            $project->update([
+                'current_stage' => $hasRemainingPending ? 'drawing_approval_pending' : 'ready_for_construction',
+            ]);
         } else {
             $jobUpdates = ['status' => 'revision_requested'];
             if (Schema::hasColumn('construction_drafting_jobs', 'rejection_reason')) {
@@ -1216,18 +1312,12 @@ class ProjectTaskController extends Controller implements HasMiddleware
             }
             $draftingJob->update($jobUpdates);
 
-            $latestRev = $draftingJob->drawingRevisions()->latest()->first();
+            $latestRev = $draftingJob->drawingRevisions()
+                ->orderByDesc('revision_no')
+                ->orderByDesc('id')
+                ->first();
             if ($latestRev) {
                 $latestRev->update(['status' => 'revision_requested']);
-                DrawingApproval::where('drawing_revision_id', $latestRev->id)
-                    ->where('decision', 'pending')
-                    ->update([
-                        'decision' => 'revision_requested',
-                        'approved_at' => now(),
-                        'approved_by_type' => $actor ? $actor::class : null,
-                        'approved_by_id' => $actor?->getKey(),
-                        'remarks' => $remarks,
-                    ]);
             }
             $project->update(['current_stage' => 'drafting_in_progress']);
         }

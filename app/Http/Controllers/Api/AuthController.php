@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ActionTypeEnum;
+use App\Exceptions\WhatsAppSendException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\ForgotPasswordOtpRequest;
 use App\Models\ActivityLog;
 use App\Models\Employee;
 use App\Models\Member;
 use App\Models\SuperAdmin;
-use App\Enums\ActionTypeEnum;
+use App\Services\FcmTokenService;
+use App\Services\WhatsAppOtpService;
+use App\Support\IndianPhoneNormalizer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -200,12 +206,14 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function login(Request $request)
+    public function login(Request $request, FcmTokenService $fcmTokens)
     {
         $validated = $request->validate([
             'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
         ]);
 
         $identifier = $validated['identifier'];
@@ -275,6 +283,10 @@ class AuthController extends Controller
 
         $token = $member->createToken($tokenName)->plainTextToken;
 
+        if (! empty($validated['fcm_token'])) {
+            $fcmTokens->registerForMember($member, $validated['fcm_token'], $validated['device_id'] ?? null);
+        }
+
         ActivityLog::create([
             'user_id'     => $member->id,
             'user_role'   => 'doer',
@@ -301,19 +313,25 @@ class AuthController extends Controller
     /**
      * Send OTP for Member Authentication
      *
-     * Issues and sends a 6-digit One-Time Password (OTP) to the member's registered phone number.
+     * Issues a random 6-digit One-Time Password (OTP) and delivers it to the member's Indian mobile number via Meta WhatsApp Cloud API.
      *
      * @tags Authentication
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function sendOtp(Request $request)
+    public function sendOtp(Request $request, WhatsAppOtpService $whatsAppOtpService)
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
         ]);
 
-        $member = Member::query()->where('phone', $validated['phone'])->first();
+        $resolved = $this->resolveIndianPhoneMember($validated['phone']);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+
+        $member = $resolved['member'];
+        $whatsappPhone = $resolved['normalized']['whatsapp'];
 
         if (! $member) {
             return response()->json([
@@ -344,19 +362,95 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $this->issueOtp($member);
+        $otp = $this->generateSixDigitOtp();
+        $member->forceFill([
+            'otp' => $otp,
+            'otp_expire' => now()->addMinutes(5),
+        ])->save();
 
-        $payload = [
-            'success' => true,
-            'message' => 'OTP sent successfully.',
-        ];
-
-        if (config('app.debug')) {
-            $payload['otp'] = $member->otp;
-            $payload['otp_expire_at'] = optional($member->otp_expire)->toISOString();
+        if ($failedResponse = $this->dispatchOtpViaWhatsApp($member, $whatsappPhone, $otp, $whatsAppOtpService)) {
+            return $failedResponse;
         }
 
-        return response()->json($payload);
+        return response()->json([
+            'success' => true,
+            'message' => 'OTP sent successfully on WhatsApp.',
+            'expires_in' => 300,
+        ]);
+    }
+
+    /**
+     * Dispatch a generated OTP via WhatsApp and log delivery failures without exposing OTP secrets.
+     *
+     * @param array<string, mixed> $clearAttributes
+     */
+    protected function dispatchOtpViaWhatsApp(
+        Member $member,
+        string $whatsappPhone,
+        string $otp,
+        WhatsAppOtpService $whatsAppOtpService,
+        string $logPrefix = 'auth.send_otp',
+        array $clearAttributes = ['otp' => null, 'otp_expire' => null]
+    ): ?\Illuminate\Http\JsonResponse {
+        try {
+            $whatsAppOtpService->sendOtp($whatsappPhone, $otp);
+
+            return null;
+        } catch (WhatsAppSendException $e) {
+            return $this->failWhatsAppOtpDelivery($member, "{$logPrefix}.whatsapp_failed", [
+                'member_id' => $member->id,
+                'phone_masked' => $this->maskPhone($whatsappPhone),
+                'http_status' => $e->httpStatus(),
+                'meta_code' => $e->metaCode(),
+                'fbtrace_id' => $e->fbTraceId(),
+                'error' => $e->getMessage(),
+                'error_details' => $e->errorDetails(),
+                'reason' => $e->reason(),
+            ], $clearAttributes);
+        } catch (\Throwable $e) {
+            return $this->failWhatsAppOtpDelivery($member, "{$logPrefix}.unexpected_error", [
+                'member_id' => $member->id,
+                'phone_masked' => $this->maskPhone($whatsappPhone),
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ], $clearAttributes);
+        }
+    }
+
+    /**
+     * Log OTP delivery failure, clear the pending OTP from the member record, and return HTTP 502.
+     *
+     * @param array<string, mixed> $context
+     * @param array<string, mixed> $clearAttributes
+     */
+    private function failWhatsAppOtpDelivery(
+        Member $member,
+        string $event,
+        array $context,
+        array $clearAttributes = ['otp' => null, 'otp_expire' => null]
+    ): \Illuminate\Http\JsonResponse {
+        Log::error($event, $context);
+
+        $member->forceFill($clearAttributes)->save();
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Unable to send OTP via WhatsApp right now. Please try again later.',
+        ], 502);
+    }
+
+    private function maskPhone(string $phone): string
+    {
+        $length = strlen($phone);
+        if ($length <= 4) {
+            return str_repeat('*', $length);
+        }
+
+        if ($length <= 6) {
+            return substr($phone, 0, 1) . str_repeat('*', $length - 3) . substr($phone, -2);
+        }
+
+        return substr($phone, 0, 2) . str_repeat('*', $length - 6) . substr($phone, -4);
     }
 
     /**
@@ -368,15 +462,22 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function verifyOtp(Request $request)
+    public function verifyOtp(Request $request, FcmTokenService $fcmTokens)
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
             'otp' => ['required', 'string', 'max:10'],
             'device_name' => ['nullable', 'string', 'max:255'],
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $member = Member::query()->where('phone', $validated['phone'])->first();
+        $resolved = $this->resolveIndianPhoneMember($validated['phone']);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+
+        $member = $resolved['member'];
 
         if (! $member) {
             return response()->json([
@@ -392,7 +493,7 @@ class AuthController extends Controller
             ], 422);
         }
 
-        if ((string) $member->otp !== (string) $validated['otp']) {
+        if (! hash_equals((string) $member->otp, trim((string) $validated['otp']))) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid OTP.',
@@ -405,10 +506,12 @@ class AuthController extends Controller
             'phone_verify_at' => now(),
         ])->save();
 
-        $roles = is_array($member->roles) ? $member->roles : [];
-
         $tokenName = $validated['device_name'] ?? ($request->userAgent() ?: 'api-token');
         $token = $member->createToken($tokenName)->plainTextToken;
+
+        if (! empty($validated['fcm_token'])) {
+            $fcmTokens->registerForMember($member, $validated['fcm_token'], $validated['device_id'] ?? null);
+        }
 
         ActivityLog::create([
             'user_id'     => $member->id,
@@ -427,6 +530,204 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'member' => $member->loadMissing(['employee', 'fcm_token']),
             'role_names' => $member->role_names,
+        ]);
+    }
+
+    /**
+     * Normalize an Indian phone input and look up the matching member across stored phone formats.
+     *
+     * @return array{normalized: array{whatsapp: string, local: string, candidates: array<int, string>}, member: ?Member}|\Illuminate\Http\JsonResponse
+     */
+    private function resolveIndianPhoneMember(string $rawPhone): array|\Illuminate\Http\JsonResponse
+    {
+        $normalized = IndianPhoneNormalizer::tryNormalize($rawPhone);
+        if (! $normalized) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed.',
+                'errors' => [
+                    'phone' => ['Please enter a valid 10-digit Indian mobile number (with or without +91).'],
+                ],
+            ], 422);
+        }
+
+        return [
+            'normalized' => $normalized,
+            'member' => Member::query()
+                ->whereIn('phone', $normalized['candidates'])
+                ->first(),
+        ];
+    }
+
+    /**
+     * Request Password Reset OTP
+     *
+     * Initiates the forgot-password flow by generating a random 6-digit `reset_otp` with a 5-minute expiration window and sending it to the member's WhatsApp number via Meta Cloud API.
+     *
+     * @tags Authentication
+     * @param ForgotPasswordOtpRequest $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function forgotPassword(ForgotPasswordOtpRequest $request, WhatsAppOtpService $whatsAppOtpService)
+    {
+        return $this->sendResetOtpResponse(
+            $request->validated(),
+            'Password reset OTP sent successfully on WhatsApp.',
+            $whatsAppOtpService
+        );
+    }
+
+    /**
+     * Resend Password Reset OTP
+     *
+     * Generates a fresh 6-digit `reset_otp`, resets the 5-minute expiration timer, and re-sends it via WhatsApp Cloud API.
+     *
+     * @tags Authentication
+     * @param ForgotPasswordOtpRequest $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function resendResetOtp(ForgotPasswordOtpRequest $request, WhatsAppOtpService $whatsAppOtpService)
+    {
+        return $this->sendResetOtpResponse(
+            $request->validated(),
+            'Password reset OTP resent successfully on WhatsApp.',
+            $whatsAppOtpService
+        );
+    }
+
+    /**
+     * Verify Password Reset OTP
+     *
+     * Validates the submitted `reset_otp` (`otp`) against the stored value within the 5-minute expiry window and returns a short-lived `reset_token` to authorize password reset.
+     *
+     * @tags Authentication
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function verifyResetOtp(Request $request)
+    {
+        $validated = $request->validate([
+            'identifier' => ['required_without_all:email,phone', 'nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'otp' => ['required_without:reset_otp', 'nullable', 'string', 'max:10'],
+            'reset_otp' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $resolved = $this->resolveResetMemberFromValidated($validated);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+        $member = $resolved;
+
+        if (! $member->reset_otp || ! $member->reset_otp_expires_at || $member->reset_otp_expires_at->isPast()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Reset OTP expired. Please request a new OTP.',
+            ], 422);
+        }
+
+        $submittedOtp = (string) ($validated['otp'] ?? $validated['reset_otp'] ?? '');
+        if (! hash_equals((string) $member->reset_otp, $submittedOtp)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid reset OTP.',
+            ], 422);
+        }
+
+        $resetToken = Str::random(64);
+        $member->forceFill([
+            'reset_otp' => null,
+            'reset_otp_expires_at' => null,
+            'reset_otp_verified_at' => now(),
+            'reset_password_token' => $resetToken,
+            'reset_password_token_expires_at' => now()->addMinutes(10),
+        ])->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Reset OTP verified successfully.',
+            'reset_token' => $resetToken,
+            'expires_in_seconds' => 600,
+        ]);
+    }
+
+    /**
+     * Reset Password (After OTP Verification)
+     *
+     * Sets a new password for a member whose reset OTP was verified. Requires `new_password` and matching `new_password_confirmation`.
+     *
+     * @tags Authentication
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function resetPassword(Request $request)
+    {
+        $validated = $request->validate([
+            'identifier' => ['required_without_all:email,phone', 'nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'reset_token' => ['nullable', 'string', 'max:255'],
+            'new_password' => ['required', 'string', 'confirmed', Password::min(6)],
+            'new_password_confirmation' => ['required', 'string', 'min:6'],
+        ]);
+
+        $resolved = $this->resolveResetMemberFromValidated($validated);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+        $member = $resolved;
+
+        $isVerifiedWindowValid = $member->reset_otp_verified_at !== null
+            && $member->reset_otp_verified_at->greaterThanOrEqualTo(now()->subMinutes(10));
+
+        if (! $isVerifiedWindowValid) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Reset OTP has not been verified or verification has expired.',
+            ], 422);
+        }
+
+        if (! empty($validated['reset_token'])) {
+            $tokenValid = $member->reset_password_token
+                && $member->reset_password_token_expires_at
+                && ! $member->reset_password_token_expires_at->isPast()
+                && hash_equals((string) $member->reset_password_token, (string) $validated['reset_token']);
+
+            if (! $tokenValid) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid or expired reset token.',
+                ], 422);
+            }
+        }
+
+        $member->forceFill([
+            'password' => Hash::make($validated['new_password']),
+            'must_change_password' => false,
+            'reset_otp' => null,
+            'reset_otp_expires_at' => null,
+            'reset_otp_verified_at' => null,
+            'reset_password_token' => null,
+            'reset_password_token_expires_at' => null,
+        ])->save();
+
+        // Invalidate old Sanctum tokens so leaked credentials cannot persist across password resets
+        $member->tokens()->delete();
+
+        ActivityLog::create([
+            'user_id'     => $member->id,
+            'user_role'   => 'doer',
+            'action_type' => ActionTypeEnum::LOGIN,
+            'description' => 'Member reset password via Forgot Password OTP API',
+            'ip_address'  => $request->ip(),
+            'user_agent'  => $request->userAgent(),
+            'action_time' => now(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password reset successfully. You can now log in with your new password.',
         ]);
     }
 
@@ -475,10 +776,25 @@ class AuthController extends Controller
      * @param Request $request
      * @return \Illuminate\Http\JsonResponse
      */
-    public function logout(Request $request)
+    public function logout(Request $request, FcmTokenService $fcmTokens)
     {
+        $validated = $request->validate([
+            'fcm_token' => ['nullable', 'string', 'max:4096'],
+            'device_id' => ['nullable', 'string', 'max:255'],
+            'all_devices' => ['nullable', 'boolean'],
+        ]);
+
         $member = $request->user();
         $token = $member?->currentAccessToken();
+
+        if ($member instanceof Member) {
+            $fcmTokens->removeForMember(
+                $member,
+                $validated['fcm_token'] ?? null,
+                $validated['device_id'] ?? null,
+                (bool) ($validated['all_devices'] ?? false)
+            );
+        }
 
         if ($token) {
             $tokenName = $token->name;
@@ -500,6 +816,130 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Logged out successfully.',
         ]);
+    }
+
+    private function sendResetOtpResponse(
+        array $validated,
+        string $successMessage,
+        WhatsAppOtpService $whatsAppOtpService
+    ): \Illuminate\Http\JsonResponse {
+        $resolved = $this->resolveResetMemberFromValidated($validated);
+        if ($resolved instanceof \Illuminate\Http\JsonResponse) {
+            return $resolved;
+        }
+        $member = $resolved;
+
+        $normalizedPhone = IndianPhoneNormalizer::tryNormalize($member->phone);
+        if (! $normalizedPhone) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account does not have a valid 10-digit Indian mobile number for WhatsApp OTP delivery.',
+                'error_code' => 'INVALID_MEMBER_PHONE',
+            ], 422);
+        }
+
+        $otp = $this->generateSixDigitOtp();
+        $expiresAt = now()->addMinutes(5);
+        $member->forceFill([
+            'reset_otp' => $otp,
+            'reset_otp_expires_at' => $expiresAt,
+            'reset_otp_verified_at' => null,
+            'reset_password_token' => null,
+            'reset_password_token_expires_at' => null,
+        ])->save();
+
+        if ($failedResponse = $this->dispatchOtpViaWhatsApp(
+            $member,
+            $normalizedPhone['whatsapp'],
+            $otp,
+            $whatsAppOtpService,
+            'auth.forgot_password',
+            [
+                'reset_otp' => null,
+                'reset_otp_expires_at' => null,
+            ]
+        )) {
+            return $failedResponse;
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $successMessage,
+            'otp_expires_at' => $expiresAt->toISOString(),
+            'expires_in_seconds' => 300,
+            'expires_in' => 300,
+        ]);
+    }
+
+    private function generateSixDigitOtp(): string
+    {
+        return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    }
+
+    protected function extractResetLookupCandidate(array $validated): string
+    {
+        $identifier = trim((string) ($validated['identifier'] ?? ''));
+        $email = trim((string) ($validated['email'] ?? ''));
+        $phone = trim((string) ($validated['phone'] ?? ''));
+
+        $fallback = $email !== '' ? $email : $phone;
+        $placeholderValues = ['string', 'number', 'phone', 'email', 'username'];
+
+        if ($identifier === '' || ($fallback !== '' && in_array(strtolower($identifier), $placeholderValues, true))) {
+            return $fallback;
+        }
+
+        return $identifier;
+    }
+
+    private function resolveResetMemberFromValidated(array $validated): Member|\Illuminate\Http\JsonResponse
+    {
+        $identifier = $this->extractResetLookupCandidate($validated);
+        $normalized = IndianPhoneNormalizer::tryNormalize($identifier);
+
+        $member = Member::query()
+            ->where(function ($q) use ($identifier, $normalized) {
+                $q->where('email', $identifier)
+                    ->orWhere('phone', $identifier)
+                    ->orWhere('username', $identifier);
+
+                if ($normalized !== null) {
+                    $q->orWhereIn('phone', $normalized['candidates']);
+                }
+            })
+            ->first();
+
+        if (! $member) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No account found for the provided email, phone, or username.',
+            ], 404);
+        }
+
+        if ($member->isPending()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account is pending admin approval.',
+                'error_code' => 'PENDING_APPROVAL',
+            ], 403);
+        }
+
+        if ($member->isRejected()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your registration was not approved.',
+                'error_code' => 'ACCOUNT_REJECTED',
+            ], 403);
+        }
+
+        if (! $member->isActive()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Your account is inactive. Please contact admin.',
+            ], 403);
+        }
+
+        return $member;
     }
 
     private function issueOtp(Member $member): void

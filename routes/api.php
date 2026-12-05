@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\AdminDashboardApiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ClientApiController;
 use App\Http\Controllers\Api\CompanyApiController;
+use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\MemberDashboardController;
 use App\Http\Controllers\Api\Mobile\ConstructionController;
 use App\Http\Controllers\Api\Member\JobController;
+use App\Http\Controllers\Api\Member\NotificationController as MemberNotificationApiController;
 use App\Http\Controllers\Api\Member\ProfileController;
 use App\Http\Controllers\Api\Member\TaskController;
 use App\Http\Controllers\Api\ProjectApiController;
@@ -44,6 +46,10 @@ Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login']);
     Route::post('/send-otp', [AuthController::class, 'sendOtp']);
     Route::post('/verify-otp', [AuthController::class, 'verifyOtp']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/forgot-password/resend-otp', [AuthController::class, 'resendResetOtp']);
+    Route::post('/forgot-password/verify-otp', [AuthController::class, 'verifyResetOtp']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
 });
@@ -70,6 +76,19 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile/resume', [ProfileController::class, 'uploadResume']);
     Route::delete('/profile/resume', [ProfileController::class, 'deleteResume']);
     Route::get('/profile/resume/view', [ProfileController::class, 'viewResume']);
+
+    Route::post('/fcm-token', [FcmTokenController::class, 'store']);
+    Route::delete('/fcm-token', [FcmTokenController::class, 'destroy']);
+
+    Route::prefix('notifications')->group(function () {
+        Route::get('/', [MemberNotificationApiController::class, 'index']);
+        Route::get('/unread-count', [MemberNotificationApiController::class, 'unreadCount']);
+        Route::patch('/read-all', [MemberNotificationApiController::class, 'markAllRead']);
+        Route::delete('/clear-all', [MemberNotificationApiController::class, 'clearAll']);
+        Route::patch('/{notification}/read', [MemberNotificationApiController::class, 'markRead']);
+        Route::patch('/{notification}/unread', [MemberNotificationApiController::class, 'markUnread']);
+        Route::delete('/{notification}', [MemberNotificationApiController::class, 'destroy']);
+    });
 
     Route::get('/jobs', [JobController::class, 'index']);
     Route::get('/jobs/{job}', [JobController::class, 'show']);
@@ -130,6 +149,15 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/attendance/check-out', [MemberDashboardController::class, 'checkOut']);
         Route::post('/attendance/{attendance}/check-out', [MemberDashboardController::class, 'checkOut']);
         Route::get('/notifications', [MemberDashboardController::class, 'notifications']);
+        Route::post('/fcm-token', [FcmTokenController::class, 'store']);
+        Route::delete('/fcm-token', [FcmTokenController::class, 'destroy']);
+        Route::get('/notifications/list', [MemberNotificationApiController::class, 'index']);
+        Route::get('/notifications/unread-count', [MemberNotificationApiController::class, 'unreadCount']);
+        Route::patch('/notifications/read-all', [MemberNotificationApiController::class, 'markAllRead']);
+        Route::delete('/notifications/clear-all', [MemberNotificationApiController::class, 'clearAll']);
+        Route::patch('/notifications/{notification}/read', [MemberNotificationApiController::class, 'markRead']);
+        Route::patch('/notifications/{notification}/unread', [MemberNotificationApiController::class, 'markUnread']);
+        Route::delete('/notifications/{notification}', [MemberNotificationApiController::class, 'destroy']);
 
         // Periodic 20-min Member Location Tracking APIs
         Route::post('/location', [MemberDashboardController::class, 'recordLocation'])

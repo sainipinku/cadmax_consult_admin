@@ -27,4 +27,30 @@ class Permission extends Model
             'role_id'
         )->withTimestamps();
     }
+
+    protected function newBelongsToMany(
+        \Illuminate\Database\Eloquent\Builder $query,
+        \Illuminate\Database\Eloquent\Model $parent,
+        $table,
+        $foreignPivotKey,
+        $relatedPivotKey,
+        $parentKey,
+        $relatedKey,
+        $relationName = null
+    ): BelongsToMany {
+        if ($table === 'construction_role_permissions') {
+            return new \App\Database\Relations\InvalidatingBelongsToMany(
+                $query,
+                $parent,
+                $table,
+                $foreignPivotKey,
+                $relatedPivotKey,
+                $parentKey,
+                $relatedKey,
+                $relationName
+            );
+        }
+
+        return parent::newBelongsToMany($query, $parent, $table, $foreignPivotKey, $relatedPivotKey, $parentKey, $relatedKey, $relationName);
+    }
 }

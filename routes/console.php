@@ -19,4 +19,15 @@ Schedule::command('app:half-yearly-task-assign')->cron('0 4 1 1,7 *')->timezone(
 Schedule::command('app:yearly-task-assign')->yearly()->at('05:00')->timezone('Asia/Kolkata');
 Schedule::command('tasks:check-overdue')->dailyAt('12:00')->timezone('Asia/Kolkata');
 Schedule::command('tasks:check-stages')->daily()->timezone('Asia/Kolkata');
+Schedule::call(static fn () => \App\Models\EmployeeLocation::pruneOlderThanYesterday())
+    ->name('prune-employee-locations')
+    ->hourly()
+    ->withoutOverlapping();
+Schedule::call(static function () {
+    app(\App\Services\Construction\ConstructionFleetService::class)->expirePastAssignments();
+    app(\App\Services\Construction\ConstructionEquipmentService::class)->expirePastAllocations();
+})
+    ->name('expire-fleet-and-equipment-assignments')
+    ->hourly()
+    ->withoutOverlapping();
 // Schedule::command('app:demo-cron-test')->everySecond();

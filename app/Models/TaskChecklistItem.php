@@ -50,7 +50,7 @@ class TaskChecklistItem extends Model
     protected static function booted(): void
     {
         static::saving(function ($model) {
-            if (!empty($model->completed_by_member_id) && !\App\Models\Member::where('id', $model->completed_by_member_id)->exists()) {
+            if (!empty($model->completed_by_member_id) && $model->isDirty('completed_by_member_id') && !\App\Models\Member::where('id', $model->completed_by_member_id)->exists()) {
                 $model->completed_by_member_id = null;
             }
         });

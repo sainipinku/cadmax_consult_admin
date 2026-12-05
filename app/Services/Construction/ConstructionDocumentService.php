@@ -12,6 +12,93 @@ use Throwable;
 
 class ConstructionDocumentService
 {
+    private const IMAGE_EXTENSIONS = [
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'gif',
+        'bmp',
+        'tif',
+        'tiff',
+        'heic',
+        'heif',
+        'avif',
+    ];
+
+    private const DRAWING_EXTENSIONS = [
+        'dwg',
+        'dxf',
+        'zip',
+        'pdf',
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'gif',
+        'bmp',
+        'tif',
+        'tiff',
+        'heic',
+        'heif',
+        'avif',
+    ];
+
+    /**
+     * Validate uploaded CAD/drawing files while allowing CAD formats, PDFs, ZIPs, and raster images.
+     */
+    public static function allowedDrawingFileRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            if (!$value instanceof UploadedFile) {
+                return;
+            }
+
+            $ext = strtolower((string) $value->getClientOriginalExtension());
+            $mime = strtolower((string) $value->getMimeType());
+            $blockedExts = ['php', 'phtml', 'phar', 'exe', 'sh', 'js', 'html', 'htm', 'svg'];
+
+            if (in_array($ext, $blockedExts, true) || $mime === 'image/svg+xml') {
+                $fail('The selected file type is not permitted for CAD or image uploads.');
+                return;
+            }
+
+            $isAllowedExt = in_array($ext, self::DRAWING_EXTENSIONS, true);
+            $isAllowedImageMime = str_starts_with($mime, 'image/');
+
+            if (!$isAllowedExt && !$isAllowedImageMime) {
+                $fail('Allowed formats: .dwg, .dxf, .zip, .pdf, or image files (.jpg, .jpeg, .png, .webp, .gif).');
+            }
+        };
+    }
+
+    public function isImageDocument(?ConstructionDocument $document): bool
+    {
+        if (!$document) {
+            return false;
+        }
+
+        $mime = strtolower((string) $document->mime_type);
+        if (str_starts_with($mime, 'image/') && $mime !== 'image/svg+xml') {
+            return true;
+        }
+
+        $ext = strtolower((string) pathinfo((string) ($document->original_name ?: $document->path), PATHINFO_EXTENSION));
+
+        return in_array($ext, self::IMAGE_EXTENSIONS, true);
+    }
+
+    public function resolvePreviewImagePath(?ConstructionDocument ...$documents): ?string
+    {
+        foreach ($documents as $doc) {
+            if ($this->isImageDocument($doc) && !empty($doc?->path)) {
+                return $doc->path;
+            }
+        }
+
+        return null;
+    }
+
     public function storeDocument(
         Model $documentable,
         ?Model $actor,

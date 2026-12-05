@@ -35,9 +35,6 @@ class VehicleImage extends Model
                     if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
                         return $path;
                     }
-                    if (Storage::disk('public')->exists($path)) {
-                        return asset('storage/' . $path);
-                    }
                     return asset('storage/' . $path);
                 }
                 return asset('images/common/data_not_found.png');

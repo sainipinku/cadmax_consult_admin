@@ -203,10 +203,12 @@ class TaskManagementService
                 );
             });
 
-            $add->each(function (array $row) use ($task, $actor) {
+            $addedAssignments = [];
+            $add->each(function (array $row) use ($task, $actor, &$addedAssignments) {
                 $payload = $this->assignmentRowPayload($task, $row, $actor, patch: false);
                 /** @var TaskAssignment $assign */
                 $assign = TaskAssignment::query()->create($payload);
+                $addedAssignments[(int) $assign->assigned_to] = $assign;
                 $this->activity->log(
                     module: 'task_assignment',
                     action: 'assigned',
@@ -220,6 +222,36 @@ class TaskManagementService
                     ],
                 );
             });
+
+            if ($addedAssignments !== []) {
+                $project = $task->project ?? Project::query()->find($task->project_id);
+                $membersById = Member::query()
+                    ->whereIn('id', array_keys($addedAssignments))
+                    ->get()
+                    ->keyBy('id');
+                $notifier = app(TaskAssignmentNotificationService::class);
+
+                foreach ($addedAssignments as $memberId => $assign) {
+                    $assignee = $membersById->get((int) $memberId);
+                    if (! $assignee) {
+                        continue;
+                    }
+
+                    $notifier->notifyTaskAssigned($assignee, [
+                        'task_key' => $task->task_code
+                            ? "project:{$task->project_id}:code:{$task->task_code}"
+                            : 'task:' . $task->id,
+                        'task_id' => $task->id,
+                        'task_code' => $task->task_code,
+                        'task_title' => $task->title,
+                        'task_source' => 'task',
+                        'project_id' => $task->project_id,
+                        'project_name' => $project?->name,
+                        'assignment_role' => $assign->assignment_role,
+                        'due_date' => $assign->assigned_until ? \Illuminate\Support\Carbon::parse($assign->assigned_until)->toDateString() : ($task->end_date ? \Illuminate\Support\Carbon::parse($task->end_date)->toDateString() : null),
+                    ], $actor);
+                }
+            }
 
             return TaskAssignment::query()
                 ->where('task_id', $task->id)
@@ -628,11 +660,6 @@ class TaskManagementService
                 'deleted_at' => now(),
             ]);
 
-            if (Schema::hasColumn((new DailyProgressReport())->getTable(), 'primary_task_id')) {
-                DailyProgressReport::query()
-                    ->where('primary_task_id', $task->id)
-                    ->update(['primary_task_id' => null]);
-            }
             DailyProgressReport::query()
                 ->where('execution_task_id', $task->id)
                 ->update(['execution_task_id' => null]);
@@ -839,13 +866,18 @@ class TaskManagementService
         $start = $row['assigned_from'] ?? $row['start_date'] ?? $task->start_date ?? null;
         $end = $row['assigned_until'] ?? $row['end_date'] ?? $task->end_date ?? null;
 
+        $rawRole = $row['assignment_role'] ?? null;
+        $normalizedRole = $rawRole !== null ? strtolower(trim((string) $rawRole)) : null;
+        $allowedRoles = ['owner', 'executor', 'reviewer', 'checker', 'verifier', 'surveyor', 'draft_person'];
+        $assignmentRole = ($normalizedRole !== null && $normalizedRole !== '')
+            ? (in_array($normalizedRole, $allowedRoles, true) ? $normalizedRole : (TaskAssignmentRole::EXECUTOR->value ?? 'executor'))
+            : null;
+
         $payload = [
             'task_id' => $task->id,
             'project_id' => $task->project_id,
             'assigned_to' => (int) $row['member_id'],
-            'assignment_role' => in_array($row['assignment_role'] ?? null, ['owner','executor','reviewer','checker','verifier'], true)
-                ? $row['assignment_role']
-                : (TaskAssignmentRole::EXECUTOR->value ?? 'executor'),
+            'assignment_role' => $assignmentRole,
             'is_primary' => !empty($row['is_primary']),
             'assigned_from' => $start ? $this->toCarbon($start, '09:00:00')?->format('Y-m-d H:i:s') : null,
             'assigned_until' => $end ? $this->toCarbon($end, '18:00:00')?->format('Y-m-d H:i:s') : null,
@@ -942,7 +974,7 @@ class TaskManagementService
                     ->all();
                 $missing = array_diff($planMembers, $existing);
                 if ($missing) {
-                    $rows = array_values(array_map(static fn (int $mid) => ['member_id' => $mid, 'assignment_role' => 'executor'], $missing));
+                    $rows = array_values(array_map(static fn (int $mid) => ['member_id' => $mid], $missing));
                     $this->replaceAssignments($task, array_merge(iterator_to_array($this->currentActiveAssigneeRows($task)), $rows), $this->resolveSystemActor());
                 }
             }
@@ -962,7 +994,7 @@ class TaskManagementService
             ->get(['assigned_to','assignment_role','is_primary'])
             ->map(static fn (TaskAssignment $a) => [
                 'member_id' => (int) $a->assigned_to,
-                'assignment_role' => (string) ($a->assignment_role?->value ?? $a->assignment_role),
+                'assignment_role' => $a->assignment_role?->value ?? ($a->assignment_role !== null ? (string) $a->assignment_role : null),
                 'is_primary' => (bool) $a->is_primary,
             ]);
     }

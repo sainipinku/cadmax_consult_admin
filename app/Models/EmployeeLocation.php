@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Schema;
 
 class EmployeeLocation extends Model
 {
@@ -29,13 +28,20 @@ class EmployeeLocation extends Model
      */
     public static function pruneOlderThanYesterday(): int
     {
-        if (!Schema::hasTable('employee_locations')) {
-            return 0;
-        }
-
         try {
             // Cutoff is the start of yesterday in Asia/Kolkata timezone, converted to UTC
             $cutoff = now('Asia/Kolkata')->subDay()->startOfDay()->setTimezone('UTC');
+
+            $hasStale = static::where('captured_at', '<', $cutoff)
+                ->orWhere(function ($query) use ($cutoff) {
+                    $query->whereNull('captured_at')
+                        ->where('created_at', '<', $cutoff);
+                })
+                ->exists();
+
+            if (!$hasStale) {
+                return 0;
+            }
 
             return (int) static::where('captured_at', '<', $cutoff)
                 ->orWhere(function ($query) use ($cutoff) {
@@ -85,38 +91,18 @@ class EmployeeLocation extends Model
         $capturedAt = $capturedAt ? Carbon::parse($capturedAt) : now();
 
         // 1. Save last lat and last long on member table
-        $memberUpdate = [];
-        if (Schema::hasColumn('members', 'latitude')) {
-            $memberUpdate['latitude'] = (float) $latitude;
-        }
-        if (Schema::hasColumn('members', 'longitude')) {
-            $memberUpdate['longitude'] = (float) $longitude;
-        }
-        if (Schema::hasColumn('members', 'last_latitude')) {
-            $memberUpdate['last_latitude'] = (float) $latitude;
-        }
-        if (Schema::hasColumn('members', 'last_longitude')) {
-            $memberUpdate['last_longitude'] = (float) $longitude;
-        }
-        if (Schema::hasColumn('members', 'location_captured_at')) {
-            $memberUpdate['location_captured_at'] = $capturedAt;
+        $memberUpdate = [
+            'latitude' => (float) $latitude,
+            'longitude' => (float) $longitude,
+            'location_captured_at' => $capturedAt,
+        ];
+
+        $lastCaptured = $member->location_captured_at ? Carbon::parse($member->location_captured_at) : null;
+        if (!$lastCaptured || $capturedAt->getTimestamp() >= $lastCaptured->getTimestamp()) {
+            $member->forceFill($memberUpdate)->save();
         }
 
-        if (!empty($memberUpdate)) {
-            $lastCaptured = $member->location_captured_at ? Carbon::parse($member->location_captured_at) : null;
-            if (!$lastCaptured || $capturedAt->getTimestamp() >= $lastCaptured->getTimestamp()) {
-                $member->forceFill($memberUpdate)->save();
-            }
-        }
-
-        if (!Schema::hasTable('employee_locations')) {
-            return null;
-        }
-
-        // 2. Auto delete older data so employee_locations table only carries today and yesterday data
-        static::pruneOlderThanYesterday();
-
-        // 3. Insert into employee_locations
+        // 2. Insert into employee_locations (old rows are pruned at check-in & hourly schedule)
         return static::create([
             'member_id' => $member->getKey(),
             'latitude' => (float) $latitude,

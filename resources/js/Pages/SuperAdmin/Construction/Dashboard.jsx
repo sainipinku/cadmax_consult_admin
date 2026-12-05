@@ -5,6 +5,7 @@ import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import DeleteActionButton from "@/Components/DeleteActionButton";
+import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import {
     FaProjectDiagram,
     FaPlayCircle,
@@ -51,28 +52,20 @@ const formatCurrency = (value) => {
 export default function Dashboard({ stats, recentProjects, recentActivity, companies = [], selected_company_id, is_project_owner }) {
     const { props } = usePage();
     const auth = props?.auth;
+    const pendingCadApprovals = Array.isArray(props?.pending_assigned_cad_approvals)
+        ? props.pending_assigned_cad_approvals
+        : [];
     const isImpersonating = Boolean(props?.is_impersonating || auth?.is_impersonating);
     const isSuperAdmin = !isImpersonating && (
         auth?.guard === "superadmin" ||
         auth?.user?.email === "superadmin@gmail.com" ||
-        Boolean(auth?.user?.is_super_admin) || 
-        auth?.user?.slug === "super-admin" || 
-        auth?.user?.slug === "super_admin" || 
+        Boolean(auth?.user?.is_super_admin) ||
+        auth?.user?.slug === "super-admin" ||
+        auth?.user?.slug === "super_admin" ||
         (Array.isArray(auth?.user?.assigned_roles) && (auth?.user?.assigned_roles.includes("super_admin") || auth?.user?.assigned_roles.includes("superadmin"))) ||
         (Array.isArray(auth?.user?.roles) && (auth?.user?.roles.includes("super_admin") || auth?.user?.roles.includes("superadmin")))
     );
     const userPermissions = auth?.permissions || auth?.construction_permissions || [];
-
-    useEffect(() => {
-        console.log("=== [DEBUG SuperAdmin ERP Dashboard Props] ===");
-        console.log("Inertia Props:", props);
-        console.log("Auth User:", auth?.user);
-        console.log("Auth Guard:", auth?.guard);
-        console.log("Is Impersonating:", isImpersonating);
-        console.log("Impersonator Data:", props?.impersonator || auth?.impersonator);
-        console.log("Permissions Count:", userPermissions.length);
-        console.log("Permissions List:", userPermissions);
-    }, [props]);
 
     const hasPerm = (slug) => {
         if (isSuperAdmin) return true;
@@ -180,6 +173,10 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
             </div>
 
             <div className="space-y-8">
+                <PendingCadApprovalAlertBanner
+                    approvals={pendingCadApprovals}
+                    className="cad-action-blink-border"
+                />
                 <SectionGroupHeader title="Projects" subtitle="Live portfolio health across every construction stage" href={route("super.construction.projects.index")} hrefLabel="View Projects" />
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <StatCard
@@ -493,16 +490,14 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                 <button
                                     key={st.value}
                                     onClick={() => setProjectFilter(projectFilter === st.value ? "all" : st.value)}
-                                    className={`text-left rounded-2xl border p-4 transition-all duration-200 ${
-                                        projectFilter === st.value
+                                    className={`text-left rounded-2xl border p-4 transition-all duration-200 ${projectFilter === st.value
                                             ? "border-indigo-500 bg-indigo-50 shadow-md shadow-indigo-100 dark:border-indigo-500 dark:bg-indigo-950/60 dark:shadow-none"
                                             : "border-slate-200 bg-white hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-                                    }`}
+                                        }`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div
-                                            className={`w-9 h-9 rounded-lg flex items-center justify-center text-white ${
-                                                {
+                                            className={`w-9 h-9 rounded-lg flex items-center justify-center text-white ${{
                                                     indigo: "bg-indigo-600",
                                                     sky: "bg-sky-600",
                                                     amber: "bg-amber-500",
@@ -511,7 +506,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                                     rose: "bg-rose-600",
                                                     emerald: "bg-emerald-600",
                                                 }[st.color] || "bg-indigo-600"
-                                            }`}
+                                                }`}
                                         >
                                             <Icon size={16} />
                                         </div>
@@ -642,14 +637,14 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                     const dotColor = st ? colorMap[st.color] : colorMap.indigo;
                                     const pillClass = st
                                         ? {
-                                              indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
-                                              sky: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
-                                              amber: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-                                              violet: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-                                              fuchsia: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300",
-                                              rose: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
-                                              emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
-                                          }[st.color]
+                                            indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+                                            sky: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+                                            amber: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
+                                            violet: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
+                                            fuchsia: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300",
+                                            rose: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
+                                            emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+                                        }[st.color]
                                         : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300";
                                     return (
                                         <div
@@ -684,8 +679,8 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                                 <p className="text-sm font-bold text-slate-900 dark:text-white">
                                                     {formatCurrency(
                                                         project.latest_budget?.approved_amount ||
-                                                            project.latest_budget?.estimated_amount ||
-                                                            0
+                                                        project.latest_budget?.estimated_amount ||
+                                                        0
                                                     )}
                                                 </p>
                                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Budget</p>
@@ -766,8 +761,7 @@ function MiniRow({ icon, color, label, value, subtitle }) {
     return (
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-slate-800">
             <div
-                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white ${
-                    {
+                className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white ${{
                         indigo: "bg-indigo-600",
                         sky: "bg-sky-600",
                         amber: "bg-amber-500",
@@ -776,7 +770,7 @@ function MiniRow({ icon, color, label, value, subtitle }) {
                         rose: "bg-rose-600",
                         emerald: "bg-emerald-600",
                     }[color] || "bg-indigo-600"
-                }`}
+                    }`}
             >
                 <Icon size={15} />
             </div>

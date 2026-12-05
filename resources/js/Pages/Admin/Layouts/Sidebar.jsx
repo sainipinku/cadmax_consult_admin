@@ -5,7 +5,6 @@ import {
     FaBuilding,
     FaUsers,
     FaProjectDiagram,
-    FaClipboardList,
     FaBoxes,
     FaTruck,
     FaCogs,
@@ -51,13 +50,6 @@ const navigation = [
                 icon: FaHistory,
             },
             {
-                label: "Permission Requests",
-                permissions: ["approval_request.manage", "approval_request.view"],
-                getHref: () => safeRoute("super.approval_requests.index"),
-                active: ["super.approval_requests.*", "admin.approval_requests.*"],
-                icon: FaClipboardList,
-            },
-            {
                 label: "Admin & Super Admins",
                 permissions: ["super_admin.manage", "super_admin.view"],
                 adminOnly: true,
@@ -67,7 +59,7 @@ const navigation = [
             },
             {
                 label: "Role Management",
-                permissions: ["role.manage", "role.view"],
+                permissions: ["role.manage", "role.view", "role.assign_permissions", "role.create", "role.edit"],
                 getHref: () => safeRoute("super.role.list"),
                 active: ["super.role.*"],
                 icon: FaShieldAlt,

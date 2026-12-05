@@ -2,16 +2,44 @@
 
 namespace App\Providers;
 
+use App\Models\ActionApprovalRequest;
+use App\Models\ActivityLog;
 use App\Models\Admin;
+use App\Models\AttendanceRecord;
+use App\Models\Client;
+use App\Models\Company;
+use App\Models\ConstructionActivityLog;
 use App\Models\ConstructionDocument;
+use App\Models\ConstructionEquipment;
+use App\Models\ConstructionRole;
+use App\Models\ConstructionVehicle;
 use App\Models\DailyProgressReport;
+use App\Models\Department;
+use App\Models\Designation;
+use App\Models\DraftingJob;
+use App\Models\DrawingApproval;
+use App\Models\DrawingRevision;
+use App\Models\Employee;
+use App\Models\EmployeeLocation;
+use App\Models\Equipment;
+use App\Models\EquipmentAllocation;
 use App\Models\ExecutionPlan;
 use App\Models\ExecutionTask;
 use App\Models\ExecutionTaskAssignee;
+use App\Models\Job;
+use App\Models\Material;
 use App\Models\Member;
+use App\Models\MemberRoleAssignment;
+use App\Models\Permission;
+use App\Models\Project;
+use App\Models\ProjectBudget;
+use App\Models\ProjectTeamMember;
+use App\Models\Role;
+use App\Models\SiteSetting;
 use App\Models\Staff;
 use App\Models\SurveyPlan;
 use App\Models\SurveyPlanMember;
+use App\Models\SurveySubmission;
 use App\Models\SurveyVisit;
 use App\Models\SurveyVisitEntry;
 use App\Models\SuperAdmin;
@@ -19,6 +47,11 @@ use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\TaskChecklistItem;
 use App\Models\TaskComment;
+use App\Models\Vehicle;
+use App\Models\VehicleAssignment;
+use App\Observers\CacheInvalidationObserver;
+use App\Services\Construction\TaskAssignmentNotificationService;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -30,7 +63,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(ReferenceCatalogCache::class, static fn () => new ReferenceCatalogCache());
+        $this->app->scoped(TaskAssignmentNotificationService::class);
     }
 
     /**
@@ -39,6 +73,50 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        foreach ([
+            Department::class,
+            Designation::class,
+            Role::class,
+            ConstructionRole::class,
+            Permission::class,
+            MemberRoleAssignment::class,
+            Member::class,
+            ActionApprovalRequest::class,
+            SiteSetting::class,
+            Company::class,
+            Client::class,
+            Job::class,
+            ActivityLog::class,
+            ConstructionActivityLog::class,
+            Project::class,
+            ProjectTeamMember::class,
+            SurveyPlan::class,
+            SurveySubmission::class,
+            DraftingJob::class,
+            DrawingApproval::class,
+            DrawingRevision::class,
+            ExecutionPlan::class,
+            ExecutionTask::class,
+            ExecutionTaskAssignee::class,
+            Task::class,
+            TaskAssignment::class,
+            SurveyPlanMember::class,
+            Employee::class,
+            EmployeeLocation::class,
+            DailyProgressReport::class,
+            AttendanceRecord::class,
+            Material::class,
+            ConstructionVehicle::class,
+            Vehicle::class,
+            ConstructionEquipment::class,
+            Equipment::class,
+            ProjectBudget::class,
+            VehicleAssignment::class,
+            EquipmentAllocation::class,
+        ] as $observedModel) {
+            $observedModel::observe(CacheInvalidationObserver::class);
+        }
 
         Relation::enforceMorphMap([
             'super_admin' => SuperAdmin::class,

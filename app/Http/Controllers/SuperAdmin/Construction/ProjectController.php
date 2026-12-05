@@ -26,6 +26,7 @@ use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionTeamAssignmentService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskManagementService;
+use App\Services\Construction\TaskMirrorSyncService;
 use App\Models\Task;
 use Illuminate\Validation\ValidationException;
 use App\Support\Construction\SurveyStatus;
@@ -224,6 +225,10 @@ class ProjectController extends Controller
         }
 
         $clientIp = ($ip && $ip !== '127.0.0.1' && !str_starts_with($ip, '192.168.') && !str_starts_with($ip, '10.')) ? $ip : '';
+        $cacheKey = 'geo:ip:' . ($clientIp ?: 'server');
+        if ($cached = \Illuminate\Support\Facades\Cache::get($cacheKey)) {
+            return response()->json($cached);
+        }
 
         // Provider 1: ip-api.com
         try {
@@ -233,7 +238,7 @@ class ProjectController extends Controller
                 $data = $resp->json();
                 if (($data['status'] ?? '') === 'success' && !empty($data['lat']) && !empty($data['lon'])) {
                     $parts = array_filter([$data['city'] ?? '', $data['regionName'] ?? '', $data['country'] ?? '']);
-                    return response()->json([
+                    $payload = [
                         'success' => true,
                         'latitude' => (float) $data['lat'],
                         'longitude' => (float) $data['lon'],
@@ -243,7 +248,9 @@ class ProjectController extends Controller
                         'postal_code' => $data['zip'] ?? '',
                         'formatted_address' => implode(', ', $parts),
                         'source' => 'ip',
-                    ]);
+                    ];
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $payload, now()->addMinutes(30));
+                    return response()->json($payload);
                 }
             }
         } catch (\Throwable $e) {
@@ -258,7 +265,7 @@ class ProjectController extends Controller
                 $data = $resp->json();
                 if (!empty($data['latitude']) && !empty($data['longitude'])) {
                     $parts = array_filter([$data['cityName'] ?? '', $data['regionName'] ?? '', $data['countryName'] ?? '']);
-                    return response()->json([
+                    $payload = [
                         'success' => true,
                         'latitude' => (float) $data['latitude'],
                         'longitude' => (float) $data['longitude'],
@@ -268,7 +275,9 @@ class ProjectController extends Controller
                         'postal_code' => $data['zipCode'] ?? '',
                         'formatted_address' => implode(', ', $parts),
                         'source' => 'ip',
-                    ]);
+                    ];
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $payload, now()->addMinutes(30));
+                    return response()->json($payload);
                 }
             }
         } catch (\Throwable $e) {
@@ -310,7 +319,11 @@ class ProjectController extends Controller
             'draftingJobs.drawingRevisions.dwgDocument',
             'draftingJobs.drawingRevisions.pdfDocument',
             'draftingJobs.drawingRevisions.approvals.approvedBy',
-            'drawingApprovals.drawingRevision',
+            'draftingJobs.drawingRevisions.approvals.assignedTo',
+            'draftingJobs.drawingRevisions.approvals.assignedBy',
+            'drawingApprovals.drawingRevision.draftingJob',
+            'drawingApprovals.assignedTo',
+            'drawingApprovals.assignedBy',
             'executionTasks.supervisor',
             'executionTasks.assignees.member',
             'executionTasks.checklists.completedBy',
@@ -346,6 +359,8 @@ class ProjectController extends Controller
             'workflowLogs.actionBy',
             'accountsProofDocument',
         ]);
+
+        \App\Models\SurveySubmission::preloadProjectSubmissionChecklists($project);
 
         // Ensure core construction roles exist.
         $defaultRoles = [
@@ -420,19 +435,31 @@ class ProjectController extends Controller
 
         if ($officialRoles->isNotEmpty()) {
             $targetCompanyId = $companyId ?: null;
+            $officialSlugs = $officialRoles->pluck('slug')
+                ->map(fn ($s) => trim((string) $s))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $existingRoleSlugs = $officialSlugs->isNotEmpty()
+                ? ConstructionRole::where('company_id', $targetCompanyId)
+                    ->whereIn('slug', $officialSlugs)
+                    ->pluck('slug')
+                    ->flip()
+                : collect();
+
             foreach ($officialRoles as $officialRole) {
                 $slug = trim((string) $officialRole->slug);
-                if ($slug === '') {
+                if ($slug === '' || isset($existingRoleSlugs[$slug])) {
                     continue;
                 }
-                ConstructionRole::firstOrCreate(
-                    ['company_id' => $targetCompanyId, 'slug' => $slug],
-                    [
-                        'name' => trim((string) $officialRole->name) ?: ucwords(str_replace('_', ' ', $slug)),
-                        'status' => 'active',
-                        'is_system_role' => (bool) ($officialRole->is_default ?? false),
-                    ]
-                );
+                ConstructionRole::create([
+                    'company_id' => $targetCompanyId,
+                    'slug' => $slug,
+                    'name' => trim((string) $officialRole->name) ?: ucwords(str_replace('_', ' ', $slug)),
+                    'status' => 'active',
+                    'is_system_role' => (bool) ($officialRole->is_default ?? false),
+                ]);
             }
         }
 
@@ -458,12 +485,17 @@ class ProjectController extends Controller
                 ->values();
         }
 
+        $cadApprovalAssignment = app(\App\Services\Construction\CadApprovalAssignmentService::class);
+        $cadActor = $this->constructionActor();
+
         return Inertia::render(
             'SuperAdmin/Construction/Projects/Show',
             [
                 'project' => $project,
                 'members' => $members,
                 'roles' => $roles,
+                'companyApprovalAdmins' => $cadApprovalAssignment->getCompanyAdminApprovers($project),
+                'canAssignApprovalAdmin' => $cadApprovalAssignment->canManageApprovalAssignment($cadActor, $project),
                 'activityLog' => ConstructionActivityLog::with('actor')
                     ->where('project_id', $project->id)
                     ->latest('created_at')
@@ -484,44 +516,11 @@ class ProjectController extends Controller
                         $project->surveyPlans->first(),
                         $project
                     ),
-                    'task_counts' => [
-                        'total' => $project->executionTasks->count() + $project->tasks->count(),
-                        'completed' => $project->executionTasks
-                                ->where(fn ($t) => $t->status === 'completed')
-                                ->count()
-                            + $project->tasks
-                                ->where(fn ($t) => $t->status === 'completed')
-                                ->count(),
-                        'in_progress' => $project->executionTasks
-                                ->where(fn ($t) => $t->status === 'in_progress')
-                                ->count()
-                            + $project->tasks
-                                ->where(fn ($t) => $t->status === 'in_progress')
-                                ->count(),
-                        'pending' => $project->executionTasks
-                                ->where(fn ($t) => !in_array($t->status, ['completed', 'in_progress']))
-                                ->count()
-                            + $project->tasks
-                                ->where(fn ($t) => !in_array($t->status, ['completed', 'in_progress']))
-                                ->count(),
-                    ],
-                    'checklist_counts' => [
-                        'total' => $project->executionTasks->flatMap(fn ($t) => $t->checklists ?? collect())->count()
-                            + $project->surveyPlans->flatMap(fn ($s) => $s->checklists ?? collect())->count()
-                            + $project->tasks->flatMap(fn ($t) => $t->checklistItems ?? collect())->count(),
-                        'completed' => $project->executionTasks
-                                ->flatMap(fn ($t) => $t->checklists ?? collect())
-                                ->where('is_completed', true)
-                                ->count()
-                            + $project->surveyPlans
-                                ->flatMap(fn ($s) => $s->checklists ?? collect())
-                                ->where('is_completed', true)
-                                ->count()
-                            + $project->tasks
-                                ->flatMap(fn ($t) => $t->checklistItems ?? collect())
-                                ->where('is_completed', true)
-                                ->count(),
-                    ],
+                    ...app(TaskMirrorSyncService::class)->computeProjectSummaryCounts(
+                        $project->executionTasks,
+                        $project->tasks,
+                        $project->surveyPlans
+                    ),
                 ],
             ]
         );
@@ -1848,6 +1847,7 @@ class ProjectController extends Controller
 
         try {
             $updated = $tasks->update($unified, $patch, $actor, $request);
+            app(TaskMirrorSyncService::class)->syncUnifiedToLegacy($updated, $task);
         } catch (ValidationException $e) {
             return back()->withErrors($e->errors())->withInput();
         } catch (\Throwable $e) {
@@ -1870,16 +1870,11 @@ class ProjectController extends Controller
         $actor = $this->constructionActor();
         $unified = $this->resolveUnifiedTask($project, $task);
         $code = $unified?->task_code ?? ($task->task_code ?? (string) $task->id);
+        $sync = app(TaskMirrorSyncService::class);
 
         if (!$unified) {
             try {
-                \DB::transaction(function () use ($task) {
-                    \App\Models\TaskChecklist::where('execution_task_id', $task->id)->delete();
-                    \App\Models\ExecutionTaskAssignee::where('execution_task_id', $task->id)->delete();
-                    \App\Models\DailyProgressReport::where('execution_task_id', $task->id)->update(['execution_task_id' => null]);
-                    \App\Models\ExecutionTask::where('parent_task_id', $task->id)->update(['parent_task_id' => null]);
-                    $task->delete();
-                });
+                $sync->deleteLegacyCounterpart($task);
             } catch (\Throwable $e) {
                 report($e);
                 return back()->with('error', 'Failed to delete task. ' . $e->getMessage());
@@ -1888,7 +1883,8 @@ class ProjectController extends Controller
         }
 
         try {
-            $tasks->deleteTask($unified, $actor, $request);
+            $tasks->deleteTask($unified, $actor, request());
+            $sync->deleteLegacyCounterpart($task);
         } catch (\Throwable $e) {
             report($e);
             return back()->with('error', 'Failed to delete task. ' . $e->getMessage());
@@ -2324,14 +2320,19 @@ class ProjectController extends Controller
                     'completed_at' => $nextCompleted ? now() : null,
                 ]);
 
-                // Also sync matching unified item if exists
+                // Also sync matching unified item on paired task if exists
                 try {
-                    \App\Models\TaskChecklistItem::where('project_id', $project->id)
-                        ->where('item_title', $item->item_title)
-                        ->update([
-                            'is_completed' => $nextCompleted,
-                            'status' => $nextCompleted ? 'completed' : 'pending',
-                        ]);
+                    $execTask = $item->execution_task_id ? ExecutionTask::find($item->execution_task_id) : null;
+                    $pairedUnified = $execTask ? app(TaskMirrorSyncService::class)->findMatchingUnifiedForLegacy($execTask) : null;
+                    if ($pairedUnified) {
+                        \App\Models\TaskChecklistItem::where('task_id', $pairedUnified->id)
+                            ->where('item_title', $item->item_title)
+                            ->update([
+                                'is_completed' => $nextCompleted,
+                                'status' => $nextCompleted ? 'completed' : 'pending',
+                                'completed_at' => $nextCompleted ? now() : null,
+                            ]);
+                    }
                 } catch (\Throwable $e) {}
             } catch (\Throwable $e) {
                 report($e);
@@ -2369,13 +2370,19 @@ class ProjectController extends Controller
                     'updated_by_id' => $actor?->getKey(),
                 ]);
 
-                // Sync matching TaskChecklist if exists
+                // Sync matching TaskChecklist on paired ExecutionTask if exists
                 try {
-                    \App\Models\TaskChecklist::where('item_title', $unifiedItem->item_title)
-                        ->update([
-                            'is_completed' => $nextCompleted,
-                            'status' => $nextCompleted ? 'completed' : 'pending',
-                        ]);
+                    $unifiedOwner = $unifiedItem->task_id ? Task::find($unifiedItem->task_id) : null;
+                    $pairedLegacy = $unifiedOwner ? app(TaskMirrorSyncService::class)->findMatchingLegacyForUnified($unifiedOwner) : null;
+                    if ($pairedLegacy) {
+                        \App\Models\TaskChecklist::where('execution_task_id', $pairedLegacy->id)
+                            ->where('item_title', $unifiedItem->item_title)
+                            ->update([
+                                'is_completed' => $nextCompleted,
+                                'status' => $nextCompleted ? 'completed' : 'pending',
+                                'completed_at' => $nextCompleted ? now() : null,
+                            ]);
+                    }
                 } catch (\Throwable $e) {}
             } catch (\Throwable $e) {
                 report($e);

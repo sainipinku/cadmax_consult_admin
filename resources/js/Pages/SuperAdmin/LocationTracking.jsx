@@ -42,6 +42,11 @@ import {
     GOOGLE_MAPS_LIBRARIES,
     resolveGoogleMapsApiKey,
 } from "@/lib/googleMaps";
+import {
+    createClosedHistoryPatch,
+    fitMapToCoordinates,
+    isLatestHistoryRequest,
+} from "@/lib/locationTrackingState";
 
 const mapContainerStyle = { width: "100%", height: "100%" };
 const defaultCenter = { lat: 26.9124, lng: 75.7873 };
@@ -207,9 +212,17 @@ function getAvatarSrc(employee) {
     if (img && typeof img === "string" && !img.includes("profileimg.png") && img.length > 5) {
         return img;
     }
-    // High-quality personalized Bitmoji avatar via Dicebear Avataaars
-    const seed = encodeURIComponent(employee.employeeId || employee.name || "cadmax-user");
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`;
+    const name = String(employee.name || employee.employeeId || "U").trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    const initials = parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : name.slice(0, 2).toUpperCase();
+    const colors = ["#4f46e5", "#0284c7", "#059669", "#d97706", "#db2777", "#7c3aed"];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    const bg = colors[Math.abs(hash) % colors.length];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="${bg}"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-size="34" font-weight="700">${initials}</text></svg>`;
+    return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 function separateCollidingLocations(employees) {
@@ -314,6 +327,7 @@ export default function LocationTracking({
     const refreshTimer = useRef(null);
     const playbackTimer = useRef(null);
     const hasFitInitialLocations = useRef(false);
+    const historyRequestRef = useRef(0);
 
     const basePath = window.location.pathname.includes("/super/")
         ? window.location.pathname.slice(0, window.location.pathname.indexOf("/super/"))
@@ -482,21 +496,7 @@ export default function LocationTracking({
     // Fit map bounds to points
     const fitCoordinates = useCallback(
         (coords) => {
-            if (!map || coords.length === 0) return;
-            if (coords.length === 1) {
-                map.panTo({ lat: Number(coords[0].lat || coords[0].latitude), lng: Number(coords[0].lng || coords[0].longitude) });
-                map.setZoom(16);
-                return;
-            }
-
-            const bounds = new window.google.maps.LatLngBounds();
-            coords.forEach((c) =>
-                bounds.extend({
-                    lat: Number(c.lat || c.latitude),
-                    lng: Number(c.lng || c.longitude),
-                })
-            );
-            map.fitBounds(bounds, { top: 80, right: 80, bottom: 80, left: 340 });
+            fitMapToCoordinates(map, coords, window.google?.maps);
         },
         [map]
     );
@@ -516,6 +516,7 @@ export default function LocationTracking({
     const fetchEmployeeHistory = useCallback(
         async (employee, dayStr) => {
             if (!employee) return;
+            const requestId = ++historyRequestRef.current;
             setHistoryLoading(true);
             setHistoryError("");
             setSelectedCheckpoint(null);
@@ -535,12 +536,16 @@ export default function LocationTracking({
                         headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
                     }
                 );
+                if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
+
                 if (!res.ok) {
                     const data = await res.json().catch(() => ({}));
                     throw new Error(data?.message || "Could not retrieve employee location history.");
                 }
 
                 const payload = await res.json();
+                if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
+
                 const points = Array.isArray(payload.data) ? payload.data : [];
                 setHistoryPoints(points);
 
@@ -560,8 +565,11 @@ export default function LocationTracking({
                             }),
                         });
 
+                        if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
+
                         if (dirRes.ok) {
                             const dirData = await dirRes.json();
+                            if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
                             if (dirData.success && Array.isArray(dirData.coordinates) && dirData.coordinates.length > 0) {
                                 setRoutePath(dirData.coordinates);
                                 setRouteMetrics({
@@ -577,6 +585,8 @@ export default function LocationTracking({
                         // Fallback below
                     }
 
+                    if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
+
                     // Fallback to straight lines between checkpoints
                     const directPath = points.map((p) => ({ lat: Number(p.latitude), lng: Number(p.longitude) }));
                     setRoutePath(directPath);
@@ -591,9 +601,12 @@ export default function LocationTracking({
                     map?.setZoom(15);
                 }
             } catch (err) {
+                if (!isLatestHistoryRequest(historyRequestRef.current, requestId)) return;
                 setHistoryError(err.message || "Failed to load location history.");
             } finally {
-                setHistoryLoading(false);
+                if (isLatestHistoryRequest(historyRequestRef.current, requestId)) {
+                    setHistoryLoading(false);
+                }
             }
         },
         [basePath, fitCoordinates, map]
@@ -630,12 +643,19 @@ export default function LocationTracking({
 
     // Close History view and return to full map
     const handleCloseHistory = () => {
-        setSelectedEmployee(null);
-        setHistoryPoints([]);
-        setRoutePath([]);
-        setRouteMetrics(null);
-        setSelectedCheckpoint(null);
-        setIsPlaying(false);
+        historyRequestRef.current += 1;
+        window.clearInterval(playbackTimer.current);
+        const reset = createClosedHistoryPatch();
+        setSelectedEmployee(reset.selectedEmployee);
+        setActiveProfile(reset.activeProfile);
+        setHistoryPoints(reset.historyPoints);
+        setRoutePath(reset.routePath);
+        setRouteMetrics(reset.routeMetrics);
+        setSelectedCheckpoint(reset.selectedCheckpoint);
+        setIsPlaying(reset.isPlaying);
+        setPlaybackIndex(reset.playbackIndex);
+        setHistoryLoading(reset.historyLoading);
+        setHistoryError(reset.historyError);
         fitAllEmployees();
     };
 
@@ -705,9 +725,8 @@ export default function LocationTracking({
                                                 setActiveProfile(emp);
                                                 map?.panTo({ lat: Number(emp.latitude), lng: Number(emp.longitude) });
                                             }}
-                                            className={`group relative flex flex-col items-center cursor-pointer select-none transition-all duration-300 hover:scale-115 active:scale-95 ${
-                                                isSelectedCard ? "scale-115 z-50" : "hover:z-40"
-                                            }`}
+                                            className={`group relative flex flex-col items-center cursor-pointer select-none transition-all duration-300 hover:scale-115 active:scale-95 ${isSelectedCard ? "scale-115 z-50" : "hover:z-40"
+                                                }`}
                                             style={{ transformOrigin: "bottom center" }}
                                             title={`${emp.name} (${emp.employeeId}) - Tap to view profile`}
                                         >
@@ -739,13 +758,12 @@ export default function LocationTracking({
                                                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                                                     )}
                                                     <span
-                                                        className={`relative inline-flex rounded-full h-4 w-4 border-2 border-white shadow-xs ${
-                                                            isOnline
+                                                        className={`relative inline-flex rounded-full h-4 w-4 border-2 border-white shadow-xs ${isOnline
                                                                 ? "bg-emerald-500"
                                                                 : isRecent
-                                                                ? "bg-amber-400"
-                                                                : "bg-slate-400"
-                                                        }`}
+                                                                    ? "bg-amber-400"
+                                                                    : "bg-slate-400"
+                                                            }`}
                                                     ></span>
                                                 </span>
                                             </div>
@@ -760,13 +778,12 @@ export default function LocationTracking({
                                             <div className="mt-1 flex items-center gap-1.5 px-3 py-1 bg-white/95 backdrop-blur-md rounded-full shadow-lg border border-slate-200/90 text-xs text-slate-800 whitespace-nowrap group-hover:border-indigo-400 group-hover:shadow-indigo-200 transition-all duration-150">
                                                 <span className="font-extrabold text-slate-900 tracking-tight">{firstName}</span>
                                                 <span
-                                                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
-                                                        isOnline
+                                                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${isOnline
                                                             ? "bg-emerald-50 text-emerald-600"
                                                             : isRecent
-                                                            ? "bg-amber-50 text-amber-600"
-                                                            : "bg-slate-100 text-slate-500"
-                                                    }`}
+                                                                ? "bg-amber-50 text-amber-600"
+                                                                : "bg-slate-100 text-slate-500"
+                                                        }`}
                                                 >
                                                     {timeBadge}
                                                 </span>
@@ -955,8 +972,8 @@ export default function LocationTracking({
                                 {!apiKey
                                     ? "Please ensure VITE_GOOGLE_MAPS_API_KEY is configured in .env."
                                     : loadError
-                                    ? "Google Maps connection error. Check key restrictions or internet connection."
-                                    : "Loading map engine…"}
+                                        ? "Google Maps connection error. Check key restrictions or internet connection."
+                                        : "Loading map engine…"}
                             </p>
                         </div>
                     </div>
@@ -1115,15 +1132,14 @@ export default function LocationTracking({
                                 type="button"
                                 title="Switch Map Theme (Snap Map, Carto, Mapbox, Satellite)"
                                 onClick={() => setThemeMenuOpen(!themeMenuOpen)}
-                                className={`h-8 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                                    activeTheme === "snap"
+                                className={`h-8 px-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${activeTheme === "snap"
                                         ? "bg-amber-100 text-amber-800"
                                         : activeTheme === "carto"
-                                        ? "bg-emerald-100 text-emerald-800"
-                                        : activeTheme === "mapbox"
-                                        ? "bg-blue-100 text-blue-800"
-                                        : "bg-slate-100 text-slate-800"
-                                }`}
+                                            ? "bg-emerald-100 text-emerald-800"
+                                            : activeTheme === "mapbox"
+                                                ? "bg-blue-100 text-blue-800"
+                                                : "bg-slate-100 text-slate-800"
+                                    }`}
                             >
                                 <FaLayerGroup className="text-xs" />
                                 <span className="hidden md:inline capitalize">{activeTheme === "snap" ? "Snap Map" : activeTheme}</span>
@@ -1140,9 +1156,8 @@ export default function LocationTracking({
                                             setActiveTheme("snap");
                                             setThemeMenuOpen(false);
                                         }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${
-                                            activeTheme === "snap" ? "bg-amber-50 text-amber-900" : "text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${activeTheme === "snap" ? "bg-amber-50 text-amber-900" : "text-slate-700 hover:bg-slate-50"
+                                            }`}
                                     >
                                         <span>🌟 Snap Map Pastel</span>
                                         {activeTheme === "snap" && <FaCheck className="text-amber-600 text-xs" />}
@@ -1154,9 +1169,8 @@ export default function LocationTracking({
                                             setActiveTheme("carto");
                                             setThemeMenuOpen(false);
                                         }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${
-                                            activeTheme === "carto" ? "bg-emerald-50 text-emerald-900" : "text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${activeTheme === "carto" ? "bg-emerald-50 text-emerald-900" : "text-slate-700 hover:bg-slate-50"
+                                            }`}
                                     >
                                         <span>🗺️ Carto Voyager</span>
                                         {activeTheme === "carto" && <FaCheck className="text-emerald-600 text-xs" />}
@@ -1168,9 +1182,8 @@ export default function LocationTracking({
                                             setActiveTheme("mapbox");
                                             setThemeMenuOpen(false);
                                         }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${
-                                            activeTheme === "mapbox" ? "bg-blue-50 text-blue-900" : "text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${activeTheme === "mapbox" ? "bg-blue-50 text-blue-900" : "text-slate-700 hover:bg-slate-50"
+                                            }`}
                                     >
                                         <span>🛣️ Mapbox Streets</span>
                                         {activeTheme === "mapbox" && <FaCheck className="text-blue-600 text-xs" />}
@@ -1182,9 +1195,8 @@ export default function LocationTracking({
                                             setActiveTheme("satellite");
                                             setThemeMenuOpen(false);
                                         }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${
-                                            activeTheme === "satellite" ? "bg-slate-100 text-slate-900" : "text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${activeTheme === "satellite" ? "bg-slate-100 text-slate-900" : "text-slate-700 hover:bg-slate-50"
+                                            }`}
                                     >
                                         <span>🛰️ Satellite Hybrid</span>
                                         {activeTheme === "satellite" && <FaCheck className="text-slate-700 text-xs" />}
@@ -1196,9 +1208,8 @@ export default function LocationTracking({
                                             setActiveTheme("roadmap");
                                             setThemeMenuOpen(false);
                                         }}
-                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${
-                                            activeTheme === "roadmap" ? "bg-slate-100 text-slate-900" : "text-slate-700 hover:bg-slate-50"
-                                        }`}
+                                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold ${activeTheme === "roadmap" ? "bg-slate-100 text-slate-900" : "text-slate-700 hover:bg-slate-50"
+                                            }`}
                                     >
                                         <span>📍 Google Roadmap</span>
                                         {activeTheme === "roadmap" && <FaCheck className="text-slate-700 text-xs" />}
@@ -1217,13 +1228,14 @@ export default function LocationTracking({
                             <button
                                 type="button"
                                 onClick={handleCloseHistory}
-                                className="absolute top-3.5 right-3.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition"
+                                className="absolute top-3.5 right-3.5 z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition pointer-events-auto"
                                 title="Close & back to live map"
+                                aria-label="Close employee history"
                             >
                                 <FaTimes className="text-xs" />
                             </button>
 
-                            <div className="flex items-center justify-between gap-3 relative pr-8">
+                            <div className="flex items-center justify-between gap-3 pr-10">
                                 <div className="flex items-center gap-3 min-w-0">
                                     <div className="relative h-14 w-14 rounded-full p-0.5 bg-white shadow-lg shrink-0">
                                         <img
@@ -1288,11 +1300,10 @@ export default function LocationTracking({
                                 <button
                                     type="button"
                                     onClick={() => handleSetDayFilter("today")}
-                                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${
-                                        dateFilterMode === "today"
+                                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${dateFilterMode === "today"
                                             ? "bg-indigo-600 text-white shadow-md shadow-indigo-200"
                                             : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                                    }`}
+                                        }`}
                                 >
                                     <span>☀️</span> Today
                                 </button>
@@ -1300,22 +1311,20 @@ export default function LocationTracking({
                                 <button
                                     type="button"
                                     onClick={() => handleSetDayFilter("yesterday")}
-                                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${
-                                        dateFilterMode === "yesterday"
+                                    className={`py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 ${dateFilterMode === "yesterday"
                                             ? "bg-indigo-600 text-white shadow-md shadow-indigo-200"
                                             : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                                    }`}
+                                        }`}
                                 >
                                     <span>⏪</span> Yesterday
                                 </button>
 
                                 {/* Date Input: "date fill like that" */}
                                 <label
-                                    className={`relative py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer ${
-                                        dateFilterMode === "custom"
+                                    className={`relative py-1.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1 cursor-pointer ${dateFilterMode === "custom"
                                             ? "bg-indigo-600 text-white shadow-md shadow-indigo-200"
                                             : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                                    }`}
+                                        }`}
                                 >
                                     <span>📅</span> Pick Date
                                     <input
@@ -1344,8 +1353,8 @@ export default function LocationTracking({
                                         {routeMetrics?.distanceKm != null
                                             ? `${routeMetrics.distanceKm} km`
                                             : historyPoints.length > 1
-                                            ? "Calculated"
-                                            : "0 km"}
+                                                ? "Calculated"
+                                                : "0 km"}
                                     </p>
                                 </div>
 
@@ -1366,12 +1375,12 @@ export default function LocationTracking({
                                         {routeMetrics?.durationMinutes != null
                                             ? `${routeMetrics.durationMinutes} min`
                                             : historyPoints.length >= 2
-                                            ? `${Math.round(
-                                                  (new Date(historyPoints[historyPoints.length - 1].capturedAt) -
-                                                      new Date(historyPoints[0].capturedAt)) /
-                                                      60000
-                                              )} min`
-                                            : "0 min"}
+                                                ? `${Math.round(
+                                                    (new Date(historyPoints[historyPoints.length - 1].capturedAt) -
+                                                        new Date(historyPoints[0].capturedAt)) /
+                                                    60000
+                                                )} min`
+                                                : "0 min"}
                                     </p>
                                 </div>
                             </div>
@@ -1382,11 +1391,10 @@ export default function LocationTracking({
                                     <button
                                         type="button"
                                         onClick={() => setIsPlaying(!isPlaying)}
-                                        className={`flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition ${
-                                            isPlaying
+                                        className={`flex items-center gap-1.5 rounded-xl px-3 py-1 text-xs font-bold transition ${isPlaying
                                                 ? "bg-amber-500 text-white shadow-sm"
                                                 : "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700"
-                                        }`}
+                                            }`}
                                     >
                                         {isPlaying ? <FaPause className="text-[10px]" /> : <FaPlay className="text-[10px]" />}
                                         <span>{isPlaying ? "Pause" : "Play Route"}</span>
@@ -1473,21 +1481,19 @@ export default function LocationTracking({
                                                 });
                                                 map?.setZoom(16);
                                             }}
-                                            className={`group flex items-center justify-between p-2.5 rounded-2xl cursor-pointer border transition-all duration-150 ${
-                                                isSelected
+                                            className={`group flex items-center justify-between p-2.5 rounded-2xl cursor-pointer border transition-all duration-150 ${isSelected
                                                     ? "bg-indigo-50/90 border-indigo-400 shadow-sm"
                                                     : "bg-white hover:bg-slate-50 border-slate-200/80"
-                                            }`}
+                                                }`}
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
                                                 <div
-                                                    className={`h-7 w-7 rounded-xl flex items-center justify-center text-xs font-extrabold ${
-                                                        isStart
+                                                    className={`h-7 w-7 rounded-xl flex items-center justify-center text-xs font-extrabold ${isStart
                                                             ? "bg-emerald-500 text-white"
                                                             : isEnd
-                                                            ? "bg-rose-500 text-white"
-                                                            : "bg-indigo-100 text-indigo-700"
-                                                    }`}
+                                                                ? "bg-rose-500 text-white"
+                                                                : "bg-indigo-100 text-indigo-700"
+                                                        }`}
                                                 >
                                                     {isStart ? "S" : isEnd ? "E" : index + 1}
                                                 </div>
@@ -1539,15 +1545,16 @@ export default function LocationTracking({
                 {activeProfile && !selectedEmployee && (
                     <div className="absolute bottom-6 left-3 sm:left-4 z-30 w-[calc(100%-1.5rem)] sm:w-[360px] max-w-full rounded-3xl border border-slate-200/90 bg-white/95 shadow-2xl backdrop-blur-xl overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200">
                         {/* Banner with playful Snapchat pastel gradient */}
-                        <div className="relative h-20 bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 p-3 flex items-start justify-between">
+                        <div className="relative z-10 h-20 bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 p-3 flex items-start justify-between">
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/10 backdrop-blur-sm text-[11px] font-extrabold text-slate-900">
                                 Snap Map Profile
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setActiveProfile(null)}
-                                className="flex h-7 w-7 items-center justify-center rounded-full bg-black/15 hover:bg-black/25 text-slate-900 transition"
+                                className="relative z-20 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full bg-black/15 hover:bg-black/25 text-slate-900 transition"
                                 title="Dismiss"
+                                aria-label="Dismiss employee profile"
                             >
                                 <FaTimes className="text-xs" />
                             </button>
@@ -1580,11 +1587,10 @@ export default function LocationTracking({
                                     {/* Status Ring */}
                                     <span className="absolute bottom-0 right-0 flex h-5 w-5">
                                         <span
-                                            className={`relative inline-flex rounded-full h-5 w-5 border-2 border-white shadow-xs ${
-                                                activeProfile.status === "Recently updated"
+                                            className={`relative inline-flex rounded-full h-5 w-5 border-2 border-white shadow-xs ${activeProfile.status === "Recently updated"
                                                     ? "bg-emerald-500"
                                                     : "bg-amber-400"
-                                            }`}
+                                                }`}
                                         ></span>
                                     </span>
                                 </div>
@@ -1592,18 +1598,16 @@ export default function LocationTracking({
                                 {/* Status Chip */}
                                 <div className="text-right">
                                     <span
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                                            activeProfile.status === "Recently updated"
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${activeProfile.status === "Recently updated"
                                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                                 : "bg-slate-100 text-slate-700 border border-slate-200"
-                                        }`}
+                                            }`}
                                     >
                                         <span
-                                            className={`h-2 w-2 rounded-full ${
-                                                activeProfile.status === "Recently updated"
+                                            className={`h-2 w-2 rounded-full ${activeProfile.status === "Recently updated"
                                                     ? "bg-emerald-500 animate-pulse"
                                                     : "bg-slate-400"
-                                            }`}
+                                                }`}
                                         ></span>
                                         {activeProfile.status === "Recently updated" ? "Live on Map" : "Offline / Stale"}
                                     </span>
@@ -1651,9 +1655,9 @@ export default function LocationTracking({
                                     <span className="font-bold text-slate-800">
                                         {activeProfile.capturedAt
                                             ? `${new Date(activeProfile.capturedAt).toLocaleTimeString([], {
-                                                  hour: "2-digit",
-                                                  minute: "2-digit",
-                                              })} (${relativeTimeSnap(activeProfile.capturedAt)})`
+                                                hour: "2-digit",
+                                                minute: "2-digit",
+                                            })} (${relativeTimeSnap(activeProfile.capturedAt)})`
                                             : "No timestamp"}
                                     </span>
                                 </div>
