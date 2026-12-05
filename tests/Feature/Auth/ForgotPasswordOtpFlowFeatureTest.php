@@ -284,6 +284,29 @@ class ForgotPasswordOtpFlowFeatureTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_resend_reset_otp_uses_phone_when_postman_placeholder_identifier_is_sent(): void
+    {
+        $member = $this->createActiveMember('9680348264');
+
+        Http::fake([
+            '*' => Http::response([
+                'messaging_product' => 'whatsapp',
+                'messages' => [['id' => 'wamid.placeholder123']],
+            ], 200),
+        ]);
+
+        $this->postJson('/api/auth/forgot-password/resend-otp', [
+            'identifier' => 'number',
+            'email' => null,
+            'phone' => '9680348264',
+        ])->assertOk()
+            ->assertJson([
+                'success' => true,
+            ]);
+
+        Http::assertSent(fn (ClientRequest $request) => $request['to'] === '919680348264');
+    }
+
     public function test_api_json_documents_forgot_password_otp_endpoints(): void
     {
         $filePath = base_path('api.json');

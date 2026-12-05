@@ -876,9 +876,25 @@ class AuthController extends Controller
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
+    protected function extractResetLookupCandidate(array $validated): string
+    {
+        $identifier = trim((string) ($validated['identifier'] ?? ''));
+        $email = trim((string) ($validated['email'] ?? ''));
+        $phone = trim((string) ($validated['phone'] ?? ''));
+
+        $fallback = $email !== '' ? $email : $phone;
+        $placeholderValues = ['string', 'number', 'phone', 'email', 'username'];
+
+        if ($identifier === '' || ($fallback !== '' && in_array(strtolower($identifier), $placeholderValues, true))) {
+            return $fallback;
+        }
+
+        return $identifier;
+    }
+
     private function resolveResetMemberFromValidated(array $validated): Member|\Illuminate\Http\JsonResponse
     {
-        $identifier = trim((string) ($validated['identifier'] ?? $validated['email'] ?? $validated['phone'] ?? ''));
+        $identifier = $this->extractResetLookupCandidate($validated);
         $normalized = IndianPhoneNormalizer::tryNormalize($identifier);
 
         $member = Member::query()

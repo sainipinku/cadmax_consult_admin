@@ -159,4 +159,39 @@ class ForgotPasswordOtpFlowUnitTest extends TestCase
         $this->assertNull($member->reset_otp);
         $this->assertNull($member->reset_otp_expires_at);
     }
+
+    public function test_reset_lookup_candidate_falls_back_to_phone_or_email_when_identifier_is_empty_or_placeholder(): void
+    {
+        $controller = new class extends AuthController
+        {
+            public function callExtractLookup(array $validated): string
+            {
+                return $this->extractResetLookupCandidate($validated);
+            }
+        };
+
+        $this->assertSame('9680348264', $controller->callExtractLookup([
+            'identifier' => 'number',
+            'email' => null,
+            'phone' => '9680348264',
+        ]));
+
+        $this->assertSame('9680348264', $controller->callExtractLookup([
+            'identifier' => '   ',
+            'email' => null,
+            'phone' => '9680348264',
+        ]));
+
+        $this->assertSame('member@example.com', $controller->callExtractLookup([
+            'identifier' => 'string',
+            'email' => 'member@example.com',
+            'phone' => null,
+        ]));
+
+        $this->assertSame('john_doe', $controller->callExtractLookup([
+            'identifier' => 'john_doe',
+            'email' => null,
+            'phone' => null,
+        ]));
+    }
 }
