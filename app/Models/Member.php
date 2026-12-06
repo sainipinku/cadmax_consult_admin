@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
@@ -42,6 +43,7 @@ class Member extends Authenticatable
         'dob',
         'gender',
         'phone_verify_at',
+        'fcm_token',
         'image',
         'candidate_profile',
         'resume_path',
@@ -637,6 +639,18 @@ class Member extends Authenticatable
         return $this->hasOne(FcmToken::class, 'user_id')
             ->where('guard', 'member')
             ->latestOfMany();
+    }
+
+    public static function hasFcmTokenColumn(): bool
+    {
+        try {
+            $instance = new static();
+
+            return Schema::connection($instance->getConnectionName())
+                ->hasColumn($instance->getTable(), 'fcm_token');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     public function currentAge(): Attribute

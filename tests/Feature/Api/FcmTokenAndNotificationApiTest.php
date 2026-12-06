@@ -119,11 +119,19 @@ class FcmTokenAndNotificationApiTest extends TestCase
             'token' => 'flutter-device-fcm-token',
             'deleted_at' => null,
         ]);
+        $this->assertDatabaseHas('members', [
+            'id' => $member->id,
+            'fcm_token' => 'flutter-device-fcm-token',
+        ]);
 
         $bearer = $loginRes->json('token');
         $this->withToken($bearer)->postJson('/api/auth/logout')->assertOk();
 
         $this->assertSame(0, $member->notify_tokens()->count());
+        $this->assertDatabaseHas('members', [
+            'id' => $member->id,
+            'fcm_token' => null,
+        ]);
     }
 
     public function test_fcm_token_endpoints_support_multi_device_and_shared_device_reassignment(): void
@@ -144,6 +152,8 @@ class FcmTokenAndNotificationApiTest extends TestCase
 
         $this->assertSame(0, $memberA->notify_tokens()->count());
         $this->assertSame(1, $memberB->notify_tokens()->count());
+        $this->assertDatabaseHas('members', ['id' => $memberA->id, 'fcm_token' => null]);
+        $this->assertDatabaseHas('members', ['id' => $memberB->id, 'fcm_token' => 'shared-device-fcm-token']);
 
         $this->actingAs($memberB, 'sanctum')->deleteJson('/api/fcm-token', [
             'token' => 'shared-device-fcm-token',

@@ -29,12 +29,24 @@ class FirebaseNotificationService
             return ['sent' => 0, 'failed' => 0, 'pruned' => 0];
         }
 
-        $tokens = $member->notify_tokens()
+        $tokens = $this->fetchMemberDeviceTokens($member);
+        $directToken = $member->getAttributes()['fcm_token'] ?? null;
+        if (is_string($directToken) && trim($directToken) !== '') {
+            $tokens[] = trim($directToken);
+        }
+
+        return $this->sendToTokens($tokens, $title, $body, $data);
+    }
+
+    /**
+     * @return array<int, string|null>
+     */
+    protected function fetchMemberDeviceTokens(Member $member): array
+    {
+        return $member->notify_tokens()
             ->whereNotNull('token')
             ->pluck('token')
             ->all();
-
-        return $this->sendToTokens($tokens, $title, $body, $data);
     }
 
     /**
@@ -153,6 +165,12 @@ class FirebaseNotificationService
         FcmToken::query()
             ->whereIn('token', $tokens)
             ->delete();
+
+        if (Member::hasFcmTokenColumn()) {
+            Member::query()
+                ->whereIn('fcm_token', $tokens)
+                ->update(['fcm_token' => null]);
+        }
     }
 
     /**

@@ -347,4 +347,38 @@ class TaskAssignmentNotificationsFeatureTest extends TestCase
 
         $this->assertSame(1, Notification::where('model', 'member')->where('listing_id', $draftsman->id)->count());
     }
+
+    public function test_task_assignment_sends_push_even_when_token_is_stored_only_on_members_table(): void
+    {
+        ['superAdmin' => $superAdmin, 'member' => $member, 'project' => $project, 'plan' => $plan] = $this->seedContext();
+        $member->notify_tokens()->delete();
+        $member->forceFill(['fcm_token' => 'direct-member-column-fcm-token'])->save();
+
+        $firebase = Mockery::mock(FirebaseNotificationService::class)->makePartial();
+        $firebase->shouldReceive('sendToTokens')
+            ->once()
+            ->withArgs(function (array $tokens): bool {
+                return in_array('direct-member-column-fcm-token', $tokens, true);
+            })
+            ->andReturn(['sent' => 1, 'failed' => 0, 'pruned' => 0]);
+        $this->app->instance(FirebaseNotificationService::class, $firebase);
+
+        $task = Task::create([
+            'uuid' => (string) Str::uuid(),
+            'task_code' => 'TSK-2002',
+            'project_id' => $project->id,
+            'execution_plan_id' => $plan->id,
+            'title' => 'Column Token Push Test',
+            'status' => 'pending',
+            'priority' => 'high',
+        ]);
+
+        app(TaskManagementService::class)->replaceAssignments(
+            $task,
+            [['member_id' => $member->id, 'is_primary' => true]],
+            $superAdmin
+        );
+
+        $this->assertSame(1, Notification::where('model', 'member')->where('listing_id', $member->id)->count());
+    }
 }

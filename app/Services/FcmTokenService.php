@@ -55,15 +55,19 @@ class FcmTokenService
                 'token' => $cleanToken,
             ])->save();
 
-            return $existing;
+            $record = $existing;
+        } else {
+            $record = FcmToken::create([
+                'user_id' => $member->getKey(),
+                'guard' => self::GUARD_MEMBER,
+                'device_id' => $cleanDeviceId,
+                'token' => $cleanToken,
+            ]);
         }
 
-        return FcmToken::create([
-            'user_id' => $member->getKey(),
-            'guard' => self::GUARD_MEMBER,
-            'device_id' => $cleanDeviceId,
-            'token' => $cleanToken,
-        ]);
+        $this->syncMemberColumnOnRegister($member, $cleanToken);
+
+        return $record;
     }
 
     /**
@@ -97,6 +101,47 @@ class FcmTokenService
             });
         }
 
-        return (int) $query->delete();
+        $removed = (int) $query->delete();
+
+        $this->syncMemberColumnOnRemove($member, $cleanToken, $allDevices);
+
+        return $removed;
+    }
+
+    private function syncMemberColumnOnRegister(Member $member, string $token): void
+    {
+        if (! Member::hasFcmTokenColumn()) {
+            return;
+        }
+
+        Member::query()
+            ->where('id', '!=', $member->getKey())
+            ->where('fcm_token', $token)
+            ->update(['fcm_token' => null]);
+
+        $member->forceFill(['fcm_token' => $token])->save();
+    }
+
+    private function syncMemberColumnOnRemove(Member $member, string $removedToken, bool $allDevices): void
+    {
+        if (! Member::hasFcmTokenColumn()) {
+            return;
+        }
+
+        if ($allDevices) {
+            $member->forceFill(['fcm_token' => null])->save();
+
+            return;
+        }
+
+        $nextToken = $member->notify_tokens()
+            ->whereNotNull('token')
+            ->latest('id')
+            ->value('token');
+
+        $currentMemberToken = (string) ($member->getAttributes()['fcm_token'] ?? '');
+        if ($nextToken === null || ($removedToken !== '' && $currentMemberToken === $removedToken)) {
+            $member->forceFill(['fcm_token' => $nextToken])->save();
+        }
     }
 }

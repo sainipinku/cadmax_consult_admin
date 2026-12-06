@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\FcmToken;
 use App\Models\Member;
 use App\Models\SuperAdmin;
 use Tests\TestCase;
@@ -23,6 +24,25 @@ class MemberAndSuperAdminNotificationHelpersUnitTest extends TestCase
 
         $this->assertTrue($this->hasWhereClause($superWheres, 'guard', 'superadmin'));
         $this->assertTrue($this->hasWhereClause($superLatestWheres, 'guard', 'superadmin'));
+    }
+
+    public function test_member_allows_mass_assignment_of_fcm_token_and_preserves_relation_json_serialization(): void
+    {
+        $member = new Member();
+        $this->assertContains('fcm_token', $member->getFillable());
+
+        $member->forceFill(['fcm_token' => 'column-token-123']);
+        $relationToken = new FcmToken([
+            'user_id' => 1,
+            'guard' => 'member',
+            'token' => 'column-token-123',
+        ]);
+        $member->setRelation('fcm_token', $relationToken);
+
+        $serialized = $member->toArray();
+        $this->assertSame('column-token-123', $member->getAttributes()['fcm_token']);
+        $this->assertIsArray($serialized['fcm_token']);
+        $this->assertSame('column-token-123', $serialized['fcm_token']['token']);
     }
 
     public function test_member_and_super_admin_have_mark_unread_methods(): void

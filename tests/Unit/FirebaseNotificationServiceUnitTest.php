@@ -224,4 +224,46 @@ class FirebaseNotificationServiceUnitTest extends TestCase
 
         $this->assertSame(['sent' => 0, 'failed' => 0, 'pruned' => 0], $result);
     }
+
+    public function test_send_to_member_combines_fcm_tokens_relation_and_members_column_fcm_token(): void
+    {
+        $member = new Member();
+        $member->forceFill([
+            'id' => 12,
+            'status' => Member::STATUS_ACTIVE,
+            'fcm_token' => 'member-table-token',
+        ]);
+
+        $messaging = Mockery::mock(Messaging::class);
+        $messaging->shouldReceive('sendMulticast')
+            ->once()
+            ->withArgs(function (CloudMessage $message, array $tokens): bool {
+                return $tokens === ['table-device-token', 'member-table-token'];
+            })
+            ->andReturn(MulticastSendReport::withItems([
+                SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'table-device-token'), ['name' => 'ok1']),
+                SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'member-table-token'), ['name' => 'ok2']),
+            ]));
+
+        $service = new class($messaging) extends FirebaseNotificationService
+        {
+            public function __construct(private readonly Messaging $mockMessaging)
+            {
+            }
+
+            protected function resolveMessaging(): ?Messaging
+            {
+                return $this->mockMessaging;
+            }
+
+            protected function fetchMemberDeviceTokens(Member $member): array
+            {
+                return ['table-device-token'];
+            }
+        };
+
+        $result = $service->sendToMember($member, 'New Task Assigned', 'Task X');
+
+        $this->assertSame(['sent' => 2, 'failed' => 0, 'pruned' => 0], $result);
+    }
 }
