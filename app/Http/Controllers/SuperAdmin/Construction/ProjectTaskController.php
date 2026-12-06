@@ -728,25 +728,6 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 } catch (\Throwable $e) {
                     report($e);
                 }
-
-                if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {
-                    $taskCode = $legacyTask?->task_code ?? $unifiedTask?->task_code;
-                    $taskTitle = $legacyTask?->title ?? $unifiedTask?->title;
-                    app(TaskAssignmentNotificationService::class)->notifyTaskAssigned($assignee, [
-                        'task_key' => $taskCode
-                            ? "project:{$project->id}:code:{$taskCode}"
-                            : 'task:' . ($unifiedTask?->id ?? $legacyTask?->id ?? $taskId),
-                        'task_id' => $unifiedTask?->id,
-                        'execution_task_id' => $legacyTask?->id,
-                        'task_code' => $taskCode,
-                        'task_title' => $taskTitle,
-                        'task_source' => $unifiedTask ? 'task' : 'execution',
-                        'project_id' => $project->id,
-                        'project_name' => $project->name,
-                        'assignment_role' => $roleInput,
-                        'due_date' => $dueDate?->toDateString(),
-                    ], $actor);
-                }
             });
 
             return Redirect::back()->with('success', 'Task unassigned successfully. Member removed.');

@@ -178,14 +178,31 @@ class TaskManagementService
             $remove = $existing->diffKeys($incoming);
             $add = $incoming->diffKeys($existing);
 
-            $keep->each(function (TaskAssignment $assign) use ($incoming, $task, $actor) {
+            $addedAssignments = [];
+            $keep->each(function (TaskAssignment $assign) use ($incoming, $task, $actor, &$addedAssignments) {
+                $previousStatus = $assign->status instanceof \BackedEnum
+                    ? $assign->status->value
+                    : (string) $assign->status;
+                $wasInactive = in_array($previousStatus, [
+                    TaskAssignmentStatus::REVOKED->value,
+                    TaskAssignmentStatus::COMPLETED->value,
+                    TaskAssignmentStatus::REJECTED->value,
+                ], true) || (bool) $assign->is_transferred;
+
                 $row = $incoming[(int) $assign->assigned_to];
                 $payload = $this->assignmentRowPayload($task, $row, $actor, patch: true);
                 foreach ($payload as $k => $v) {
                     $assign->{$k} = $v;
                 }
+                if ($wasInactive) {
+                    $assign->status = (TaskAssignmentStatus::PENDING_ACCEPTANCE->value ?? 'pending_acceptance');
+                    $assign->is_transferred = false;
+                }
                 if ($assign->isDirty()) {
                     $assign->save();
+                }
+                if ($wasInactive) {
+                    $addedAssignments[(int) $assign->assigned_to] = $assign;
                 }
             });
 
@@ -203,7 +220,6 @@ class TaskManagementService
                 );
             });
 
-            $addedAssignments = [];
             $add->each(function (array $row) use ($task, $actor, &$addedAssignments) {
                 $payload = $this->assignmentRowPayload($task, $row, $actor, patch: false);
                 /** @var TaskAssignment $assign */

@@ -139,4 +139,37 @@ class TaskAssignmentNotificationServiceUnitTest extends TestCase
 
         $this->assertNull($result);
     }
+
+    public function test_unassign_task_does_not_reference_transfer_notification_variables(): void
+    {
+        $controllerCode = file_get_contents(app_path('Http/Controllers/SuperAdmin/Construction/ProjectTaskController.php'));
+        $this->assertIsString($controllerCode);
+
+        $startPos = strpos($controllerCode, 'public function unassignTask(');
+        $endPos = strpos($controllerCode, 'public function reviewSurvey(');
+        $this->assertNotFalse($startPos);
+        $this->assertNotFalse($endPos);
+
+        $unassignMethod = substr($controllerCode, $startPos, $endPos - $startPos);
+
+        $this->assertStringNotContainsString('$wasAlreadyActive', $unassignMethod);
+        $this->assertStringNotContainsString('notifyTaskAssigned', $unassignMethod);
+    }
+
+    public function test_replace_assignments_reactivates_revoked_or_transferred_rows_for_notifications(): void
+    {
+        $serviceCode = file_get_contents(app_path('Services/Construction/TaskManagementService.php'));
+        $this->assertIsString($serviceCode);
+
+        $startPos = strpos($serviceCode, '$keep->each(function (TaskAssignment $assign)');
+        $endPos = strpos($serviceCode, '$remove->each(function (TaskAssignment $assign)');
+        $this->assertNotFalse($startPos);
+        $this->assertNotFalse($endPos);
+
+        $keepBlock = substr($serviceCode, $startPos, $endPos - $startPos);
+
+        $this->assertStringContainsString('TaskAssignmentStatus::REVOKED', $keepBlock);
+        $this->assertStringContainsString('is_transferred = false', $keepBlock);
+        $this->assertStringContainsString('$addedAssignments[(int) $assign->assigned_to] = $assign', $keepBlock);
+    }
 }

@@ -97,6 +97,35 @@ class FcmTokenAndNotificationApiTest extends TestCase
         ]);
     }
 
+    public function test_mobile_app_login_payload_without_device_id_saves_fcm_and_empty_logout_clears_last_session_token(): void
+    {
+        $phone = '98' . random_int(10000000, 99999999);
+        $member = $this->createMember(['phone' => $phone]);
+
+        $loginRes = $this->postJson('/api/auth/login', [
+            'identifier' => '+91 ' . $phone,
+            'phone' => '+91 ' . $phone,
+            'password' => 'Secret@123',
+            'device_name' => 'Mobile App',
+            'fcm_token' => 'flutter-device-fcm-token',
+        ]);
+
+        $loginRes->assertOk()
+            ->assertJsonPath('member.fcm_token.token', 'flutter-device-fcm-token');
+
+        $this->assertDatabaseHas('fcm_tokens', [
+            'user_id' => $member->id,
+            'guard' => 'member',
+            'token' => 'flutter-device-fcm-token',
+            'deleted_at' => null,
+        ]);
+
+        $bearer = $loginRes->json('token');
+        $this->withToken($bearer)->postJson('/api/auth/logout')->assertOk();
+
+        $this->assertSame(0, $member->notify_tokens()->count());
+    }
+
     public function test_fcm_token_endpoints_support_multi_device_and_shared_device_reassignment(): void
     {
         $memberA = $this->createMember();

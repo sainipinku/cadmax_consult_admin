@@ -209,20 +209,16 @@ class AuthController extends Controller
     public function login(Request $request, FcmTokenService $fcmTokens)
     {
         $validated = $request->validate([
-            'identifier' => ['required', 'string'],
+            'identifier' => ['required_without:phone', 'nullable', 'string'],
+            'phone' => ['nullable', 'string', 'max:20'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:255'],
             'fcm_token' => ['nullable', 'string', 'max:4096'],
             'device_id' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $identifier = $validated['identifier'];
-
-        $member = Member::query()
-            ->where('email', $identifier)
-            ->orWhere('phone', $identifier)
-            ->orWhere('username', $identifier)
-            ->first();
+        $identifier = $this->extractMemberLookupCandidate($validated);
+        $member = $this->findMemberByLookupValue($identifier);
 
         if (! $member) {
             return response()->json([
@@ -787,34 +783,50 @@ class AuthController extends Controller
         $member = $request->user();
         $token = $member?->currentAccessToken();
 
+        if ($token) {
+            $tokenName = $token->name ?? ($request->userAgent() ?: 'api-token');
+
+            if ($member instanceof Member) {
+                $this->recordLogoutActivity($member, (string) $tokenName, $request);
+            }
+
+            if (method_exists($token, 'delete')) {
+                $token->delete();
+            }
+        }
+
         if ($member instanceof Member) {
+            $hasExplicitTarget = ! empty($validated['fcm_token']) || ! empty($validated['device_id']);
+            $allDevices = (bool) ($validated['all_devices'] ?? false);
+
+            if (! $allDevices && ! $hasExplicitTarget && ! $member->tokens()->exists()) {
+                $allDevices = true;
+            }
+
             $fcmTokens->removeForMember(
                 $member,
                 $validated['fcm_token'] ?? null,
                 $validated['device_id'] ?? null,
-                (bool) ($validated['all_devices'] ?? false)
+                $allDevices
             );
-        }
-
-        if ($token) {
-            $tokenName = $token->name;
-
-            ActivityLog::create([
-                'user_id'     => $member->id,
-                'user_role'   => 'doer',
-                'action_type' => ActionTypeEnum::LOGOUT,
-                'description' => 'Member logged out from API (' . $tokenName . ')',
-                'ip_address'  => $request->ip(),
-                'user_agent'  => $request->userAgent(),
-                'action_time' => now(),
-            ]);
-
-            $token->delete();
         }
 
         return response()->json([
             'success' => true,
             'message' => 'Logged out successfully.',
+        ]);
+    }
+
+    protected function recordLogoutActivity(Member $member, string $tokenName, Request $request): void
+    {
+        ActivityLog::create([
+            'user_id' => $member->id,
+            'user_role' => 'doer',
+            'action_type' => ActionTypeEnum::LOGOUT,
+            'description' => 'Member logged out from API (' . $tokenName . ')',
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'action_time' => now(),
         ]);
     }
 
@@ -876,7 +888,7 @@ class AuthController extends Controller
         return str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
     }
 
-    protected function extractResetLookupCandidate(array $validated): string
+    protected function extractMemberLookupCandidate(array $validated): string
     {
         $identifier = trim((string) ($validated['identifier'] ?? ''));
         $email = trim((string) ($validated['email'] ?? ''));
@@ -892,12 +904,20 @@ class AuthController extends Controller
         return $identifier;
     }
 
-    private function resolveResetMemberFromValidated(array $validated): Member|\Illuminate\Http\JsonResponse
+    protected function extractResetLookupCandidate(array $validated): string
     {
-        $identifier = $this->extractResetLookupCandidate($validated);
+        return $this->extractMemberLookupCandidate($validated);
+    }
+
+    private function findMemberByLookupValue(string $identifier): ?Member
+    {
+        if ($identifier === '') {
+            return null;
+        }
+
         $normalized = IndianPhoneNormalizer::tryNormalize($identifier);
 
-        $member = Member::query()
+        return Member::query()
             ->where(function ($q) use ($identifier, $normalized) {
                 $q->where('email', $identifier)
                     ->orWhere('phone', $identifier)
@@ -908,6 +928,11 @@ class AuthController extends Controller
                 }
             })
             ->first();
+    }
+
+    private function resolveResetMemberFromValidated(array $validated): Member|\Illuminate\Http\JsonResponse
+    {
+        $member = $this->findMemberByLookupValue($this->extractResetLookupCandidate($validated));
 
         if (! $member) {
             return response()->json([

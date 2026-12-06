@@ -74,6 +74,18 @@ class FirebaseNotificationService
                 $sent += $report->successes()->count();
                 $failed += $report->failures()->count();
 
+                if ($report->hasFailures()) {
+                    $errorMessages = array_slice(array_values(array_unique(array_filter(array_map(
+                        static fn ($failure): ?string => $failure->error()?->getMessage(),
+                        $report->failures()->getItems()
+                    )))), 0, 5);
+
+                    Log::warning('firebase.fcm.send_partial_failure', [
+                        'failed_count' => $report->failures()->count(),
+                        'errors' => $errorMessages,
+                    ]);
+                }
+
                 $deadTokens = array_merge(
                     $deadTokens,
                     $report->unknownTokens(),

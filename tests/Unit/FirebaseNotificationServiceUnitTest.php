@@ -167,6 +167,51 @@ class FirebaseNotificationServiceUnitTest extends TestCase
         $this->assertSame(['sent' => 0, 'failed' => 1, 'pruned' => 0], $result);
     }
 
+    public function test_send_to_tokens_logs_partial_fcm_report_failures_without_leaking_tokens(): void
+    {
+        $messaging = Mockery::mock(Messaging::class);
+        $mismatchReport = SendReport::failure(
+            MessageTarget::with(MessageTarget::TOKEN, 'secret-device-token-abc'),
+            new \Kreait\Firebase\Exception\Messaging\InvalidMessage('SenderId mismatch')
+        );
+
+        $messaging->shouldReceive('sendMulticast')
+            ->once()
+            ->andReturn(MulticastSendReport::withItems([$mismatchReport]));
+
+        Log::shouldReceive('warning')
+            ->once()
+            ->withArgs(function (string $message, array $context): bool {
+                $serialized = json_encode($context);
+
+                return $message === 'firebase.fcm.send_partial_failure'
+                    && ($context['failed_count'] ?? null) === 1
+                    && in_array('SenderId mismatch', $context['errors'] ?? [], true)
+                    && is_string($serialized)
+                    && ! str_contains($serialized, 'secret-device-token-abc');
+            });
+
+        $service = new class($messaging) extends FirebaseNotificationService
+        {
+            public function __construct(private readonly Messaging $mockMessaging)
+            {
+            }
+
+            protected function resolveMessaging(): ?Messaging
+            {
+                return $this->mockMessaging;
+            }
+
+            protected function pruneInvalidTokens(array $tokens): void
+            {
+            }
+        };
+
+        $result = $service->sendToTokens(['secret-device-token-abc'], 'New Task Assigned', 'Task A');
+
+        $this->assertSame(['sent' => 0, 'failed' => 1, 'pruned' => 0], $result);
+    }
+
     public function test_send_to_member_skips_when_member_is_inactive(): void
     {
         $member = new Member();

@@ -175,6 +175,68 @@ class TaskAssignmentNotificationsFeatureTest extends TestCase
         $this->assertSame(1, Notification::where('model', 'member')->where('listing_id', $member->id)->count());
     }
 
+    public function test_unassign_task_works_without_crash_and_reassigning_revoked_member_notifies_again(): void
+    {
+        ['superAdmin' => $superAdmin, 'member' => $member, 'project' => $project, 'plan' => $plan] = $this->seedContext();
+
+        $firebase = Mockery::mock(FirebaseNotificationService::class);
+        $firebase->shouldReceive('sendToMember')
+            ->twice()
+            ->andReturn(['sent' => 1, 'failed' => 0, 'pruned' => 0]);
+        $this->app->instance(FirebaseNotificationService::class, $firebase);
+
+        $legacy = ExecutionTask::create([
+            'project_id' => $project->id,
+            'execution_plan_id' => $plan->id,
+            'task_code' => 'EXT-888',
+            'title' => 'Utility Marking',
+            'priority' => 'medium',
+            'status' => 'planned',
+        ]);
+
+        $unified = Task::create([
+            'id' => $legacy->id,
+            'uuid' => (string) Str::uuid(),
+            'task_code' => 'EXT-888',
+            'project_id' => $project->id,
+            'execution_plan_id' => $plan->id,
+            'title' => 'Utility Marking',
+            'priority' => 'medium',
+            'status' => 'pending',
+        ]);
+
+        // 1. Assign via transferTask -> creates notification #1
+        $this->actingAs($superAdmin, 'superadmin')
+            ->post(route('super.construction.projects.tasks-v2.transfer', [$project->id, $legacy->id]), [
+                'member_id' => $member->id,
+                'assignment_role' => 'surveyor',
+            ])
+            ->assertRedirect();
+
+        // 2. Unassign -> succeeds cleanly without crashing or adding a notification
+        $this->actingAs($superAdmin, 'superadmin')
+            ->post(route('super.construction.projects.tasks-v2.unassign', [$project->id, $legacy->id]), [
+                'task_source' => 'execution',
+                'legacy_task_id' => $legacy->id,
+                'unified_task_id' => $unified->id,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(1, Notification::where('model', 'member')->where('listing_id', $member->id)->count());
+
+        // 3. Re-assign same member via replaceAssignments -> reactivates revoked row & sends notification #2
+        app(\App\Services\Construction\TaskAssignmentNotificationService::class);
+        $this->actingAs($superAdmin, 'superadmin')
+            ->post(route('super.construction.projects.tasks-v2.assignments.replace', [$project->id, $unified->id]), [
+                'assignments' => [
+                    ['member_id' => $member->id, 'assignment_role' => 'executor', 'is_primary' => true],
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(2, Notification::where('model', 'member')->where('listing_id', $member->id)->count());
+    }
+
     public function test_member_web_notification_endpoints_isolate_member_guard_even_when_admin_logged_in(): void
     {
         ['superAdmin' => $superAdmin, 'member' => $member] = $this->seedContext();
