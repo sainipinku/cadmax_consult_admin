@@ -279,11 +279,19 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
         $this->assertSame($approval->id, (int) collect($globalAfter->inertiaProps('pending_assigned_cad_approvals'))->first()['approval_id']);
     }
 
-    public function test_draft_submission_falls_back_to_company_admin_then_super_admin_across_web_and_mobile_endpoints(): void
+    public function test_draft_submission_leaves_approval_unassigned_across_web_and_mobile_endpoints_when_no_admin_added_to_project(): void
     {
         $f = $this->createFixture();
 
-        // 1. Admin DraftingController::storeRevision -> auto-assigns to company Member Admin when no admin is on project team
+        // Ensure draftsman IS on the project team, while NO admin is added to the project team.
+        ProjectTeamMember::create([
+            'project_id' => $f['project']->id,
+            'member_id' => $f['draftsman']->id,
+            'role_id' => $f['cDraftRole']->id,
+            'status' => 'active',
+        ]);
+
+        // 1. Admin DraftingController::storeRevision -> remains unassigned when no admin is added to project
         $adminDraftRes = $this->actingOnlyAs($f['draftsman'], 'admin')
             ->post(route('admin.construction.drafting.revisions.store', $f['draftingJob']->id), [
                 'notes' => 'Submitted via Admin DraftingController',
@@ -294,10 +302,12 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
         $adminDraftRes->assertRedirect();
 
         $approval1 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
-        $this->assertSame(Member::class, $approval1->assigned_to_type);
-        $this->assertContains((int) $approval1->assigned_to_id, [$f['globalAdmin']->id, $f['projectInnerAdmin']->id]);
+        $this->assertSame('pending', $approval1->decision);
+        $this->assertNull($approval1->assigned_to_type);
+        $this->assertNull($approval1->assigned_to_id);
+        $this->assertNull($approval1->assigned_at);
 
-        // 2. SuperAdmin DraftingController::storeRevision -> auto-assigns to company Member Admin
+        // 2. SuperAdmin DraftingController::storeRevision -> remains unassigned
         $superDraftRes = $this->actingOnlyAs($f['draftsman'], 'admin')
             ->post(route('super.construction.drafting.revisions.store', $f['draftingJob']->id), [
                 'notes' => 'Submitted via SuperAdmin DraftingController',
@@ -309,10 +319,27 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
 
         $approval2 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
         $this->assertNotSame($approval1->id, $approval2->id);
-        $this->assertSame(Member::class, $approval2->assigned_to_type);
-        $this->assertContains((int) $approval2->assigned_to_id, [$f['globalAdmin']->id, $f['projectInnerAdmin']->id]);
+        $this->assertNull($approval2->assigned_to_type);
+        $this->assertNull($approval2->assigned_to_id);
 
-        // 3. Mobile API submitRevision -> auto-assigns to company Member Admin
+        // 3. ProjectTaskController::submitDraftDrawing -> remains unassigned
+        $taskSubmitRes = $this->actingOnlyAs($f['draftsman'], 'admin')
+            ->post(route('super.construction.projects.tasks-v2.submit-draft', $f['project']->id), [
+                'drafting_job_id' => $f['draftingJob']->id,
+                'drawing_title' => 'Unassigned Manual Option Plan',
+                'drawing_no' => 'DWG-MANUAL-001',
+                'drawing_type' => 'topographic',
+                'pdf_file' => UploadedFile::fake()->create('manual.pdf', 120, 'application/pdf'),
+            ]);
+        $taskSubmitRes->assertSessionHasNoErrors();
+        $taskSubmitRes->assertRedirect();
+
+        $approval3 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
+        $this->assertNotSame($approval2->id, $approval3->id);
+        $this->assertNull($approval3->assigned_to_type);
+        $this->assertNull($approval3->assigned_to_id);
+
+        // 4. Mobile API submitRevision -> remains unassigned
         Sanctum::actingAs($f['draftsman'], ['*']);
         $mobileRes = $this->postJson("/api/construction/mobile/construction/drafting-jobs/{$f['draftingJob']->id}/revisions", [
             'notes' => 'Submitted from mobile field app',
@@ -320,28 +347,172 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
         ]);
         $mobileRes->assertStatus(201);
 
-        $approval3 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
-        $this->assertNotSame($approval2->id, $approval3->id);
-        $this->assertSame(Member::class, $approval3->assigned_to_type);
-        $this->assertContains((int) $approval3->assigned_to_id, [$f['globalAdmin']->id, $f['projectInnerAdmin']->id]);
+        $approval4 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
+        $this->assertNotSame($approval3->id, $approval4->id);
+        $this->assertNull($approval4->assigned_to_type);
+        $this->assertNull($approval4->assigned_to_id);
 
-        // 4. When no active Member Admins remain in company, submission falls back to company SuperAdmin
-        $f['globalAdmin']->update(['status' => 0]);
-        $f['projectInnerAdmin']->update(['status' => 0]);
+        // Global admin & SuperAdmin see 0 pending auto-assigned approvals, while manual assignment remains available.
+        $globalPage = $this->actingOnlyAs($f['globalAdmin'], 'admin')
+            ->get(route('admin.construction.projects.show', $f['project']->id));
+        $globalPage->assertOk();
+        $globalPage->assertInertia(fn ($page) => $page
+            ->where('canAssignApprovalAdmin', true)
+            ->has('pending_assigned_cad_approvals', 0)
+        );
 
-        $fallbackRes = $this->actingOnlyAs($f['draftsman'], 'admin')
+        $superPage = $this->actingOnlyAs($f['superAdmin'], 'superadmin')
+            ->get(route('super.construction.projects.show', $f['project']->id));
+        $superPage->assertOk();
+        $superPage->assertInertia(fn ($page) => $page
+            ->where('canAssignApprovalAdmin', true)
+            ->has('pending_assigned_cad_approvals', 0)
+        );
+
+        // Authorized admin can manually assign the pending approval via Assign Admin action.
+        $manualAssignRes = $this->actingOnlyAs($f['superAdmin'], 'superadmin')
+            ->post(route('super.construction.projects.drawing-approvals.assign-admin', $f['project']->id), [
+                'drawing_approval_id' => $approval4->id,
+                'assignee_key' => "member:{$f['globalAdmin']->id}",
+            ]);
+        $manualAssignRes->assertSessionHasNoErrors();
+        $manualAssignRes->assertRedirect();
+
+        $approval4->refresh();
+        $this->assertSame(Member::class, $approval4->assigned_to_type);
+        $this->assertSame($f['globalAdmin']->id, (int) $approval4->assigned_to_id);
+    }
+
+    public function test_company_admin_added_to_project_team_is_auto_assigned_and_other_project_admin_does_not_leak(): void
+    {
+        $f = $this->createFixture();
+
+        $otherProject = Project::create([
+            'company_id' => $f['company']->id,
+            'client_id' => $f['project']->client_id,
+            'project_code' => 'PRJ-' . Str::upper(Str::random(6)),
+            'name' => 'Other Isolated Project',
+            'slug' => 'other-proj-' . Str::lower(Str::random(6)),
+            'status' => 'active',
+            'current_stage' => 'drafting',
+            'created_by_type' => SuperAdmin::class,
+            'created_by_id' => $f['superAdmin']->id,
+        ]);
+
+        // Create a member whose project_admin role is scoped ONLY to $otherProject.
+        $cProjectAdminRole = ConstructionRole::where('company_id', $f['company']->id)->where('slug', 'project_admin')->firstOrFail();
+        $otherProjectAdmin = Member::create([
+            'uuid' => (string) Str::uuid(),
+            'created_by' => $f['superAdmin']->id,
+            'company_name' => $f['company']->name,
+            'name' => 'Other Project Only Admin ' . Str::lower(Str::random(4)),
+            'username' => 'other_pa_' . Str::lower(Str::random(5)),
+            'slug' => 'other-pa-' . Str::lower(Str::random(5)),
+            'email' => 'other-pa-' . Str::lower(Str::random(5)) . '@example.com',
+            'phone' => (string) random_int(7000000000, 9999999999),
+            'password' => Hash::make('password123'),
+            'status' => 1,
+            'roles' => [],
+        ]);
+        MemberRoleAssignment::create([
+            'member_id' => $otherProjectAdmin->id,
+            'role_id' => $cProjectAdminRole->id,
+            'project_id' => $otherProject->id,
+            'status' => 1,
+        ]);
+        ProjectTeamMember::create([
+            'project_id' => $otherProject->id,
+            'member_id' => $otherProjectAdmin->id,
+            'role_id' => $cProjectAdminRole->id,
+            'status' => 'active',
+        ]);
+
+        // On $f['project'], otherProjectAdmin must NOT appear in companyApprovalAdmins or get auto-assigned.
+        $showRes = $this->actingOnlyAs($f['superAdmin'], 'superadmin')
+            ->get(route('super.construction.projects.show', $f['project']->id));
+        $showRes->assertOk();
+        $showRes->assertInertia(fn ($page) => $page
+            ->where('companyApprovalAdmins', function ($admins) use ($otherProjectAdmin) {
+                $keys = collect($admins)->pluck('key')->all();
+                return ! in_array("member:{$otherProjectAdmin->id}", $keys, true);
+            })
+        );
+
+        // Add globalAdmin (company-level admin) to $f['project'] team -> qualifies and auto-assigns.
+        ProjectTeamMember::create([
+            'project_id' => $f['project']->id,
+            'member_id' => $f['globalAdmin']->id,
+            'role_id' => $f['cDraftRole']->id,
+            'status' => 'active',
+        ]);
+
+        $res = $this->actingOnlyAs($f['draftsman'], 'admin')
             ->post(route('super.construction.projects.tasks-v2.submit-draft', $f['project']->id), [
                 'drafting_job_id' => $f['draftingJob']->id,
-                'drawing_title' => 'Fallback SuperAdmin Plan',
-                'drawing_no' => 'DWG-SA-999',
+                'drawing_title' => 'Company Admin Added To Team Plan',
+                'drawing_no' => 'DWG-TEAM-001',
                 'drawing_type' => 'topographic',
-                'pdf_file' => UploadedFile::fake()->create('fallback.pdf', 120, 'application/pdf'),
+                'pdf_file' => UploadedFile::fake()->create('team-admin.pdf', 120, 'application/pdf'),
             ]);
-        $fallbackRes->assertSessionHasNoErrors();
-        $fallbackRes->assertRedirect();
+        $res->assertSessionHasNoErrors();
+        $res->assertRedirect();
 
-        $approval4 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
-        $this->assertSame(SuperAdmin::class, $approval4->assigned_to_type);
-        $this->assertSame($f['superAdmin']->id, (int) $approval4->assigned_to_id);
+        $approval = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
+        $this->assertSame(Member::class, $approval->assigned_to_type);
+        $this->assertSame($f['globalAdmin']->id, (int) $approval->assigned_to_id);
+    }
+
+    public function test_multiple_project_admins_prioritize_primary_then_role_then_non_submitter_then_earliest(): void
+    {
+        $f = $this->createFixture();
+        $cProjectAdminRole = ConstructionRole::where('company_id', $f['company']->id)->where('slug', 'project_admin')->firstOrFail();
+
+        // First added: globalAdmin as non-primary draft_person (company admin on team).
+        ProjectTeamMember::create([
+            'project_id' => $f['project']->id,
+            'member_id' => $f['globalAdmin']->id,
+            'role_id' => $f['cDraftRole']->id,
+            'is_primary' => false,
+            'status' => 'active',
+        ]);
+
+        // Second added: projectInnerAdmin as non-primary Project Admin -> beats non-admin project role.
+        ProjectTeamMember::create([
+            'project_id' => $f['project']->id,
+            'member_id' => $f['projectInnerAdmin']->id,
+            'role_id' => $cProjectAdminRole->id,
+            'is_primary' => false,
+            'status' => 'active',
+        ]);
+
+        // Later update: add a third primary admin OR test submitter priority if projectInnerAdmin submits.
+        $submitRes = $this->actingOnlyAs($f['draftsman'], 'admin')
+            ->post(route('super.construction.projects.tasks-v2.submit-draft', $f['project']->id), [
+                'drafting_job_id' => $f['draftingJob']->id,
+                'drawing_title' => 'Role Priority Plan',
+                'drawing_no' => 'DWG-PRIO-001',
+                'drawing_type' => 'topographic',
+                'pdf_file' => UploadedFile::fake()->create('prio1.pdf', 120, 'application/pdf'),
+            ]);
+        $submitRes->assertSessionHasNoErrors();
+        $approval1 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
+        $this->assertSame($f['projectInnerAdmin']->id, (int) $approval1->assigned_to_id);
+
+        // Now mark globalAdmin's project team row as primary -> primary overrides role tie-breaker.
+        ProjectTeamMember::where('project_id', $f['project']->id)
+            ->where('member_id', $f['globalAdmin']->id)
+            ->update(['is_primary' => true]);
+
+        $submitRes2 = $this->actingOnlyAs($f['draftsman'], 'admin')
+            ->post(route('super.construction.projects.tasks-v2.submit-draft', $f['project']->id), [
+                'drafting_job_id' => $f['draftingJob']->id,
+                'drawing_title' => 'Primary Priority Plan',
+                'drawing_no' => 'DWG-PRIO-002',
+                'drawing_type' => 'topographic',
+                'pdf_file' => UploadedFile::fake()->create('prio2.pdf', 120, 'application/pdf'),
+            ]);
+        $submitRes2->assertSessionHasNoErrors();
+        $approval2 = DrawingApproval::where('project_id', $f['project']->id)->latest('id')->firstOrFail();
+        $this->assertSame($f['globalAdmin']->id, (int) $approval2->assigned_to_id);
     }
 }

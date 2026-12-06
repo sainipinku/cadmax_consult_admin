@@ -86,23 +86,57 @@ class CadApprovalAssignmentService
             ];
         }
 
-        // 2. Members explicitly assigned to a company-scoped ConstructionRole that is an admin role
+        // 2. Members explicitly assigned to an active admin role scoped to this company or project
         $companyAdminScopedAssignments = MemberRoleAssignment::with('role')
             ->where('status', 1)
-            ->whereHas('role', function ($q) use ($companyId) {
-                $q->where('company_id', $companyId)
-                    ->where('status', 'active')
-                    ->whereNull('deleted_at')
-                    ->whereIn('slug', self::ADMIN_ROLE_SLUGS);
+            ->where(function ($pq) use ($companyId, $project) {
+                $pq->where(function ($companyWideQ) use ($companyId) {
+                    $companyWideQ->whereNull('project_id')
+                        ->whereHas('role', function ($rq) use ($companyId) {
+                            $rq->where('company_id', $companyId)
+                                ->where('status', 'active')
+                                ->whereNull('deleted_at')
+                                ->whereIn('slug', self::ADMIN_ROLE_SLUGS);
+                        });
+                })->orWhere(function ($projectScopedQ) use ($companyId, $project) {
+                    $projectScopedQ->where('project_id', $project->id)
+                        ->whereHas('role', function ($rq) use ($companyId) {
+                            $rq->where(function ($cq) use ($companyId) {
+                                $cq->where('company_id', $companyId)->orWhereNull('company_id');
+                            })
+                                ->where('status', 'active')
+                                ->whereNull('deleted_at')
+                                ->whereIn('slug', self::ADMIN_ROLE_SLUGS);
+                        });
+                });
             })
             ->get(['member_id', 'role_id', 'project_id']);
 
+        // Also include members carrying an admin role directly on this project's active team roster
+        $projectAdminTeamAssignments = ProjectTeamMember::with('role')
+            ->where('project_id', $project->id)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhereNotIn('status', ['inactive', 'removed', 'disabled', '0']);
+            })
+            ->whereHas('role', function ($rq) use ($companyId) {
+                $rq->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->whereIn('slug', self::ADMIN_ROLE_SLUGS)
+                    ->where(function ($cq) use ($companyId) {
+                        $cq->where('company_id', $companyId)->orWhereNull('company_id');
+                    });
+            })
+            ->get(['member_id', 'role_id']);
+
         $scopedMemberRoleMap = [];
-        foreach ($companyAdminScopedAssignments as $assignment) {
-            $mId = (int) $assignment->member_id;
-            $slug = strtolower((string) ($assignment->role?->slug ?? ''));
-            if ($mId > 0 && $slug !== '') {
-                $scopedMemberRoleMap[$mId][] = $slug;
+        foreach ([$companyAdminScopedAssignments, $projectAdminTeamAssignments] as $assignmentBatch) {
+            foreach ($assignmentBatch as $assignment) {
+                $mId = (int) $assignment->member_id;
+                $slug = strtolower((string) ($assignment->role?->slug ?? ''));
+                if ($mId > 0 && $slug !== '') {
+                    $scopedMemberRoleMap[$mId][] = $slug;
+                }
             }
         }
         $scopedAdminMemberIds = array_keys($scopedMemberRoleMap);
@@ -449,8 +483,8 @@ class CadApprovalAssignmentService
     }
 
     /**
-     * Resolve the default company/project Admin or Super Admin to auto-assign a pending CAD approval.
-     * Prioritizes active Admins assigned inside the project, then company Member Admins, then Super Admins.
+     * Resolve the project-assigned Admin to auto-assign a pending CAD approval.
+     * Auto-assigns ONLY if an Admin / Project Admin has been added to the project; otherwise returns null.
      *
      * @return array{key: string, type: string, id: int, name: string, email: string, role_label: string, guard: string}|null
      */
@@ -461,59 +495,157 @@ class CadApprovalAssignmentService
             return null;
         }
 
-        $projectTeamMemberIds = ProjectTeamMember::query()
+        $projectTeamSignals = ProjectTeamMember::with('role:id,slug')
             ->where('project_id', $project->id)
             ->where(function ($q) {
                 $q->whereNull('status')
                     ->orWhereNotIn('status', ['inactive', 'removed', 'disabled', '0']);
             })
-            ->pluck('member_id')
-            ->map(fn ($id) => (int) $id)
-            ->filter()
+            ->orderBy('id')
+            ->get(['id', 'member_id', 'role_id', 'is_primary'])
+            ->map(static fn (ProjectTeamMember $tm): array => [
+                'member_id' => (int) $tm->member_id,
+                'role_slug' => strtolower(trim((string) ($tm->role?->slug ?? ''))),
+                'is_primary' => (bool) $tm->is_primary,
+                'assignment_id' => (int) $tm->id,
+            ])
             ->all();
 
-        $projectScopedRoleMemberIds = MemberRoleAssignment::query()
+        $projectRoleSignals = MemberRoleAssignment::with('role:id,slug')
             ->where('project_id', $project->id)
             ->where('status', 1)
-            ->pluck('member_id')
-            ->map(fn ($id) => (int) $id)
-            ->filter()
+            ->whereHas('role', function ($rq) {
+                $rq->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->whereIn('slug', self::ADMIN_ROLE_SLUGS);
+            })
+            ->orderBy('id')
+            ->get(['id', 'member_id', 'role_id'])
+            ->map(static fn (MemberRoleAssignment $mra): array => [
+                'member_id' => (int) $mra->member_id,
+                'role_slug' => strtolower(trim((string) ($mra->role?->slug ?? ''))),
+                'assignment_id' => (int) $mra->id,
+            ])
             ->all();
 
-        $projectInnerMemberIds = array_values(array_unique(array_merge(
-            $projectTeamMemberIds,
-            $projectScopedRoleMemberIds
-        )));
+        return self::selectProjectAdminApprover(
+            approvers: $approvers,
+            projectTeamSignals: $projectTeamSignals,
+            projectRoleSignals: $projectRoleSignals,
+            actorType: $actor ? $actor::class : null,
+            actorId: $actor ? (int) $actor->getKey() : null
+        );
+    }
 
-        $scoreApprover = static function (array $approver) use ($project, $actor, $projectInnerMemberIds): int {
-            $isMember = $approver['type'] === Member::class;
-            $isProjectInner = $isMember && in_array((int) $approver['id'], $projectInnerMemberIds, true);
-            $isCreator = $project->created_by_type === $approver['type']
-                && (int) $project->created_by_id === (int) $approver['id'];
-            $isNotSubmitter = ! ($actor
-                && $approver['type'] === $actor::class
-                && (int) $approver['id'] === (int) $actor->getKey());
-
-            $tierScore = match (true) {
-                $isProjectInner => 400,
-                $isMember && $isCreator => 300,
-                $isMember => 200,
-                default => 100,
-            };
-
-            return $tierScore + ($isCreator ? 20 : 0) + ($isNotSubmitter ? 10 : 0);
-        };
-
-        usort($approvers, static function (array $a, array $b) use ($scoreApprover): int {
-            $scoreDiff = $scoreApprover($b) <=> $scoreApprover($a);
-            if ($scoreDiff !== 0) {
-                return $scoreDiff;
+    /**
+     * Select the highest-priority Admin added to the project, or null when none is added.
+     *
+     * Priority: primary team row -> project_admin/admin role on project -> non-submitter -> earliest added.
+     *
+     * @param array<int, array<string, mixed>> $approvers
+     * @param array<int, array<string, mixed>> $projectTeamSignals
+     * @param array<int, array<string, mixed>> $projectRoleSignals
+     * @return array<string, mixed>|null
+     */
+    public static function selectProjectAdminApprover(
+        array $approvers,
+        array $projectTeamSignals,
+        array $projectRoleSignals,
+        ?string $actorType = null,
+        ?int $actorId = null
+    ): ?array {
+        $signalsByMember = [];
+        $accumulateSignal = static function (array $signal, bool $fromTeam) use (&$signalsByMember): void {
+            $memberId = (int) ($signal['member_id'] ?? 0);
+            if ($memberId <= 0) {
+                return;
             }
 
-            return ((int) $a['id']) <=> ((int) $b['id']);
+            $signalsByMember[$memberId] ??= [
+                'on_team' => false,
+                'is_primary' => false,
+                'has_project_admin_role' => false,
+                'earliest_team_id' => null,
+                'earliest_role_id' => null,
+            ];
+
+            if ($fromTeam) {
+                $signalsByMember[$memberId]['on_team'] = true;
+                if (! empty($signal['is_primary'])) {
+                    $signalsByMember[$memberId]['is_primary'] = true;
+                }
+            }
+
+            $slug = strtolower(trim((string) ($signal['role_slug'] ?? '')));
+            if ($slug !== '' && in_array($slug, self::ADMIN_ROLE_SLUGS, true)) {
+                $signalsByMember[$memberId]['has_project_admin_role'] = true;
+            }
+
+            $orderKey = $fromTeam ? 'earliest_team_id' : 'earliest_role_id';
+            $assignmentId = (int) ($signal['assignment_id'] ?? 0);
+            if ($assignmentId > 0 && (
+                $signalsByMember[$memberId][$orderKey] === null
+                || $assignmentId < $signalsByMember[$memberId][$orderKey]
+            )) {
+                $signalsByMember[$memberId][$orderKey] = $assignmentId;
+            }
+        };
+
+        foreach ($projectTeamSignals as $signal) {
+            $accumulateSignal($signal, true);
+        }
+
+        foreach ($projectRoleSignals as $signal) {
+            $accumulateSignal($signal, false);
+        }
+
+        if (empty($signalsByMember)) {
+            return null;
+        }
+
+        $qualified = [];
+        foreach ($approvers as $approver) {
+            if (($approver['type'] ?? null) !== Member::class) {
+                continue;
+            }
+
+            $memberId = (int) ($approver['id'] ?? 0);
+            $meta = $signalsByMember[$memberId] ?? null;
+            if ($meta === null || (! $meta['on_team'] && ! $meta['has_project_admin_role'])) {
+                continue;
+            }
+
+            $earliestOrder = $meta['earliest_team_id'] ?? $meta['earliest_role_id'] ?? PHP_INT_MAX;
+            $isNotSubmitter = ! (
+                $actorType !== null
+                && $actorId !== null
+                && $approver['type'] === $actorType
+                && $memberId === $actorId
+            );
+
+            $qualified[] = [
+                'approver' => $approver,
+                'is_primary' => $meta['is_primary'] ? 1 : 0,
+                'has_project_admin_role' => $meta['has_project_admin_role'] ? 1 : 0,
+                'is_not_submitter' => $isNotSubmitter ? 1 : 0,
+                'earliest_order' => (int) $earliestOrder,
+                'id' => $memberId,
+            ];
+        }
+
+        if (empty($qualified)) {
+            return null;
+        }
+
+        usort($qualified, static function (array $a, array $b): int {
+            return ($b['is_primary'] <=> $a['is_primary'])
+                ?: ($b['has_project_admin_role'] <=> $a['has_project_admin_role'])
+                ?: ($b['is_not_submitter'] <=> $a['is_not_submitter'])
+                ?: ($a['earliest_order'] <=> $b['earliest_order'])
+                ?: ($a['id'] <=> $b['id']);
         });
 
-        return $approvers[0] ?? null;
+        return $qualified[0]['approver'];
     }
 
     /**

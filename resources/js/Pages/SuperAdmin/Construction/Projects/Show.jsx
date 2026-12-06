@@ -2913,6 +2913,12 @@ function TaskRow({
                         </p>
                     ) : null}
 
+                    {latestPendingApproval?.assigned_to?.name && String(latestPendingApproval?.decision || "").toLowerCase() === "pending" && !isDrawingApproved && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            Approval Assigned to: {latestPendingApproval.assigned_to.name}
+                        </p>
+                    )}
+
                     {/* 2. Compact Mini-Space 2x2 Metadata Strip */}
                     <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50">
                         <div className="flex flex-col min-w-0">

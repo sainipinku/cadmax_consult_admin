@@ -88,9 +88,9 @@ export default function AssignApprovalAdminButton({
                 type="button"
                 onClick={() => setOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 shadow-xs transition hover:bg-amber-100 dark:border-amber-700/70 dark:bg-amber-950/50 dark:text-amber-200 dark:hover:bg-amber-900/50"
-                title={assignedName ? `Re-assign CAD approval (currently ${assignedName})` : "Re-assign CAD approval to a company Admin or Super Admin"}
+                title={assignedName ? `Re-assign CAD approval (currently ${assignedName})` : "Assign CAD approval to a company Admin or Super Admin"}
             >
-                <span>{assignedName ? `Re-assign (${assignedName})` : "Re-assign Admin"}</span>
+                <span>{assignedName ? `Re-assign (${assignedName})` : "Assign Admin"}</span>
             </button>
 
             <Modal show={open} maxWidth="md" onClose={() => setOpen(false)}>
