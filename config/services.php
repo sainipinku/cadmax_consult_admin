@@ -73,6 +73,7 @@ return [
         'token' => env('WHATSAPP_TOKEN', env('WHATSAPP_ACCESS_TOKEN')),
         'app_id' => env('WHATSAPP_APP_ID'),
         'app_secret' => env('WHATSAPP_APP_SECRET'),
+        'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN'),
         'otp_template' => env('WHATSAPP_OTP_TEMPLATE', 'track_my_survey_otp'),
         'otp_lang' => env('WHATSAPP_OTP_LANG', 'en'),
         'otp_include_button' => filter_var(env('WHATSAPP_OTP_INCLUDE_BUTTON', true), FILTER_VALIDATE_BOOL),

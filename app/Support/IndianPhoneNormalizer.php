@@ -41,4 +41,21 @@ class IndianPhoneNormalizer
             'candidates' => [$local, $whatsapp, '+' . $whatsapp],
         ];
     }
+
+    /**
+     * Mask middle digits of a phone number for safe operational logging.
+     */
+    public static function mask(string $phone): string
+    {
+        $length = strlen($phone);
+        if ($length <= 4) {
+            return str_repeat('*', $length);
+        }
+
+        if ($length <= 6) {
+            return substr($phone, 0, 1) . str_repeat('*', $length - 3) . substr($phone, -2);
+        }
+
+        return substr($phone, 0, 2) . str_repeat('*', $length - 6) . substr($phone, -4);
+    }
 }

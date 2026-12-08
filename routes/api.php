@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Member\NotificationController as MemberNotification
 use App\Http\Controllers\Api\Member\ProfileController;
 use App\Http\Controllers\Api\Member\TaskController;
 use App\Http\Controllers\Api\ProjectApiController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -52,6 +53,11 @@ Route::prefix('auth')->group(function () {
     Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 
     Route::middleware('auth:sanctum')->post('/logout', [AuthController::class, 'logout']);
+});
+
+Route::prefix('webhooks')->group(function () {
+    Route::get('/whatsapp', [WhatsAppWebhookController::class, 'verify']);
+    Route::post('/whatsapp', [WhatsAppWebhookController::class, 'handle']);
 });
 
 Route::get('/signed/documents/{document}/view', [

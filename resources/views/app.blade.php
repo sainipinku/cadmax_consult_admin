@@ -12,7 +12,14 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-<link rel="icon" href="/images/favicon.ico" type="image/x-icon">
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=trackmysurvey-1">
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png?v=trackmysurvey-1">
+    <link rel="icon" type="image/png" sizes="192x192" href="/images/favicon.png?v=trackmysurvey-1">
+    <link rel="shortcut icon" type="image/x-icon" href="/images/favicon.ico?v=trackmysurvey-1">
+    <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png?v=trackmysurvey-1">
+
     <!-- Scripts -->
     @routes
     @viteReactRefresh
