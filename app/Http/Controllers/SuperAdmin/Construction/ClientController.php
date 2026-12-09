@@ -90,30 +90,7 @@ class ClientController extends Controller
             $request->merge(['company_id' => $companyId]);
         }
 
-        if ($request->filled('phone')) {
-            $request->merge(['phone' => preg_replace('/\D/', '', (string) $request->input('phone'))]);
-        }
-        if ($request->filled('alternate_phone')) {
-            $request->merge(['alternate_phone' => preg_replace('/\D/', '', (string) $request->input('alternate_phone'))]);
-        }
-
-        $validated = $request->validate([
-            'company_id' => ['required', 'exists:construction_companies,id'],
-            'client_type' => ['required', 'in:individual,company,government'],
-            'name' => ['required', 'string', 'max:255'],
-            'contact_person' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'digits:10'],
-            'alternate_phone' => ['nullable', 'string', 'digits:10'],
-            'gst_number' => ['nullable', 'string', 'max:50'],
-            'billing_address' => ['nullable', 'string'],
-            'site_address' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
-            'status' => ['required', 'in:active,inactive'],
-        ], [
-            'phone.digits' => 'The phone number must be exactly 10 digits.',
-            'alternate_phone.digits' => 'The alternate phone number must be exactly 10 digits.',
-        ]);
+        $validated = $this->validateClientPayload($request);
 
         $client = Client::create([
             ...$validated,
@@ -166,29 +143,7 @@ class ClientController extends Controller
             $request->merge(['company_id' => $companyId]);
         }
 
-        if ($request->filled('phone')) {
-            $request->merge(['phone' => preg_replace('/\D/', '', (string) $request->input('phone'))]);
-        }
-        if ($request->filled('alternate_phone')) {
-            $request->merge(['alternate_phone' => preg_replace('/\D/', '', (string) $request->input('alternate_phone'))]);
-        }
-
-        $validated = $request->validate([
-            'company_id' => ['required', 'exists:construction_companies,id'],
-            'client_type' => ['required', 'in:individual,company,government'],
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'digits:10'],
-            'alternate_phone' => ['nullable', 'string', 'digits:10'],
-            'gst_number' => ['nullable', 'string', 'max:50'],
-            'billing_address' => ['nullable', 'string'],
-            'site_address' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
-            'status' => ['required', 'in:active,inactive'],
-        ], [
-            'phone.digits' => 'The phone number must be exactly 10 digits.',
-            'alternate_phone.digits' => 'The alternate phone number must be exactly 10 digits.',
-        ]);
+        $validated = $this->validateClientPayload($request);
 
         $client->update($validated);
 
@@ -271,5 +226,51 @@ class ClientController extends Controller
         );
 
         return back()->with('success', "Client '{$clientName}' deleted successfully.");
+    }
+
+    /**
+     * Normalize a submitted phone value to digits while preserving non-digit garbage so digits:10 rejects it.
+     */
+    protected function normalizePhoneInput(mixed $value): ?string
+    {
+        $trimmed = trim((string) ($value ?? ''));
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $digitsOnly = preg_replace('/\D/', '', $trimmed);
+        return $digitsOnly !== '' ? $digitsOnly : $trimmed;
+    }
+
+    /**
+     * Validate client registration and update payloads consistently across store/update.
+     */
+    protected function validateClientPayload(Request $request): array
+    {
+        $request->merge([
+            'phone' => $this->normalizePhoneInput($request->input('phone')),
+            'alternate_phone' => $this->normalizePhoneInput($request->input('alternate_phone')),
+        ]);
+
+        return $request->validate([
+            'company_id' => ['required', 'exists:construction_companies,id'],
+            'client_type' => ['required', 'in:individual,company,government'],
+            'name' => ['required', 'string', 'max:255'],
+            'contact_person' => ['nullable', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'digits:10'],
+            'alternate_phone' => ['nullable', 'string', 'digits:10'],
+            'gst_number' => ['nullable', 'string', 'max:50'],
+            'billing_address' => ['nullable', 'string'],
+            'site_address' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string'],
+            'status' => ['required', 'in:active,inactive'],
+        ], [
+            'name.required' => 'Client name is required.',
+            'phone.required' => 'Phone number is required.',
+            'phone.digits' => 'The phone number must be exactly 10 digits.',
+            'alternate_phone.digits' => 'The alternate phone number must be exactly 10 digits.',
+            'email.email' => 'Please enter a valid email address.',
+        ]);
     }
 }
