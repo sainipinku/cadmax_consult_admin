@@ -11,6 +11,7 @@ use App\Models\SuperAdmin;
 use App\Models\Member;
 use App\Models\ActivityLog;
 use App\Enums\ActionTypeEnum;
+use App\Services\Auth\MemberRoleRedirectResolver;
 class AdminAuthController extends Controller
 {
     /**
@@ -22,23 +23,30 @@ class AdminAuthController extends Controller
             return redirect()->route('super.dashboard');
         }
         if (Auth::guard('admin')->check()) {
+            $user = Auth::guard('admin')->user();
+            if ($user instanceof Member) {
+                $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
+                    $user,
+                    null,
+                    session('active_role'),
+                    'admin.dashboard',
+                    treatRoleThreeAsProjectAdmin: true
+                );
+                return redirect($target['url']);
+            }
             return redirect()->route('admin.dashboard');
         }
         if (Auth::guard('member')->check()) {
             $user = Auth::guard('member')->user();
             if ($user instanceof Member) {
-                $activeRole = session('active_role') ?? ($user->assigned_roles[0] ?? null);
-                if ($activeRole) {
-                    $targetUrl = match (strtolower($activeRole)) {
-                        'surveyor', 'survey_man' => route('member.construction.dashboard', ['role' => 'surveyor']),
-                        'site_employee', 'execution' => route('member.construction.execution.index'),
-                        'vehicle_driver', 'driver' => route('member.construction.vehicles.index'),
-                        'draft_person', 'draft_man' => route('member.construction.dashboard', ['role' => 'draft_person']),
-                        'admin', 'project_admin' => route('admin.dashboard'),
-                        default => route('member.construction.dashboard', ['role' => $activeRole]),
-                    };
-                    return redirect($targetUrl);
-                }
+                $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
+                    $user,
+                    null,
+                    session('active_role'),
+                    'member.dashboard',
+                    treatRoleThreeAsProjectAdmin: false
+                );
+                return redirect($target['url']);
             }
             return redirect()->route('member.dashboard');
         }
@@ -151,32 +159,24 @@ class AdminAuthController extends Controller
         session(['current_role' => $roleId]);
 
         if ($authenticatedUser instanceof Member) {
-            $assignedRoles = $authenticatedUser->assigned_roles ?? [];
-            $roles = is_array($authenticatedUser->roles) ? $authenticatedUser->roles : [];
+            $resolved = app(MemberRoleRedirectResolver::class)->resolveForMember(
+                $authenticatedUser,
+                (int) $roleId,
+                null,
+                'super.construction.dashboard',
+                treatRoleThreeAsProjectAdmin: true
+            );
 
-            if (in_array(5, $roles) || in_array('draft_person', $roles) || in_array('draft_man', $roles) || in_array('draft_person', $assignedRoles) || in_array('draft_man', $assignedRoles)) {
-                session(['active_role' => 'draft_person']);
-                return redirect()->route('super.construction.drafting.index');
+            if (!empty($resolved['active_role'])) {
+                session(['active_role' => $resolved['active_role']]);
             }
 
-            if (!empty($assignedRoles)) {
-                $primaryRole = $assignedRoles[0];
-                session(['active_role' => $primaryRole]);
-
-                return match (strtolower($primaryRole)) {
-                    'surveyor', 'survey_man' => redirect()->route('member.construction.dashboard', ['role' => 'surveyor']),
-                    'site_employee', 'execution' => redirect()->route('member.construction.execution.index'),
-                    'vehicle_driver', 'driver' => redirect()->route('member.construction.vehicles.index'),
-                    'draft_person', 'draft_man' => redirect()->route('super.construction.drafting.index'),
-                    'admin', 'project_admin' => redirect()->route('admin.dashboard'),
-                    default => redirect()->route('super.construction.dashboard'),
-                };
-            }
+            return redirect($resolved['url']);
         }
 
-        return match ((int)$roleId) {
+        return match ((int) $roleId) {
             9, 3 => redirect()->route('admin.dashboard'),
-            5 => redirect()->route('super.construction.drafting.index'),
+            5 => redirect()->route('member.construction.dashboard', ['role' => 'draft_person']),
             1 => redirect()->route('super.construction.dashboard'),
             default => redirect()->intended('/'),
         };

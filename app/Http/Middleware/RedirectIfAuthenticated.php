@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Member;
+use App\Services\Auth\MemberRoleRedirectResolver;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -20,6 +22,7 @@ class RedirectIfAuthenticated
     public function handle(Request $request, Closure $next, ...$guards)
     {
         $guards = empty($guards) ? [null] : $guards;
+        $resolver = app(MemberRoleRedirectResolver::class);
 
         foreach ($guards as $guard) {
             if (Auth::guard($guard)->check()) {
@@ -27,22 +30,29 @@ class RedirectIfAuthenticated
                     case 'superadmin':
                         return redirect()->route('super.dashboard');
                     case 'admin':
+                        $adminUser = Auth::guard('admin')->user();
+                        if ($adminUser instanceof Member) {
+                            $target = $resolver->resolveForMember(
+                                $adminUser,
+                                null,
+                                session('active_role'),
+                                'admin.dashboard',
+                                treatRoleThreeAsProjectAdmin: true
+                            );
+                            return redirect($target['url']);
+                        }
                         return redirect()->route('admin.dashboard');
                     case 'member':
                         $user = Auth::guard('member')->user();
-                        if ($user instanceof \App\Models\Member) {
-                            $activeRole = session('active_role') ?? ($user->assigned_roles[0] ?? null);
-                            if ($activeRole) {
-                                $targetUrl = match (strtolower($activeRole)) {
-                                    'surveyor', 'survey_man' => route('member.construction.dashboard', ['role' => 'surveyor']),
-                                    'site_employee', 'execution' => route('member.construction.execution.index'),
-                                    'vehicle_driver', 'driver' => route('member.construction.vehicles.index'),
-                                    'draft_person', 'draft_man' => route('member.construction.dashboard', ['role' => 'draft_person']),
-                                    'admin', 'project_admin' => route('admin.dashboard'),
-                                    default => route('member.construction.dashboard', ['role' => $activeRole]),
-                                };
-                                return redirect($targetUrl);
-                            }
+                        if ($user instanceof Member) {
+                            $target = $resolver->resolveForMember(
+                                $user,
+                                null,
+                                session('active_role'),
+                                'member.dashboard',
+                                treatRoleThreeAsProjectAdmin: false
+                            );
+                            return redirect($target['url']);
                         }
                         return redirect()->route('member.dashboard');
                     case 'callingteam':

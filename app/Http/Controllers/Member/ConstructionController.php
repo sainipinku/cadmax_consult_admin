@@ -18,6 +18,8 @@ use App\Models\Project;
 use App\Models\SurveyPlan;
 use App\Models\VehicleAssignment;
 use App\Models\Member;
+use App\Models\MemberRoleAssignment;
+use App\Services\Auth\MemberRoleRedirectResolver;
 use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionExecutionService;
 use App\Services\Construction\ConstructionMaterialService;
@@ -38,11 +40,53 @@ class ConstructionController extends Controller
         $actor = $this->constructionActor();
         abort_unless($actor, 403);
 
-        $context = $contextService->getWebContext(
-            $actor,
-            $this->requestedRole($request),
-            $request->integer('project') ?: null
-        );
+        $requestedRole = $this->requestedRole($request);
+        $requestedProjectId = $request->integer('project') ?: null;
+
+        try {
+            $context = $contextService->getWebContext(
+                $actor,
+                $requestedRole,
+                $requestedProjectId
+            );
+        } catch (AuthorizationException $e) {
+            if ($requestedProjectId !== null || $requestedRole === null) {
+                throw $e;
+            }
+
+            $resolver = app(MemberRoleRedirectResolver::class);
+            $aliases = $resolver->aliasesForSlug($requestedRole);
+
+            $matchingProjectAssignment = MemberRoleAssignment::with('role:id,slug')
+                ->where('member_id', $actor->getKey())
+                ->where('status', 1)
+                ->whereNotNull('project_id')
+                ->whereHas('role', fn ($q) => $q->whereIn('slug', $aliases)->where('status', 'active'))
+                ->first();
+
+            if ($matchingProjectAssignment?->role) {
+                $context = $contextService->getWebContext(
+                    $actor,
+                    $matchingProjectAssignment->role->slug,
+                    (int) $matchingProjectAssignment->project_id
+                );
+            } else {
+                $canonicalRequested = $resolver->normalizeRoleToken($requestedRole);
+                $heldAliases = array_filter(array_map(
+                    fn ($item) => $resolver->normalizeRoleToken($item),
+                    array_merge(
+                        is_array($actor->assigned_roles ?? null) ? $actor->assigned_roles : [],
+                        is_array($actor->roles ?? null) ? $actor->roles : []
+                    )
+                ));
+
+                if ($canonicalRequested !== null && in_array($canonicalRequested, $heldAliases, true)) {
+                    $context = $contextService->getWebContext($actor, null, null);
+                } else {
+                    throw $e;
+                }
+            }
+        }
 
         return Inertia::render('Member/Construction/Dashboard', [
             ...$this->serializeContext($context),
@@ -549,7 +593,9 @@ class ConstructionController extends Controller
         $projectId = $activeProject->getKey();
         $assignedTaskIds = $this->assignedTaskIdsForActor($member);
 
-        if ($activeRole->slug === 'surveyor' && array_intersect(['survey.view', 'survey_plan.manage'], $permissions)) {
+        $canonicalSlug = app(MemberRoleRedirectResolver::class)->normalizeRoleToken($activeRole->slug) ?? $activeRole->slug;
+
+        if ($canonicalSlug === 'surveyor' && array_intersect(['survey.view', 'survey_plan.manage'], $permissions)) {
             return [
                 'assigned_surveys' => SurveyPlan::where('project_id', $projectId)
                     ->whereHas('planMembers', fn ($q) => $q->where('member_id', $member->getKey()))
@@ -557,12 +603,12 @@ class ConstructionController extends Controller
             ];
         }
 
-        if ($activeRole->slug === 'vehicle_driver' && in_array('vehicle_tracking.manage', $permissions)) {
+        if ($canonicalSlug === 'vehicle_driver' && in_array('vehicle_tracking.manage', $permissions)) {
             // Separate assigned vehicles section removed per driver home page requirements
             return [];
         }
 
-        if ($activeRole->slug === 'site_employee'
+        if ($canonicalSlug === 'site_employee'
             && array_intersect(['execution.task.view', 'execution_task.manage'], $permissions)) {
             return [
                 'active_tasks' => ExecutionTask::whereIn('id', $assignedTaskIds)
@@ -583,7 +629,7 @@ class ConstructionController extends Controller
             ];
         }
 
-        if ($activeRole->slug === 'draft_person' && in_array('drafting.manage', $permissions)) {
+        if ($canonicalSlug === 'draft_person' && in_array('drafting.manage', $permissions)) {
             return [
                 'drafting_jobs' => DraftingJob::where('project_id', $projectId)
                     ->where('assigned_to_member_id', $member->getKey())
@@ -591,7 +637,7 @@ class ConstructionController extends Controller
             ];
         }
 
-        if ($activeRole->slug === 'review_approver' && in_array('drawing_approval.manage', $permissions)) {
+        if ($canonicalSlug === 'review_approver' && in_array('drawing_approval.manage', $permissions)) {
             return [
                 'pending_approvals' => DrawingApproval::where('project_id', $projectId)
                     ->where('decision', 'pending')

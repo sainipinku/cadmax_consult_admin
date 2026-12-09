@@ -5,6 +5,7 @@ namespace App\Http\Controllers\SuperAdmin\Construction;
 use App\Http\Controllers\Concerns\ResolvesConstructionActor;
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Services\Construction\CompanyRoleProvisioningService;
 use App\Services\Construction\ConstructionActivityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,6 +51,8 @@ class CompanyController extends Controller
             'created_by_type' => $actor ? $actor::class : null,
             'created_by_id' => $actor?->getKey(),
         ]);
+
+        app(CompanyRoleProvisioningService::class)->provisionCompanyRoles($company->id);
 
         $activityService->log(
             module: 'company',

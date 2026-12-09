@@ -59,6 +59,8 @@ class Role extends Model
                 'super_admin',
                 'superadmin',
                 'project_admin',
+                'manager',
+                'account',
                 'surveyor',
                 'draft_person',
                 'vehicle_driver',

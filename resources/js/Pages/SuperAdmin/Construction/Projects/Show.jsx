@@ -22,7 +22,9 @@ import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
 import { resolveDocumentUrl, isImageDocument, toSafePublicUrl } from "@/lib/constructionDocuments";
 import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySubmissionQueueCard";
-import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, GsapLoadingBanner } from "@/Pages/Construction/Components/AssignedTeamCard";
+import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, GsapLoadingBanner, TeamMemberAvatar } from "@/Pages/Construction/Components/AssignedTeamCard";
+import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
+import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -350,10 +352,11 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
 
-    const canAddTeamMember = !isDraftPersonUser && hasPerm(["project_team.create", "project_team.manage"]);
+    const canAddTeamMember = hasPerm(["project_team.create", "project_team.manage"]);
     const canViewTeam = hasPerm(["project_team.view", "project_team.manage", "project.view", "project.manage"]);
-    const canEditTeamMember = !isDraftPersonUser && hasPerm(["project_team.edit", "project_team.manage"]);
-    const canDeleteTeamMember = !isDraftPersonUser && hasPerm(["project_team.delete", "project_team.manage"]);
+    const canViewTeamDetails = hasPerm(["project_team.view", "project_team.manage"]);
+    const canEditTeamMember = hasPerm(["project_team.edit", "project_team.manage"]);
+    const canDeleteTeamMember = hasPerm(["project_team.delete", "project_team.manage"]);
     const canManageTeam = canAddTeamMember || canEditTeamMember || canDeleteTeamMember;
 
     const canCreateTask = hasPerm("execution.create");
@@ -465,6 +468,66 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             checks,
         };
     }, [project.team_members]);
+
+    const renderRoleCoverageSummary = (compact = false) => (
+        <div
+            className={`rounded-2xl border border-slate-200/80 bg-slate-50/80 text-xs dark:border-slate-800 dark:bg-slate-900/70 ${
+                compact ? "flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5" : "p-3.5"
+            }`}
+        >
+            <div
+                className={
+                    compact
+                        ? "flex flex-wrap items-center gap-2"
+                        : "flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 dark:border-slate-800"
+                }
+            >
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                    Project Role Coverage
+                </span>
+                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    {teamCoverageSummary.active} Active • {teamCoverageSummary.total} Total
+                    {teamCoverageSummary.primaryName ? ` • Primary: ${teamCoverageSummary.primaryName}` : ""}
+                </span>
+            </div>
+            {!compact && (
+                <p className="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">
+                    Select a Construction Role first to filter matching specialists automatically. Assigning Field Surveyor, Draft Person, and Project Admin roles ensures checklists, CAD transfers, and approval routing run smoothly without delays.
+                </p>
+            )}
+            <div className={`${compact ? "" : "mt-2.5"} flex flex-wrap gap-2`}>
+                {teamCoverageSummary.checks.map((item) => (
+                    <span
+                        key={item.label}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            item.covered
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300"
+                                : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-300"
+                        }`}
+                    >
+                        <span>{item.covered ? "✓" : "•"}</span>
+                        <span>{item.label}</span>
+                    </span>
+                ))}
+            </div>
+        </div>
+    );
+
+    const renderTeamMemberCard =
+        (forceCompact = false) =>
+        (teamMember, _idx, { inModal }) => (
+            <TeamMemberRow
+                key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
+                teamMember={teamMember}
+                project={project}
+                roles={roles}
+                canViewTeamDetails={canViewTeamDetails}
+                canEditTeamMember={canEditTeamMember}
+                canDeleteTeamMember={canDeleteTeamMember}
+                compactLayout={forceCompact || Boolean(inModal)}
+                modalZIndex={inModal ? 60 : undefined}
+            />
+        );
 
     const taskForm = useForm({
         title: "",
@@ -1425,35 +1488,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             ) : null}
 
                             {/* Live Role Coverage & Assignment Guide */}
-                            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 dark:border-slate-800">
-                                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                                        Project Role Coverage
-                                    </span>
-                                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                                        {teamCoverageSummary.active} Active • {teamCoverageSummary.total} Total
-                                        {teamCoverageSummary.primaryName ? ` • Primary: ${teamCoverageSummary.primaryName}` : ""}
-                                    </span>
-                                </div>
-                                <p className="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">
-                                    Select a Construction Role first to filter matching specialists automatically. Assigning Field Surveyor, Draft Person, and Project Admin roles ensures checklists, CAD transfers, and approval routing run smoothly without delays.
-                                </p>
-                                <div className="mt-2.5 flex flex-wrap gap-2">
-                                    {teamCoverageSummary.checks.map((item) => (
-                                        <span
-                                            key={item.label}
-                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                                                item.covered
-                                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300"
-                                                    : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-300"
-                                            }`}
-                                        >
-                                            <span>{item.covered ? "✓" : "•"}</span>
-                                            <span>{item.label}</span>
-                                        </span>
-                                    ))}
-                                </div>
-                            </div>
+                            {renderRoleCoverageSummary(false)}
                         </form>
                     </SectionCard>
 
@@ -1466,17 +1501,8 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         projectCode={project.project_code}
                         projectName={project.name}
                         isLoading={teamForm.processing}
-                        renderMember={(teamMember, _idx, { inModal }) => (
-                            <TeamMemberRow
-                                key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
-                                teamMember={teamMember}
-                                project={project}
-                                roles={roles}
-                                canEditTeamMember={canEditTeamMember}
-                                canDeleteTeamMember={canDeleteTeamMember}
-                                modalZIndex={inModal ? 60 : undefined}
-                            />
-                        )}
+                        modalGridClassName="grid gap-4 md:grid-cols-2 items-stretch"
+                        renderMember={renderTeamMemberCard(false)}
                     />
                 </div>
             ) : (
@@ -1488,17 +1514,11 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     teamMembers={project.team_members}
                     projectCode={project.project_code}
                     projectName={project.name}
-                    renderMember={(teamMember, _idx, { inModal }) => (
-                        <TeamMemberRow
-                            key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
-                            teamMember={teamMember}
-                            project={project}
-                            roles={roles}
-                            canEditTeamMember={canEditTeamMember}
-                            canDeleteTeamMember={canDeleteTeamMember}
-                            modalZIndex={inModal ? 60 : undefined}
-                        />
-                    )}
+                    maxInline={6}
+                    gridClassName="grid gap-4 md:grid-cols-2 xl:grid-cols-3 items-stretch"
+                    modalGridClassName="grid gap-4 md:grid-cols-2 items-stretch"
+                    headerSummary={renderRoleCoverageSummary(true)}
+                    renderMember={renderTeamMemberCard(true)}
                 />
             )}
 
@@ -3642,7 +3662,16 @@ function TaskRow({
                                             ? taskVisits
                                             : taskVisits.slice(safeVisitIndex, safeVisitIndex + 1);
 
-                                        return visibleVisits.map((v, vIdx) => (
+                                        return visibleVisits.map((v, vIdx) => {
+                                            const gpsStatus = resolveGpsLocationStatus(v);
+                                            const visitSubmitter = v.checked_in_by?.name || (isDriverTask ? "Driver" : isSurveyorTask ? "Field Surveyor" : "Team Member");
+                                            const visitTimestamp = formatDateTime(v.updated_at || v.created_at) || "N/A";
+                                            const hasElevation = v.elevation_m != null;
+                                            const hasDistance = v.distance_covered_m != null;
+                                            const hasPoints = v.total_points_captured != null;
+                                            const hasSurveyData = hasElevation || hasDistance || hasPoints;
+
+                                            return (
                                             <div
                                                 key={v.id || vIdx}
                                                 className="submission-visit-card rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-xs dark:border-slate-800 dark:bg-slate-950"
@@ -3660,12 +3689,12 @@ function TaskRow({
                                                             </span>
                                                         </div>
                                                         <p className="text-xs text-slate-500">
-                                                            Submitted by <span className="font-semibold text-slate-700 dark:text-slate-300">{v.checked_in_by?.name || (isDriverTask ? "Driver" : isSurveyorTask ? "Field Surveyor" : "Team Member")}</span> • {formatDateTime(v.updated_at || v.created_at) || "N/A"}
+                                                            Submitted by <span className="font-semibold text-slate-700 dark:text-slate-300">{visitSubmitter}</span> • {visitTimestamp}
                                                             {v.checked_in_by?.phone ? ` • Tel: ${v.checked_in_by.phone}` : ""}
                                                         </p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-2">
+                                                <div className="flex flex-wrap items-center gap-2">
                                                     <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${Number(v.status) === 2 || v.status_key === 'approved'
                                                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
                                                         : Number(v.status) === 3 || v.status_key === 'rejected'
@@ -3674,86 +3703,59 @@ function TaskRow({
                                                         }`}>
                                                         {v.status_label || (Number(v.status) === 2 ? 'Approved' : 'Submitted for Review')}
                                                     </span>
-                                                    {v.gps_verified ? (
-                                                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                                            📍 GPS Verified
+                                                    {gpsStatus.hasCoords ? (
+                                                        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${gpsStatus.badgeClass}`}>
+                                                            <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                                                            {gpsStatus.label}
                                                         </span>
                                                     ) : null}
                                                 </div>
                                             </div>
 
-                                            {/* Metrics Grid */}
-                                            {(() => {
-                                                const hasElevation = v.elevation_m != null;
-                                                const hasDistance = v.distance_covered_m != null;
-                                                const hasPoints = v.total_points_captured != null;
-                                                const hasSurveyData = hasElevation || hasDistance || hasPoints;
-
-                                                return (
-                                                    <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                                        <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                                            <p className="text-[11px] font-medium text-slate-400">Day Scheduled</p>
-                                                            <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                                                                Day {v.day_number || 1}
-                                                            </p>
-                                                        </div>
-                                                        <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                                            <p className="text-[11px] font-medium text-slate-400">
-                                                                {hasSurveyData ? "Elevation" : "Review Status"}
-                                                            </p>
-                                                            <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                                                                {hasSurveyData
-                                                                    ? (hasElevation ? `${v.elevation_m} m` : "—")
-                                                                    : (v.status_label || (Number(v.status) === 2 ? "Approved" : "Submitted"))
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                        <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                                            <p className="text-[11px] font-medium text-slate-400">
-                                                                {hasSurveyData ? "Distance Covered" : "GPS Status"}
-                                                            </p>
-                                                            <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
-                                                                {hasSurveyData
-                                                                    ? (hasDistance ? `${v.distance_covered_m} m` : "—")
-                                                                    : (v.gps_verified ? "📍 GPS Verified" : (v.check_in_latitude ? "Recorded" : "Not Logged"))
-                                                                }
-                                                            </p>
-                                                        </div>
-                                                        <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                                            <p className="text-[11px] font-medium text-slate-400">
-                                                                {hasSurveyData ? "Points Captured" : "Submission Time"}
-                                                            </p>
-                                                            <p className="mt-1 text-base font-bold text-indigo-600 dark:text-indigo-400 truncate">
-                                                                {hasSurveyData
-                                                                    ? (hasPoints ? v.total_points_captured : "—")
-                                                                    : (v.updated_at || v.created_at ? formatDateTime(v.updated_at || v.created_at) : "Today")
-                                                                }
-                                                            </p>
-                                                        </div>
+                                            {/* Field Survey Metrics Grid (shown only when distinct measurements exist) */}
+                                            {hasSurveyData && (
+                                                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                                    <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium text-slate-400">Day Scheduled</p>
+                                                        <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                                                            Day {v.day_number || 1}
+                                                        </p>
                                                     </div>
-                                                );
-                                            })()}
-
-                                            {/* GPS Coordinates */}
-                                            {(v.check_in_latitude || v.check_in_longitude) && (
-                                                <div className="task-submission-coords mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900">
-                                                    <div className="flex items-center gap-2 text-xs">
-                                                        <span className="text-sm">📍</span>
-                                                        <span className="font-semibold text-slate-700 dark:text-slate-300">GPS Coordinates:</span>
-                                                        <span className="font-mono text-slate-800 dark:text-slate-200 font-medium">
-                                                            {Number(v.check_in_latitude).toFixed(6)}, {Number(v.check_in_longitude).toFixed(6)}
-                                                        </span>
+                                                    <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium text-slate-400">Elevation</p>
+                                                        <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                                                            {hasElevation ? `${v.elevation_m} m` : "—"}
+                                                        </p>
                                                     </div>
-                                                    <a
-                                                        href={`https://www.google.com/maps?q=${v.check_in_latitude},${v.check_in_longitude}`}
-                                                        target="_blank"
-                                                        rel="noreferrer"
-                                                        className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
-                                                    >
-                                                        <span>Open in Google Maps</span>
-                                                        <span>↗</span>
-                                                    </a>
+                                                    <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium text-slate-400">Distance Covered</p>
+                                                        <p className="mt-1 text-base font-bold text-slate-900 dark:text-white">
+                                                            {hasDistance ? `${v.distance_covered_m} m` : "—"}
+                                                        </p>
+                                                    </div>
+                                                    <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+                                                        <p className="text-[11px] font-medium text-slate-400">Points Captured</p>
+                                                        <p className="mt-1 text-base font-bold text-indigo-600 dark:text-indigo-400 truncate">
+                                                            {hasPoints ? v.total_points_captured : "—"}
+                                                        </p>
+                                                    </div>
                                                 </div>
+                                            )}
+
+                                            {/* Swiggy / Zomato-Style Interactive Map Card (Minimize / Maximize to Upper Modal) */}
+                                            {(v.check_in_latitude || v.check_in_longitude) && (
+                                                <ExpandableLocationMapCard
+                                                    className="task-submission-coords mt-4"
+                                                    latitude={v.check_in_latitude}
+                                                    longitude={v.check_in_longitude}
+                                                    gpsDistanceMeters={v.gps_distance_meters}
+                                                    gpsVerified={v.gps_verified}
+                                                    title={`Day ${v.day_number || 1} ${isDriverTask ? "Trip Location" : "Field Location"}`}
+                                                    subtitle={`${task.task_code ? `${task.task_code} • ` : ""}${task.title || "Submission Pin"}`}
+                                                    submittedBy={visitSubmitter}
+                                                    timestamp={visitTimestamp}
+                                                    compactHeight={170}
+                                                />
                                             )}
 
                                             {/* Remarks & Field Notes */}
@@ -3855,7 +3857,8 @@ function TaskRow({
                                                 );
                                             })()}
                                         </div>
-                                    ));
+                                        );
+                                        });
                                     })()}
                                 </div>
                             ) : (
@@ -4875,6 +4878,9 @@ function PhotoGrid({ photos = [], className = "" }) {
 
 function SurveyVisitCard({ visit }) {
     const hasSubmitted = Boolean(visit.submission) || String(visit.status || "").toLowerCase() === "submitted";
+    const gpsStatus = resolveGpsLocationStatus(visit);
+    const visitorName = visit.checked_in_by?.name || visit.checkedInBy?.name || "Unknown";
+
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -4883,7 +4889,7 @@ function SurveyVisitCard({ visit }) {
                     <p className="mt-1 text-xs text-slate-500">
                         Check-in by{" "}
                         <span className="font-medium text-slate-700 dark:text-slate-200">
-                            {visit.checked_in_by?.name || visit.checkedInBy?.name || "Unknown"}
+                            {visitorName}
                         </span>
                         {" • "}
                         {formatDateTime(visit.check_in_at) || "No timestamp"}
@@ -4891,15 +4897,10 @@ function SurveyVisitCard({ visit }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <StatusBadge value={visit.status_key || visit.status || (hasSubmitted ? "submitted" : "planned")} />
-                    {visit.gps_verified ? (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            GPS Verified
-                        </span>
-                    ) : (
-                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                            GPS Not Verified
-                        </span>
-                    )}
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${gpsStatus.badgeClass}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                        {gpsStatus.label}
+                    </span>
                     {visit.day_number ? (
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             Day {visit.day_number}
@@ -4927,10 +4928,22 @@ function SurveyVisitCard({ visit }) {
                 <SubMetric label="Distance (m)" value={formatNumber(visit.distance_covered_m)} />
                 <SubMetric label="Elevation (m)" value={formatNumber(visit.elevation_m)} />
                 <SubMetric label="Entries / Meas." value={`${visit.entries?.length || 0} / ${visit.measurements?.length || 0}`} />
-                <SubMetric label="GPS Latitude" value={visit.check_in_latitude ? Number(visit.check_in_latitude).toFixed(6) : undefined} />
-                <SubMetric label="GPS Longitude" value={visit.check_in_longitude ? Number(visit.check_in_longitude).toFixed(6) : undefined} />
                 <FileAttachment path={visit.file_path} span="sm:col-span-2" />
             </div>
+
+            {(visit.check_in_latitude || visit.check_in_longitude) ? (
+                <ExpandableLocationMapCard
+                    className="mt-3"
+                    latitude={visit.check_in_latitude}
+                    longitude={visit.check_in_longitude}
+                    gpsDistanceMeters={visit.gps_distance_meters}
+                    gpsVerified={visit.gps_verified}
+                    title={`Visit #${visit.id} Check-in Location`}
+                    submittedBy={visitorName}
+                    timestamp={formatDateTime(visit.check_in_at) || ""}
+                    compactHeight={150}
+                />
+            ) : null}
 
             {visit.remarks || visit.notes ? (
                 <div className="mt-3 space-y-2">
@@ -5305,10 +5318,25 @@ function SelectField({ form, name, label, options, onChangeCustom }) {
     );
 }
 
-function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, canDeleteTeamMember = true, modalZIndex }) {
+function TeamMemberRow({
+    teamMember,
+    project,
+    roles,
+    canViewTeamDetails = true,
+    canEditTeamMember = true,
+    canDeleteTeamMember = true,
+    compactLayout = false,
+    modalZIndex,
+}) {
     const [showEditModal, setShowEditModal] = useState(false);
     const [showRemoveModal, setShowRemoveModal] = useState(false);
     const attendanceStats = computeMemberAttendanceStats(teamMember.member_id, project);
+
+    const rawPhone = String(teamMember.member?.phone || "").trim();
+    const sanitizedTel = /^[+\d][\d\s()-]{4,}$/.test(rawPhone) ? rawPhone.replace(/[^+\d]/g, "") : "";
+    const rawEmail = String(teamMember.member?.email || "").trim();
+    const sanitizedEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : "";
+    const isReadOnlyActions = !canEditTeamMember && !canDeleteTeamMember;
 
     const editForm = useForm({
         member_id: teamMember.member_id,
@@ -5370,64 +5398,126 @@ function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, c
         });
     };
 
+    const memberName = teamMember.member?.name || "Unknown member";
+    const memberScope = teamMember.assignment_scope || "General project support";
+
     return (
         <>
-            <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                            <p className="font-semibold text-slate-900 dark:text-white">{teamMember.member?.name || "Unknown member"}</p>
-                            {teamMember.is_primary && (
-                                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-300">
-                                    Primary
-                                </span>
-                            )}
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-indigo-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/30">
+                <div>
+                    <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                            <TeamMemberAvatar name={memberName} isPrimary={Boolean(teamMember.is_primary)} />
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <p className="truncate font-semibold text-slate-900 dark:text-white" title={memberName}>
+                                        {memberName}
+                                    </p>
+                                    {teamMember.is_primary && (
+                                        <span className="shrink-0 rounded-full border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-900/20 dark:text-indigo-300">
+                                            Primary
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="truncate text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                                    {teamMember.role?.name || "No role assigned"}
+                                </p>
+                                <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400" title={memberScope}>
+                                    {memberScope}
+                                </p>
+                            </div>
                         </div>
-                        <p className="text-sm text-slate-500">{teamMember.role?.name || "No role assigned"}</p>
-                        <p className="mt-1 text-xs text-slate-500">{teamMember.assignment_scope || "General project support"}</p>
-                        <div className="mt-2">
+                        <div className="shrink-0">
                             <StatusBadge value={teamMember.status} />
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                        <button
-                            onClick={() => router.visit(route("super.construction.projects.team.show", [project.id, teamMember.id]))}
-                            className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:hover:bg-blue-900/30"
-                        >
-                            View Details
-                        </button>
-                        {canEditTeamMember && (
-                            <button
-                                onClick={openEditModal}
-                                className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:hover:bg-indigo-900/30"
-                            >
-                                Edit
-                            </button>
-                        )}
-                        {canEditTeamMember && (
-                            <button
-                                onClick={handleStatusToggle}
-                                className={`rounded-lg px-3 py-1.5 text-xs font-medium ${teamMember.status === 'active'
-                                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/30'
-                                    : 'bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-900/20 dark:text-green-300 dark:hover:bg-green-900/30'
-                                    }`}
-                            >
-                                {teamMember.status === 'active' ? 'Deactivate' : 'Activate'}
-                            </button>
-                        )}
-                        {canDeleteTeamMember && (
-                            <button
-                                onClick={() => setShowRemoveModal(true)}
-                                className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-300 dark:hover:bg-rose-900/30"
-                            >
-                                Remove
-                            </button>
-                        )}
-                    </div>
+
+                    {/* Member Check-In, Check-Out & Working Hours Dynamic Section */}
+                    <MemberAttendanceBar stats={attendanceStats} compact={compactLayout} />
                 </div>
 
-                {/* Member Check-In, Check-Out & Working Hours Dynamic Section */}
-                <MemberAttendanceBar stats={attendanceStats} />
+                {/* Dedicated Action Footer Bar */}
+                {(canViewTeamDetails || canEditTeamMember || canDeleteTeamMember || (isReadOnlyActions && (sanitizedTel || sanitizedEmail))) && (
+                    <div className="team-member-action-footer mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {canViewTeamDetails && (
+                                <button
+                                    type="button"
+                                    onClick={() => router.visit(route("super.construction.projects.team.show", [project.id, teamMember.id]))}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-300 dark:hover:bg-blue-900/30"
+                                >
+                                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    <span>View Details</span>
+                                </button>
+                            )}
+                            {canEditTeamMember && (
+                                <button
+                                    type="button"
+                                    onClick={openEditModal}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:hover:bg-indigo-900/30"
+                                >
+                                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    <span>Edit</span>
+                                </button>
+                            )}
+                            {canEditTeamMember && (
+                                <button
+                                    type="button"
+                                    onClick={handleStatusToggle}
+                                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                                        teamMember.status === "active"
+                                            ? "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/30"
+                                            : "bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-900/20 dark:text-green-300 dark:hover:bg-green-900/30"
+                                    }`}
+                                >
+                                    <span>{teamMember.status === "active" ? "Deactivate" : "Activate"}</span>
+                                </button>
+                            )}
+                            {canDeleteTeamMember && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowRemoveModal(true)}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-300 dark:hover:bg-rose-900/30"
+                                >
+                                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                    <span>Remove</span>
+                                </button>
+                            )}
+                        </div>
+
+                        {isReadOnlyActions && (sanitizedTel || sanitizedEmail) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                {sanitizedTel && (
+                                    <a
+                                        href={`tel:${sanitizedTel}`}
+                                        title={`Call ${memberName}: ${rawPhone}`}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                                    >
+                                        <span aria-hidden="true">📞</span>
+                                        <span>{rawPhone}</span>
+                                    </a>
+                                )}
+                                {sanitizedEmail && (
+                                    <a
+                                        href={`mailto:${sanitizedEmail}`}
+                                        title={`Email ${memberName}: ${sanitizedEmail}`}
+                                        className="inline-flex max-w-[170px] items-center gap-1 truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                                    >
+                                        <span aria-hidden="true">✉</span>
+                                        <span className="truncate">{sanitizedEmail}</span>
+                                    </a>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
 
             {/* Edit Modal */}

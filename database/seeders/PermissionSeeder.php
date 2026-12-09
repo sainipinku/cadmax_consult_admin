@@ -288,5 +288,9 @@ class PermissionSeeder extends Seeder
                 );
             }
         }
+
+        if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->syncGlobalTemplateRolePermissions();
+        }
     }
 }

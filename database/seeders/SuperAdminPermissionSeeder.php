@@ -348,7 +348,9 @@ class SuperAdminPermissionSeeder extends Seeder
         }
 
         if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
-            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->syncAllSuperAdminAndAdminPermissions();
+            $provisioningService = app(\App\Services\Construction\CompanyRoleProvisioningService::class);
+            $provisioningService->syncGlobalTemplateRolePermissions();
+            $provisioningService->syncAllSuperAdminAndAdminPermissions();
         }
 
         // 5. Ensure Super Admin members have member role assignments
