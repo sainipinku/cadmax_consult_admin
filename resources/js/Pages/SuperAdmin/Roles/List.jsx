@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Modal from "@/Components/Modal";
 import NoData from "@/Components/NoData";
 import { toast } from "react-hot-toast";
-import { FaEdit, FaShieldAlt, FaCheckSquare, FaSquare, FaSearch } from "react-icons/fa";
+import { FaEdit, FaShieldAlt, FaCheckSquare, FaSquare, FaSearch, FaTimes } from "react-icons/fa";
 import ConfirmDialog from "@/Components/ConfirmDialog";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 
@@ -431,188 +431,229 @@ export default function List({ roles, auth, filters, all_permissions = [], group
         <AuthenticatedLayout>
             <Head title="Roles & Permissions" />
 
-            <div className="min-h-screen py-[40px] memberbg">
-                <div className="mt-[64px]">
-                    <div className="flex justify-between items-center flex-wrap md:flex-nowrap px-[15px] pt-[5px] pb-[15px] gap-3">
-                        <div className="flex items-center flex-col md:flex-row gap-[15px] w-full md:w-auto">
-                            <select
-                                value={statusFilter}
-                                onChange={handleStatusFilterChange}
-                                className="w-full md:w-auto min-w-[120px] text-sm border rounded-md px-4 py-2.5 bg-white text-gray-800 border-gray-300 dark:bg-gray-900 dark:text-white dark:border-gray-700"
-                            >
-                                <option value="">All Status</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-
-                            <select
-                                value={perPage}
-                                onChange={handlePerPageChange}
-                                className="w-full md:w-auto min-w-[120px] text-sm border rounded-md px-4 py-2.5 bg-white text-gray-800 border-gray-300 dark:bg-gray-900 dark:text-white dark:border-gray-700"
-                            >
-                                <option value="10">10 per page</option>
-                                <option value="25">25 per page</option>
-                                <option value="50">50 per page</option>
-                                <option value="100">100 per page</option>
-                            </select>
-
-                            <input
-                                type="text"
-                                className="w-full md:w-auto sm:min-w-[200px] text-sm rounded-md px-4 py-2.5 bg-white text-gray-800 placeholder-gray-500 border border-gray-300 dark:bg-gray-900 dark:text-white dark:placeholder-gray-400 dark:border-gray-700"
-                                placeholder="Search Roles..."
-                                value={searchTerm}
-                                onChange={handleSearchChange}
-                            />
+            <div className="w-full space-y-5 px-2 py-3 sm:px-4 lg:px-5">
+                {/* Role Management Header */}
+                <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                            <FaShieldAlt className="h-5 w-5" />
                         </div>
-
-                        {canCreate && (
-                            <button
-                                onClick={handleCreate}
-                                className="flex items-center gap-[8px] px-[20px] py-[10px] text-[14px] font-semibold text-white rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 transition shadow-md"
-                            >
-                                + Create Role
-                            </button>
-                        )}
+                        <div>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                                    Role Management
+                                </h1>
+                                <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    {roles?.total ?? roles.data.length} Roles
+                                </span>
+                            </div>
+                            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                                Manage system & custom roles, permission sets, and access status.
+                            </p>
+                        </div>
                     </div>
 
-                    <div className="p-[15px]">
-                        <div className="overflow-x-auto tablebxbg p-[15px] rounded-[15px]">
-                            <table className="min-w-full text-black rounded-2xl dark:text-white">
-                                <thead>
-                                    <tr className="whitespace-nowrap text-left">
-                                        <th className="p-3">SR No.</th>
-                                        <th className="p-3">Role Name</th>
-                                        <th className="p-3">Assigned Permissions</th>
-                                        <th className="p-3">Status</th>
-                                        <th className="p-3">Created By</th>
-                                        <th className="p-3 text-center">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {roles.data.length > 0 ? (
-                                        roles.data.map((role, index) => {
-                                            const permCount = (role.permissions || []).length;
-                                            return (
-                                                <tr
-                                                    key={role.id}
-                                                    className="hover:bg-gray-100 dark:hover:bg-[#0a0e25]"
-                                                >
-                                                    <td className="p-3">{index + 1}</td>
-                                                    <td className="p-3 font-medium">
-                                                        <div className="flex items-center gap-2">
-                                                            <span>{role.name}</span>
-                                                            {role.is_default ? (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                                                                    Default Role
-                                                                </span>
-                                                            ) : (
-                                                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                                                                    Custom Role
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                    <td className="p-3">
-                                                        {canAssignPermissions ? (
-                                                            <button
-                                                                onClick={() => handleOpenPermissionModal(role)}
-                                                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition"
-                                                            >
-                                                                <FaShieldAlt size={12} />
-                                                                {permCount} Permissions
-                                                            </button>
+                    {canCreate && (
+                        <button
+                            type="button"
+                            onClick={handleCreate}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-indigo-700 hover:to-violet-700 cursor-pointer"
+                        >
+                            + Create Role
+                        </button>
+                    )}
+                </div>
+
+                {/* Filters Toolbar */}
+                <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center gap-3">
+                        <select
+                            value={statusFilter}
+                            onChange={handleStatusFilterChange}
+                            className="w-full sm:w-auto min-w-[135px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        >
+                            <option value="">All Status</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </select>
+
+                        <select
+                            value={perPage}
+                            onChange={handlePerPageChange}
+                            className="w-full sm:w-auto min-w-[135px] rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        >
+                            <option value="10">10 per page</option>
+                            <option value="25">25 per page</option>
+                            <option value="50">50 per page</option>
+                            <option value="100">100 per page</option>
+                        </select>
+                    </div>
+
+                    <div className="relative w-full sm:w-72">
+                        <FaSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="text"
+                            className="w-full rounded-xl border border-slate-300 bg-white py-2 pr-3.5 pl-9 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500"
+                            placeholder="Search Roles..."
+                            value={searchTerm}
+                            onChange={handleSearchChange}
+                        />
+                    </div>
+                </div>
+
+                {/* Roles Table Card */}
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm text-slate-700 dark:text-slate-300">
+                            <thead className="border-b border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
+                                <tr className="whitespace-nowrap">
+                                    {[
+                                        { key: "sr", label: "SR No.", align: "text-left w-20" },
+                                        { key: "name", label: "Role Name", align: "text-left" },
+                                        { key: "permissions", label: "Assigned Permissions", align: "text-left" },
+                                        { key: "status", label: "Status", align: "text-left" },
+                                        { key: "created_by", label: "Created By", align: "text-left" },
+                                        { key: "actions", label: "Actions", align: "text-center" },
+                                    ].map((col) => (
+                                        <th
+                                            key={col.key}
+                                            className={`px-5 py-3.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 !bg-transparent !border-0 !rounded-none ${col.align}`}
+                                        >
+                                            {col.label}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                                {roles.data.length > 0 ? (
+                                    roles.data.map((role, index) => {
+                                        const permCount = (role.permissions || []).length;
+                                        const serialNumber = (roles.from ?? 1) + index;
+                                        return (
+                                            <tr
+                                                key={role.id}
+                                                className="transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/40"
+                                            >
+                                                <td className="px-5 py-3.5 text-sm font-medium text-slate-500 dark:text-slate-400 !border-b-0">
+                                                    {serialNumber}
+                                                </td>
+                                                <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-white !border-b-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <span>{role.name}</span>
+                                                        {role.is_default ? (
+                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                                                Default Role
+                                                            </span>
                                                         ) : (
-                                                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
-                                                                <FaShieldAlt size={12} />
-                                                                {permCount} Permissions
+                                                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                                                Custom Role
                                                             </span>
                                                         )}
-                                                    </td>
-                                                    <td className="p-3">
-                                                        <span
-                                                            className={`px-2.5 py-1 rounded-full text-xs font-medium ${
-                                                                getStatusDisplay(role.status).class
-                                                            }`}
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-3.5 !border-b-0">
+                                                    {canAssignPermissions ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleOpenPermissionModal(role)}
+                                                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"
                                                         >
-                                                            {getStatusDisplay(role.status).text}
+                                                            <FaShieldAlt size={12} />
+                                                            {permCount} Permissions
+                                                        </button>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                                                            <FaShieldAlt size={12} />
+                                                            {permCount} Permissions
                                                         </span>
-                                                    </td>
-                                                    <td className="p-3">
-                                                        {role.is_default ? (
-                                                            <span className="text-gray-500 dark:text-gray-400 font-medium text-xs">System (Default)</span>
-                                                        ) : (
-                                                            <div>
-                                                                <div className="font-medium text-xs text-gray-900 dark:text-gray-100">
-                                                                    {role.super_admin?.name || role.creator?.name || "Super Admin"}
-                                                                </div>
-                                                                {role.super_admin?.company?.name && (
-                                                                    <div className="text-[10px] text-gray-500 dark:text-gray-400">
-                                                                        {role.super_admin.company.name}
-                                                                    </div>
-                                                                )}
+                                                    )}
+                                                </td>
+                                                <td className="px-5 py-3.5 !border-b-0">
+                                                    <span
+                                                        className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                                                            getStatusDisplay(role.status).class
+                                                        }`}
+                                                    >
+                                                        {getStatusDisplay(role.status).text}
+                                                    </span>
+                                                </td>
+                                                <td className="px-5 py-3.5 !border-b-0">
+                                                    {role.is_default ? (
+                                                        <span className="text-slate-500 dark:text-slate-400 font-medium text-xs">System (Default)</span>
+                                                    ) : (
+                                                        <div>
+                                                            <div className="font-medium text-xs text-slate-900 dark:text-slate-100">
+                                                                {role.super_admin?.name || role.creator?.name || "Super Admin"}
                                                             </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="p-3">
-                                                        <div className="flex items-center justify-center gap-2">
-                                                            {canAssignPermissions && (
-                                                                <button
-                                                                    onClick={() => handleOpenPermissionModal(role)}
-                                                                    className="px-2.5 py-1 text-xs font-medium rounded-lg bg-violet-600 text-white hover:bg-violet-700 transition"
-                                                                >
-                                                                    Permissions
-                                                                </button>
-                                                            )}
-                                                            {!role.is_default && (canEdit || canDelete) && (
-                                                                <DownMenuItem
-                                                                    taskItem={role}
-                                                                    handleEdit={handleEdit}
-                                                                    handleOpenPermissionModal={handleOpenPermissionModal}
-                                                                    toggleStatus={toggleStatus}
-                                                                    setMemberToDelete={setMemberToDelete}
-                                                                    setShowDeleteDialog={setShowDeleteDialog}
-                                                                    canAssignPermissions={canAssignPermissions}
-                                                                    canEdit={canEdit}
-                                                                    canDelete={canDelete}
-                                                                />
-                                                            )}
-                                                            {role.is_default && (
-                                                                <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Locked (Default)</span>
+                                                            {role.super_admin?.company?.name && (
+                                                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                                    {role.super_admin.company.name}
+                                                                </div>
                                                             )}
                                                         </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    ) : (
-                                        <tr>
-                                            <td colSpan="6" className="p-4">
-                                                <NoData message="No Roles found" iconSize={48} />
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="px-5 py-3.5 !border-b-0">
+                                                    <div className="flex items-center justify-center gap-2">
+                                                        {canAssignPermissions && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleOpenPermissionModal(role)}
+                                                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs cursor-pointer"
+                                                            >
+                                                                Permissions
+                                                            </button>
+                                                        )}
+                                                        {!role.is_default && (canEdit || canDelete) && (
+                                                            <DownMenuItem
+                                                                taskItem={role}
+                                                                handleEdit={handleEdit}
+                                                                handleOpenPermissionModal={handleOpenPermissionModal}
+                                                                toggleStatus={toggleStatus}
+                                                                setMemberToDelete={setMemberToDelete}
+                                                                setShowDeleteDialog={setShowDeleteDialog}
+                                                                canAssignPermissions={canAssignPermissions}
+                                                                canEdit={canEdit}
+                                                                canDelete={canDelete}
+                                                            />
+                                                        )}
+                                                        {role.is_default && (
+                                                            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Locked (Default)</span>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })
+                                ) : (
+                                    <tr>
+                                        <td colSpan="6" className="px-5 py-8 !border-b-0">
+                                            <NoData message="No Roles found" iconSize={48} />
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
                     </div>
 
                     {roles.data.length > 0 && (
-                        <div className="mt-4 flex justify-between items-center flex-wrap gap-4 px-[34px]">
-                            <span className="dark:text-white text-black text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                            <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
                                 Showing {roles.from} to {roles.to} of {roles.total} entries
                             </span>
-                            <nav aria-label="Pagination" className="flex items-center gap-2">
+                            <nav aria-label="Pagination" className="flex items-center gap-1.5">
                                 <button
+                                    type="button"
                                     onClick={() => handlePageChange(roles.current_page - 1)}
                                     disabled={roles.current_page == 1}
-                                    className={`flex items-center justify-center gap-1 px-3 py-1 rounded-full text-sm text-white ${
+                                    className={`inline-flex items-center justify-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                                         roles.current_page == 1
-                                            ? "opacity-50 cursor-not-allowed bg-[rgb(74_91_127)]"
-                                            : "bg-[rgb(82_70_230)] hover:bg-[rgb(82_70_230)/0.9]"
+                                            ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600"
+                                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                     }`}
                                 >
                                     <ChevronLeftIcon className="size-4" />
-                                    <span>BACK</span>
+                                    <span>Back</span>
                                 </button>
                                 <div className="flex items-center gap-1">
                                     {Array.from({ length: roles.last_page }, (_, i) => i + 1).map((page) => {
@@ -626,12 +667,13 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                         ) {
                                             return (
                                                 <button
+                                                    type="button"
                                                     key={page}
                                                     onClick={() => handlePageChange(page)}
-                                                    className={`flex items-center justify-center w-8 h-8 rounded-full text-sm text-white ${
+                                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition cursor-pointer ${
                                                         page == roles.current_page
-                                                            ? "bg-[rgb(82_70_230)]"
-                                                            : "bg-[rgb(74_91_127)] hover:bg-[rgb(74_91_127)/0.9]"
+                                                            ? "bg-indigo-600 text-white shadow-xs"
+                                                            : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                                                     }`}
                                                 >
                                                     {page}
@@ -642,15 +684,16 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                     })}
                                 </div>
                                 <button
+                                    type="button"
                                     onClick={() => handlePageChange(roles.current_page + 1)}
                                     disabled={roles.current_page == roles.last_page}
-                                    className={`flex items-center justify-center gap-1 px-3 py-1 rounded-full text-sm text-white ${
+                                    className={`inline-flex items-center justify-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                                         roles.current_page == roles.last_page
-                                            ? "opacity-50 cursor-not-allowed bg-[rgb(74_91_127)]"
-                                            : "bg-[rgb(82_70_230)] hover:bg-[rgb(82_70_230)/0.9]"
+                                            ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-600"
+                                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                     }`}
                                 >
-                                    <span>NEXT</span>
+                                    <span>Next</span>
                                     <ChevronRightIcon className="size-4" />
                                 </button>
                             </nav>
@@ -690,45 +733,67 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                 show={isOpen}
                 onClose={handleClose}
                 maxWidth="md"
-                topCloseButton={true}
-                handleTopClose={handleClose}
+                flush={true}
             >
-                <h2 className="text-xl font-bold mb-4 dark:text-white">
-                    {currentRole ? "Edit Role" : "Create Role"}
-                </h2>
+                <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                            <FaShieldAlt className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                                {currentRole ? "Edit Role" : "Create Role"}
+                            </h2>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                                {currentRole ? "Update custom role display name." : "Add a new custom role for permission assignment."}
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        aria-label="Close modal"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                    >
+                        <FaTimes className="h-3.5 w-3.5" />
+                    </button>
+                </div>
 
                 <form onSubmit={handleSubmit}>
-                    <div className="mb-4">
-                        <label className="block text-gray-700 dark:text-gray-300 mb-2">
-                            Name <em className="text-red-500">*</em>
-                        </label>
-                        <input
-                            type="text"
-                            name="name"
-                            value={formData.name}
-                            onChange={handleChange}
-                            className="w-full px-3 py-2 text-sm rounded-md bg-white text-gray-800 placeholder-gray-500 border border-gray-300 focus:outline-none focus:ring-2 focus:border-blue-500 dark:bg-gray-900 dark:text-white dark:border-gray-700"
-                            required
-                        />
-                        {errors.name && (
-                            <p className="text-red-500 text-sm mt-1">{errors.name}</p>
-                        )}
+                    <div className="px-6 py-5 space-y-4">
+                        <div>
+                            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300">
+                                Role Name <em className="text-red-500 not-italic">*</em>
+                            </label>
+                            <input
+                                type="text"
+                                name="name"
+                                placeholder="e.g., Site Coordinator"
+                                value={formData.name}
+                                onChange={handleChange}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder-slate-500"
+                                required
+                            />
+                            {errors.name && (
+                                <p className="mt-1.5 text-xs font-medium text-red-500">{errors.name}</p>
+                            )}
+                        </div>
                     </div>
 
-                    <div className="flex justify-end space-x-3">
+                    <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 bg-slate-50/70 px-6 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                         <button
                             type="button"
                             onClick={handleClose}
-                            className="px-4 py-2 canclebtn rounded-[7px]"
+                            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
-                            className="flex items-center gap-[5px] px-[20px] py-[12px] text-[15px] text-white rounded-[10px] bluebtbg"
+                            className="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50 cursor-pointer"
                             disabled={isSubmitting}
                         >
-                            {isSubmitting ? "Saving..." : currentRole ? "Update" : "Create"}
+                            {isSubmitting ? "Saving..." : currentRole ? "Save Changes" : "Create Role"}
                         </button>
                     </div>
                 </form>
@@ -739,30 +804,38 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                 show={permissionModalOpen}
                 onClose={() => setPermissionModalOpen(false)}
                 maxWidth="4xl"
-                topCloseButton={true}
-                handleTopClose={() => setPermissionModalOpen(false)}
+                flush={true}
             >
-                <div className="p-2 md:p-4">
+                <div className="flex flex-col">
                     {/* Header */}
-                    <div className="flex items-center justify-between border-b pb-3 mb-4 dark:border-gray-700">
-                        <div>
-                            <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                <FaShieldAlt className="text-indigo-600 dark:text-indigo-400" />
-                                Manage Permissions: <span className="text-indigo-600 dark:text-indigo-400">{selectedRoleForPerms?.name}</span>
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+                        <div className="min-w-0">
+                            <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
+                                <FaShieldAlt className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+                                <span>Manage Permissions:</span>
+                                <span className="text-indigo-600 dark:text-indigo-400">{selectedRoleForPerms?.name}</span>
                             </h2>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                 Check the permissions that users assigned to this role will be granted.
                             </p>
                         </div>
-                        <div className="text-right">
-                            <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
+                        <div className="flex shrink-0 items-center gap-2.5">
+                            <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300">
                                 {selectedPermissionIds.length} / {all_permissions.length} Selected
                             </span>
+                            <button
+                                type="button"
+                                onClick={() => setPermissionModalOpen(false)}
+                                aria-label="Close permissions modal"
+                                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                                <FaTimes className="h-3.5 w-3.5" />
+                            </button>
                         </div>
                     </div>
 
                     {/* Filter & Quick Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4 bg-slate-50 dark:bg-slate-900/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-3 dark:border-slate-800 dark:bg-slate-900/60">
                         <div className="relative flex-1 min-w-[200px]">
                             <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
                             <input
@@ -770,21 +843,21 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                 value={permSearchTerm}
                                 onChange={(e) => setPermSearchTerm(e.target.value)}
                                 placeholder="Filter permissions..."
-                                className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500"
+                                className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </div>
                         <div className="flex items-center gap-2">
                             <button
                                 type="button"
                                 onClick={() => setSelectedPermissionIds(all_permissions.map((p) => p.id))}
-                                className="px-3 py-1 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition"
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer"
                             >
                                 Select All
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setSelectedPermissionIds([])}
-                                className="px-3 py-1 text-xs font-medium rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 transition"
+                                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 transition cursor-pointer"
                             >
                                 Clear All
                             </button>
@@ -793,7 +866,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
 
                     {/* Permissions Grouped by Module */}
                     <form onSubmit={handleSavePermissions}>
-                        <div className="max-h-[50vh] overflow-y-auto pr-2 space-y-4 sidebar-scroll">
+                        <div className="max-h-[54vh] overflow-y-auto px-6 py-4 space-y-3 sidebar-scroll">
                             {Object.entries(grouped_permissions).map(([moduleName, perms]) => {
                                 const filteredPerms = perms.filter(
                                     (p) =>
@@ -811,7 +884,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                 return (
                                     <div
                                         key={moduleName}
-                                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#03011C] overflow-hidden shadow-sm"
+                                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#03011C] overflow-hidden shadow-xs"
                                     >
                                         <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-900 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
                                             <div className="flex items-center gap-2">
@@ -825,7 +898,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                             <button
                                                 type="button"
                                                 onClick={() => handleToggleModulePermissions(filteredPerms, isAllModuleSelected)}
-                                                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                                                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
                                             >
                                                 {isAllModuleSelected ? "Deselect Module" : "Select Module"}
                                             </button>
@@ -840,7 +913,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                                         onClick={() => handleTogglePermission(perm.id)}
                                                         className={`flex items-start gap-3 p-2.5 rounded-lg border text-left cursor-pointer select-none transition-all ${
                                                             isChecked
-                                                                ? "bg-indigo-50/70 border-indigo-400 dark:bg-indigo-950/40 dark:border-indigo-600 text-indigo-900 dark:text-indigo-200 shadow-sm"
+                                                                ? "bg-indigo-50/70 border-indigo-400 dark:bg-indigo-950/40 dark:border-indigo-600 text-indigo-900 dark:text-indigo-200 shadow-xs"
                                                                 : "bg-slate-50/40 border-slate-200 hover:border-indigo-300 hover:bg-slate-50 dark:bg-slate-900/30 dark:border-slate-800 text-slate-700 dark:text-slate-300"
                                                         }`}
                                                     >
@@ -864,22 +937,22 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                         </div>
 
                         {/* Footer Actions */}
-                        <div className="flex items-center justify-between border-t pt-4 mt-4 dark:border-gray-700">
+                        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50/70 px-6 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                                 Total permissions assigned: <strong className="text-indigo-600 dark:text-indigo-400">{selectedPermissionIds.length}</strong>
                             </span>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2.5">
                                 <button
                                     type="button"
                                     onClick={() => setPermissionModalOpen(false)}
-                                    className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300 transition"
+                                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={isSavingPermissions}
-                                    className="px-5 py-2 text-xs font-bold rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition disabled:opacity-50"
+                                    className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                                 >
                                     {isSavingPermissions ? "Saving Permissions..." : "Save Role Permissions"}
                                 </button>
