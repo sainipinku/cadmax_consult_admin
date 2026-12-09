@@ -17,6 +17,10 @@ import { IoSettings } from "react-icons/io5";
 import { GiHamburgerMenu } from "react-icons/gi";
 import Sidebar from "./Sidebar";
 import EmulationBanner from "@/Components/EmulationBanner";
+import NewProjectModal, {
+    openNewProjectModal,
+    useNewProjectModalTrigger,
+} from "@/Pages/Construction/Components/NewProjectModal";
 import { route } from "ziggy-js";
 import {
     DropdownMenu,
@@ -47,6 +51,9 @@ export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props;
     const authUser = user.auth?.user;
     const guard = user.auth?.guard;
+    const activeRole = user.auth?.active_role;
+    const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const isProjectAdmin = activeRoleSlug === "project_admin";
     const isImpersonating = Boolean(user.is_impersonating || user.auth?.is_impersonating);
     const isSuperAdmin = !isImpersonating && (
         guard === "superadmin" ||
@@ -120,6 +127,8 @@ export default function AuthenticatedLayout({ header, children }) {
     const [notificationsLoading, setNotificationsLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifications, setNotifications] = useState([]);
+    const canCreateProject = !isEmployeeView && (isProjectAdmin || hasPerm("project.create"));
+    const [newProjectModalOpen, setNewProjectModalOpen] = useNewProjectModalTrigger(canCreateProject);
     const [mustChangePassword, setMustChangePassword] = useState(Boolean(authUser?.must_change_password));
     const [forcePasswordForm, setForcePasswordForm] = useState({
         password: "",
@@ -429,6 +438,18 @@ export default function AuthenticatedLayout({ header, children }) {
                                 {/* RIGHT SECTION: Actions + EmulationBanner + Avatar */}
                                 <div className="flex items-center gap-2 shrink-0">
                                     <EmulationBanner />
+                                    {canCreateProject && (
+                                        <div className="hidden sm:flex items-center gap-2 mr-1">
+                                            <button
+                                                type="button"
+                                                onClick={openNewProjectModal}
+                                                className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 transition"
+                                            >
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                                                New Project
+                                            </button>
+                                        </div>
+                                    )}
                                     {!isEmployeeView && hasPerm(["project.manage"]) && (
                                         <div className="hidden sm:flex items-center gap-2 mr-2">
                                             <Link
@@ -671,6 +692,18 @@ export default function AuthenticatedLayout({ header, children }) {
                         </form>
                     </div>
                 </Modal>
+
+                {canCreateProject && (
+                    <NewProjectModal
+                        show={newProjectModalOpen}
+                        onClose={() => setNewProjectModalOpen(false)}
+                        routePrefix="admin.construction"
+                        initialCompanies={user.companies ?? null}
+                        initialClients={user.clients ?? null}
+                        initialUserCompanyId={user.user_company_id}
+                        initialNextCode={user.next_project_code ?? null}
+                    />
+                )}
 
                 <Toaster position="top-right" reverseOrder={false} gutter={8} />
             </div>

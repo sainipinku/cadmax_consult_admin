@@ -8,6 +8,13 @@ import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import Modal from "@/Components/Modal";
 import GoogleMapLocationSection from "@/Components/GoogleMapLocationSection.jsx";
 import DeleteActionButton from "@/Components/DeleteActionButton";
+import {
+    formatDateForInput as normalizeDateForInput,
+    openNewProjectModal,
+    ProjectInputField,
+    ProjectSelectField,
+    ProjectTextAreaField,
+} from "@/Pages/Construction/Components/NewProjectModal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import {
@@ -36,26 +43,10 @@ const projectStatusFlow = [
 ];
 
 function formatDateForInput(value) {
-    if (!value) return "";
-    const str = String(value).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-    if (str.includes("T")) return str.split("T")[0];
-    if (str.includes(" ")) return str.split(" ")[0];
-    try {
-        const d = new Date(str);
-        if (!Number.isNaN(d.getTime())) {
-            const yyyy = d.getFullYear();
-            const mm = String(d.getMonth() + 1).padStart(2, "0");
-            const dd = String(d.getDate()).padStart(2, "0");
-            return `${yyyy}-${mm}-${dd}`;
-        }
-    } catch {
-        // fallback
-    }
-    return str;
+    return normalizeDateForInput(value);
 }
 
-export default function ProjectsIndex({ projects, companies, clients, user_company_id, next_project_code }) {
+export default function ProjectsIndex({ projects, companies, clients, user_company_id }) {
     const pageProps = usePage().props;
     const { auth } = pageProps;
     const isImpersonating = Boolean(pageProps.is_impersonating || auth?.is_impersonating);
@@ -134,41 +125,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
         return false;
     };
 
-    const [nextCode, setNextCode] = useState(next_project_code || "PRJ-00001");
-    const [isCodeManuallyEdited, setIsCodeManuallyEdited] = useState(false);
-
-    const initialCompanyId = effectiveCompanyId
-        ? String(effectiveCompanyId)
-        : (companies[0]?.id ? String(companies[0].id) : "");
-
-    const initialClients = effectiveCompanyId
-        ? clients.filter((c) => String(c.company_id) === String(effectiveCompanyId))
-        : (companies[0]?.id ? clients.filter((c) => String(c.company_id) === String(companies[0].id)) : clients);
-
-    const form = useForm({
-        company_id: initialCompanyId,
-        client_id: initialClients[0]?.id ? String(initialClients[0].id) : "",
-        project_code: "",
-        name: "",
-        category: "",
-        description: "",
-        project_address: "",
-        location_name: "",
-        khasra_number: "",
-        site_area: "",
-        scope_of_work: "",
-        latitude: "",
-        longitude: "",
-        start_date: "",
-        expected_end_date: "",
-        priority: "medium",
-        status: "draft",
-        current_stage: "budget_pending",
-        client_review_status: "pending",
-        client_revision_comment: "",
-    });
-
-    const [createModalOpen, setCreateModalOpen] = useState(false);
     const [editingProject, setEditingProject] = useState(null);
 
     const editForm = useForm({
@@ -239,93 +195,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
         setOpenDropdownId(projectId);
     };
 
-    const openCreateModal = () => {
-        form.clearErrors();
-        setIsCodeManuallyEdited(false);
-        if (next_project_code) {
-            setNextCode(next_project_code);
-        }
-        fetch(route("super.construction.projects.next-code"))
-            .then((res) => res.json())
-            .then((data) => {
-                if (data?.code) {
-                    setNextCode(data.code);
-                }
-            })
-            .catch(() => {});
-        if (effectiveCompanyId) {
-            form.setData((prev) => ({
-                ...prev,
-                company_id: String(effectiveCompanyId),
-                client_id: "",
-                project_code: "",
-            }));
-        }
-        setCreateModalOpen(true);
-    };
-
-    const closeCreateModal = () => {
-        form.clearErrors();
-        setIsCodeManuallyEdited(false);
-        form.reset(
-            "name",
-            "project_code",
-            "category",
-            "description",
-            "project_address",
-            "location_name",
-            "latitude",
-            "longitude",
-            "start_date",
-            "expected_end_date",
-            "client_review_status",
-            "client_revision_comment",
-        );
-        if (effectiveCompanyId) {
-            form.setData("company_id", String(effectiveCompanyId));
-        }
-        setCreateModalOpen(false);
-    };
-
-    const handleNameChange = (e) => {
-        const enteredName = e.target.value;
-        const autoCode = nextCode || "PRJ-00001";
-        form.setData((prev) => {
-            const nextData = { ...prev, name: enteredName };
-            if (!isCodeManuallyEdited) {
-                if (enteredName.trim().length > 0) {
-                    nextData.project_code = autoCode;
-                } else {
-                    nextData.project_code = "";
-                }
-            }
-            return nextData;
-        });
-    };
-
-    const handleProjectCodeChange = (e) => {
-        setIsCodeManuallyEdited(true);
-        form.setData("project_code", e.target.value);
-    };
-
-    const handleResetAutoCode = () => {
-        setIsCodeManuallyEdited(false);
-        form.setData("project_code", form.data.name?.trim() ? (nextCode || "PRJ-00001") : "");
-    };
-
-    useEffect(() => {
-        if (!createModalOpen) return;
-        if (!isCodeManuallyEdited) {
-            const hasName = Boolean(form.data.name && form.data.name.trim().length > 0);
-            const currentAutoCode = nextCode || "PRJ-00001";
-            if (hasName && form.data.project_code !== currentAutoCode) {
-                form.setData("project_code", currentAutoCode);
-            } else if (!hasName && form.data.project_code === currentAutoCode) {
-                form.setData("project_code", "");
-            }
-        }
-    }, [form.data.name, nextCode, isCodeManuallyEdited, createModalOpen]);
-
     const openEditModal = (project) => {
         if (!canEditProjectFor(project)) return;
         editForm.clearErrors();
@@ -368,32 +237,10 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
         });
     };
 
-    const filteredClients = useMemo(
-        () => clients.filter((client) => String(client.company_id) === String(form.data.company_id)),
-        [clients, form.data.company_id]
-    );
-
     const editFilteredClients = useMemo(
         () => clients.filter((client) => String(client.company_id) === String(editForm.data.company_id)),
         [clients, editForm.data.company_id]
     );
-
-    useEffect(() => {
-        if (effectiveCompanyId && String(form.data.company_id) !== String(effectiveCompanyId)) {
-            form.setData("company_id", String(effectiveCompanyId));
-        }
-    }, [effectiveCompanyId, form.data.company_id]);
-
-    useEffect(() => {
-        if (filteredClients.length > 0) {
-            const hasCurrentClient = filteredClients.some((c) => String(c.id) === String(form.data.client_id));
-            if (!hasCurrentClient) {
-                form.setData("client_id", String(filteredClients[0].id));
-            }
-        } else if (form.data.client_id) {
-            form.setData("client_id", "");
-        }
-    }, [filteredClients]);
 
     const projectList = useMemo(() => projects || [], [projects]);
 
@@ -537,7 +384,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         </div>
                         <button
                             type="button"
-                            onClick={openCreateModal}
+                            onClick={openNewProjectModal}
                             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
                         >
                             <FaPlus size={13} />
@@ -562,7 +409,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                     <th className="hidden md:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Dates</th>
                                     <th className="hidden xl:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Workflow</th>
                                     <th className="hidden xl:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Checklists</th>
-                                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Budget</th>
                                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -654,13 +500,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                                     />
                                                 </div>
                                             </td>
-                                            <td className="px-3 py-3 text-[13px] font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                                                {formatCurrency(
-                                                    project.latest_budget?.approved_amount ||
-                                                        project.latest_budget?.estimated_amount ||
-                                                        0
-                                                )}
-                                            </td>
                                             <td className="px-3 py-3 text-right">
                                                 <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap whitespace-nowrap">
                                                     {canViewProject && (
@@ -728,247 +567,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                 )}
             </SectionCard>
 
-            <Modal show={createModalOpen} onClose={closeCreateModal} maxWidth="5xl" topCloseButton={true}>
-                <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                            <FaPlus size={13} />
-                        </div>
-                        <div>
-                            <h3 className="text-lg font-semibold text-slate-900 dark:text-white">New Project Registration</h3>
-                            <p className="mt-1 text-sm text-slate-500">
-                                Register the central project record and set the initial Phase 1 metadata.
-                            </p>
-                        </div>
-                    </div>
-                    {filteredClients.length === 0 && (
-                        <div className="mr-8">
-                            <Link
-                                href={route("super.construction.clients.index", form.data.company_id ? { company_id: form.data.company_id } : {})}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition shadow-sm dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900"
-                            >
-                                <FaPlus size={10} /> Add Client
-                            </Link>
-                        </div>
-                    )}
-                </div>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        form.post(route("super.construction.projects.store"), {
-                            preserveScroll: true,
-                            onSuccess: () => {
-                                form.reset(
-                                    "name",
-                                    "project_code",
-                                    "category",
-                                    "description",
-                                    "project_address",
-                                    "location_name",
-                                    "khasra_number",
-                                    "site_area",
-                                    "scope_of_work",
-                                    "latitude",
-                                    "longitude",
-                                    "start_date",
-                                    "expected_end_date",
-                                    "client_review_status",
-                                    "client_revision_comment",
-                                );
-                                setCreateModalOpen(false);
-                            },
-                        });
-                    }}
-                    className="space-y-4 p-5 max-h-[82vh] overflow-y-auto"
-                >
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
-                            form={form}
-                            name="company_id"
-                            label="Company"
-                            options={companies.map((company) => ({ value: company.id, label: company.name }))}
-                            disabled={isCompanyLocked}
-                            badge={isCompanyLocked ? "Auto-linked" : null}
-                            helper={isCompanyLocked ? "Locked to your company" : null}
-                        />
-                        <div>
-                            <div className="flex items-center justify-between mb-1">
-                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                                    Client <span className="text-[11px] font-normal lowercase text-slate-400">(optional)</span>
-                                </label>
-                                {filteredClients.length === 0 && (
-                                    <Link
-                                        href={route("super.construction.clients.index", form.data.company_id ? { company_id: form.data.company_id } : {})}
-                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 hover:underline"
-                                    >
-                                        <FaPlus size={9} /> Add Client
-                                    </Link>
-                                )}
-                            </div>
-                            <SelectField
-                                form={form}
-                                name="client_id"
-                                label=""
-                                options={
-                                    filteredClients.length > 0
-                                        ? [
-                                            { value: "", label: "-- Optional: Select Client --" },
-                                            ...filteredClients.map((client) => ({ value: client.id, label: client.name })),
-                                        ]
-                                        : [{ value: "", label: "— No clients for this company —" }]
-                                }
-                            />
-                            {filteredClients.length === 0 && (
-                                <div className="mt-1.5 flex items-center justify-between rounded-lg bg-indigo-50/70 p-2 text-xs text-indigo-700 border border-indigo-100 dark:bg-indigo-950/40 dark:border-indigo-900/50 dark:text-indigo-300">
-                                    <span>No clients for this company yet.</span>
-                                    <Link
-                                        href={route("super.construction.clients.index", form.data.company_id ? { company_id: form.data.company_id } : {})}
-                                        className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:bg-indigo-700 transition"
-                                    >
-                                        <FaPlus size={9} /> Add Client
-                                    </Link>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                    <div>
-                        <InputField
-                            form={form}
-                            name="name"
-                            label="Project Name"
-                            placeholder="Enter project name"
-                        />
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
-                            form={form}
-                            name="category"
-                            label="Category"
-                            options={[
-                                { value: "", label: "-- Select category --" },
-                                { value: "Residential", label: "Residential" },
-                                { value: "Commercial", label: "Commercial" },
-                                { value: "Road", label: "Road" },
-                                { value: "Bridge", label: "Bridge" },
-                                { value: "Institutional", label: "Institutional" },
-                                { value: "Industrial", label: "Industrial" },
-                                { value: "Renovation", label: "Renovation" },
-                                { value: "Other", label: "Other" },
-                            ]}
-                        />
-                        <SelectField
-                            form={form}
-                            name="priority"
-                            label="Priority"
-                            options={[
-                                { value: "low", label: "Low" },
-                                { value: "medium", label: "Medium" },
-                                { value: "high", label: "High" },
-                                { value: "critical", label: "Critical" },
-                            ]}
-                        />
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
-                            form={form}
-                            name="status"
-                            label="Project Status"
-                            options={[
-                                { value: "draft", label: "Draft" },
-                                { value: "active", label: "Active" },
-                                { value: "on_hold", label: "On Hold" },
-                                { value: "cancelled", label: "Cancelled" },
-                                { value: "completed", label: "Completed" },
-                            ]}
-                        />
-                        <SelectField
-                            form={form}
-                            name="current_stage"
-                            label="Lifecycle Stage"
-                            options={[
-                                { value: "survey", label: "Survey" },
-                                { value: "planning", label: "Planning" },
-                                { value: "budget_pending", label: "Budget Pending" },
-                                { value: "finishing", label: "Finishing" },
-                                { value: "handover", label: "Handover" },
-                                { value: "completed", label: "Completed" },
-                            ]}
-                        />
-                    </div>
-                    <TextAreaField form={form} name="description" label="Description" rows={3} />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <InputField form={form} name="khasra_number" label="Khasra Number / Land Parcel ID" placeholder="e.g. 142/3, 144/1" />
-                        <InputField form={form} name="site_area" label="Site Area" placeholder="e.g. 2400 sq.ft / 2.5 Acres" />
-                    </div>
-                    <TextAreaField
-                        form={form}
-                        name="scope_of_work"
-                        label="Scope of Work"
-                        rows={3}
-                        placeholder="Enter detailed scope of work, deliverables, surveying & drafting requirements (shown & editable on Project Details)..."
-                    />
-                    <TextAreaField form={form} name="project_address" label="Project Address" rows={2} />
-                    <GoogleMapLocationSection
-                        initialLat={form.data.latitude}
-                        initialLng={form.data.longitude}
-                        initialAddress={form.data.project_address}
-                        initialLocationName={form.data.location_name}
-                        onChange={(data) => {
-                            form.setData("location_name", data.location_name);
-                            form.setData("project_address", data.project_address || form.data.project_address);
-                            form.setData("latitude", String(data.latitude));
-                            form.setData("longitude", String(data.longitude));
-                        }}
-                    />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <InputField form={form} name="start_date" label="Start Date" type="date" />
-                        <InputField form={form} name="expected_end_date" label="Expected End Date" type="date" />
-                    </div>
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
-                            form={form}
-                            name="client_review_status"
-                            label="Client Review Status"
-                            options={[
-                                { value: "pending", label: "Pending" },
-                                { value: "requested", label: "Requested" },
-                                { value: "approved", label: "Approved" },
-                                { value: "revision_requested", label: "Revision Requested" },
-                                { value: "rejected", label: "Rejected" },
-                            ]}
-                        />
-                        <div className="hidden md:block" />
-                    </div>
-                    {form.data.client_review_status ? (
-                        <TextAreaField form={form} name="client_revision_comment" label="Client Review Notes / Revision Comment" rows={2} />
-                    ) : null}
-                    <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 -mx-5 px-5 mt-4 py-4 sticky bottom-0 bg-white dark:bg-slate-900/95 backdrop-blur-sm">
-                        <button
-                            type="button"
-                            onClick={closeCreateModal}
-                            disabled={form.processing}
-                            className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
-                        >
-                            {form.processing ? (
-                                <>Saving…</>
-                            ) : (
-                                <>
-                                    <FaPlus size={13} />
-                                    Create Project
-                                </>
-                            )}
-                        </button>
-                    </div>
-                </form>
-            </Modal>
-
             <Modal show={editingProject !== null} onClose={closeEditModal} maxWidth="5xl" topCloseButton={true}>
                 <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
                     <h3 className="text-lg font-semibold text-slate-900 dark:text-white">Edit Project</h3>
@@ -976,7 +574,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                 </div>
                 <form onSubmit={submitEdit} className="space-y-4 p-5 max-h-[80vh] overflow-y-auto">
                     <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="company_id"
                             label="Company"
@@ -985,7 +583,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                             badge={isCompanyLocked ? "Auto-linked" : null}
                             helper={isCompanyLocked ? "Locked to your company" : null}
                         />
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="client_id"
                             label="Client (Optional)"
@@ -996,11 +594,11 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         />
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
-                        <InputField form={editForm} name="name" label="Project Name" />
-                        <InputField form={editForm} name="project_code" label="Project Code" />
+                        <ProjectInputField form={editForm} name="name" label="Project Name" />
+                        <ProjectInputField form={editForm} name="project_code" label="Project Code" />
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="category"
                             label="Category"
@@ -1016,7 +614,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                 { value: "Other", label: "Other" },
                             ]}
                         />
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="priority"
                             label="Priority"
@@ -1029,7 +627,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         />
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="status"
                             label="Project Status"
@@ -1042,7 +640,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                 { value: "completed", label: "Completed" },
                             ]}
                         />
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="current_stage"
                             label="Lifecycle Stage"
@@ -1057,13 +655,13 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                             ]}
                         />
                     </div>
-                    <TextAreaField form={editForm} name="description" label="Description" rows={3} />
+                    <ProjectTextAreaField form={editForm} name="description" label="Description" rows={3} />
                     <div className="grid gap-4 md:grid-cols-2">
-                        <InputField form={editForm} name="khasra_number" label="Khasra Number / Land Parcel ID" placeholder="e.g. 142/3, 144/1" />
-                        <InputField form={editForm} name="site_area" label="Site Area" placeholder="e.g. 2400 sq.ft / 2.5 Acres" />
+                        <ProjectInputField form={editForm} name="khasra_number" label="Khasra Number / Land Parcel ID" placeholder="e.g. 142/3, 144/1" />
+                        <ProjectInputField form={editForm} name="site_area" label="Site Area" placeholder="e.g. 2400 sq.ft / 2.5 Acres" />
                     </div>
-                    <TextAreaField form={editForm} name="scope_of_work" label="Scope of Work" rows={2} placeholder="Brief description of work scope, surveying & drafting requirements..." />
-                    <TextAreaField form={editForm} name="project_address" label="Project Address" rows={2} />
+                    <ProjectTextAreaField form={editForm} name="scope_of_work" label="Scope of Work" rows={2} placeholder="Brief description of work scope, surveying & drafting requirements..." />
+                    <ProjectTextAreaField form={editForm} name="project_address" label="Project Address" rows={2} />
                     <GoogleMapLocationSection
                         initialLat={editForm.data.latitude}
                         initialLng={editForm.data.longitude}
@@ -1077,11 +675,11 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         }}
                     />
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <InputField form={editForm} name="start_date" label="Start Date" type="date" />
-                        <InputField form={editForm} name="expected_end_date" label="Expected End Date" type="date" />
+                        <ProjectInputField form={editForm} name="start_date" label="Start Date" type="date" />
+                        <ProjectInputField form={editForm} name="expected_end_date" label="Expected End Date" type="date" />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
-                        <SelectField
+                        <ProjectSelectField
                             form={editForm}
                             name="client_review_status"
                             label="Client Review Status"
@@ -1095,7 +693,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         />
                         <div className="hidden sm:block" />
                     </div>
-                    <TextAreaField form={editForm} name="client_revision_comment" label="Client Review Notes / Revision Comment" rows={2} />
+                    <ProjectTextAreaField form={editForm} name="client_revision_comment" label="Client Review Notes / Revision Comment" rows={2} />
                     <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 -mx-5 px-5 mt-4 py-4 sticky bottom-0 bg-white dark:bg-slate-900/95 backdrop-blur-sm">
                         <button
                             type="button"
@@ -1119,14 +717,6 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
     );
 }
 
-function formatCurrency(value) {
-    const num = Number(value) || 0;
-    if (num >= 10000000) return "₹" + (num / 10000000).toFixed(2) + " Cr";
-    if (num >= 100000) return "₹" + (num / 100000).toFixed(2) + " L";
-    if (num >= 1000) return "₹" + (num / 1000).toFixed(1) + "K";
-    return "₹" + num.toFixed(0);
-}
-
 function formatDate(value) {
     if (!value) return "—";
     // Handle full ISO timestamps like "2026-08-12T00:00:00.000000Z"
@@ -1143,77 +733,10 @@ function formatDate(value) {
     return date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function InputField({ form, name, label, type = "text", step, placeholder = "", onChange, extraAction }) {
-    const rawValue = form.data[name];
-    const inputValue = type === "date"
-        ? formatDateForInput(rawValue)
-        : (rawValue ?? "");
+function InputField(props) {
+    const isDateField = props?.type === "date";
 
-    return (
-        <div>
-            <div className="mb-1 flex items-center justify-between">
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-200">{label}</label>
-                {extraAction}
-            </div>
-            <input
-                type={type}
-                step={step}
-                placeholder={placeholder}
-                value={inputValue}
-                onChange={onChange || ((e) => form.setData(name, e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
-            />
-            {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
-        </div>
-    );
-}
-
-function TextAreaField({ form, name, label, rows = 4 }) {
-    return (
-        <div>
-            <label className="mb-1 block text-[13px] font-medium text-slate-700 dark:text-slate-200">{label}</label>
-            <textarea
-                rows={rows}
-                value={form.data[name]}
-                onChange={(e) => form.setData(name, e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
-            />
-            {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
-        </div>
-    );
-}
-
-function SelectField({ form, name, label, options, disabled = false, badge = null, helper = null }) {
-    return (
-        <div>
-            <div className="mb-1 flex items-center justify-between">
-                <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-200">{label}</label>
-                {badge && (
-                    <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
-                        {badge}
-                    </span>
-                )}
-            </div>
-            <select
-                value={form.data[name]}
-                onChange={(e) => form.setData(name, e.target.value)}
-                disabled={disabled}
-                className={`w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60 ${
-                    disabled
-                        ? "bg-slate-100 text-slate-500 cursor-not-allowed dark:bg-slate-800/80 dark:text-slate-400 opacity-90"
-                        : ""
-                }`}
-            >
-                {options.map((option) => (
-                    <option key={String(option.value)} value={option.value}>
-                        {option.label}
-                    </option>
-                ))}
-            </select>
-            {helper ? <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{helper}</p> : null}
-            {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
-        </div>
-    );
+    return <ProjectInputField {...props} type={isDateField ? "date" : props?.type} />;
 }
 
 function ChecklistMonitoringDashboard({ projects }) {

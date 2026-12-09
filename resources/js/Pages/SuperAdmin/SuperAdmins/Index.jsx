@@ -3,6 +3,7 @@ import { Head, Link, useForm, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from '../Layouts/AuthenticatedLayout';
 import SuperAdminCreateModal from '../Employees/Components/SuperAdminCreateModal';
 import EmulateUserButton from '@/Components/EmulateUserButton';
+import { toSafePublicUrl } from '@/lib/constructionDocuments';
 import {
     ShieldCheck,
     UserCheck,
@@ -212,23 +213,31 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
         : defaultRoleOptions;
 
     const pageTitle = isProjectOwner ? "Super Admin & Admin Accounts" : "Admin Accounts";
+    const isSuperAdminTab = activeTab === 'superadmin' && isProjectOwner;
+    const activeTargetType = isSuperAdminTab ? 'superadmin' : 'admin';
+    const activeUsers = isSuperAdminTab ? displayedSuperAdmins : displayedAdmins;
 
     return (
         <AuthenticatedLayout title={pageTitle}>
             <Head title={pageTitle} />
 
-            <div className="max-w-7xl mx-auto space-y-6">
+            <div className="w-full space-y-5 px-2 py-3 sm:px-4 lg:px-5">
                 {/* Header */}
-                <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                        <div className="bg-amber-100 p-2.5 rounded-xl text-amber-800">
+                <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 md:flex-row md:items-center dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center gap-3.5">
+                        <div className="rounded-xl bg-amber-100 p-2.5 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                             <ShieldCheck className="w-6 h-6" />
                         </div>
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900">
-                                {isProjectOwner ? "Admin Account Management" : "Admin Management"}
-                            </h1>
-                            <p className="text-sm text-slate-500 mt-0.5">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                                <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                                    {isProjectOwner ? "Admin Account Management" : "Admin Management"}
+                                </h1>
+                                <span className="inline-flex items-center rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                                    {activeUsers?.length || 0} {isSuperAdminTab ? 'Super Admins' : 'Admins'}
+                                </span>
+                            </div>
+                            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
                                 {isProjectOwner
                                     ? "Manage Super Admin & Admin users, permissions and emulation."
                                     : "Manage Admin users, permissions and roles."}
@@ -236,17 +245,17 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
                         <Link
                             href={route('super.role.list')}
-                            className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-4 py-2.5 rounded-xl border border-slate-300 transition-all text-xs"
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-800 transition-all hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         >
-                            <Shield className="w-4 h-4 text-indigo-600" /> Role Management
+                            <Shield className="w-4 h-4 text-indigo-600 dark:text-indigo-400" /> Role Management
                         </Link>
                         {canCreateAdmin && (
                             <button
                                 onClick={() => setIsCreateModalOpen(true)}
-                                className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition-all text-xs"
+                                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-md transition-all hover:from-indigo-700 hover:to-indigo-800"
                             >
                                 <UserPlus className="w-4 h-4" /> Create Admin Account
                             </button>
@@ -255,13 +264,15 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                 </div>
 
                 {/* Search & Tabs */}
-                <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-center justify-between gap-4">
-                    <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl w-full md:w-auto">
+                <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs md:flex-row dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex w-full items-center gap-2 rounded-xl bg-slate-100 p-1 md:w-auto dark:bg-slate-800">
                         {isProjectOwner && (
                             <button
                                 onClick={() => handleTabChange('superadmin')}
                                 className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 ${
-                                    activeTab === 'superadmin' ? 'bg-amber-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                    activeTab === 'superadmin'
+                                        ? 'bg-amber-600 text-white shadow-sm'
+                                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                                 }`}
                             >
                                 <ShieldCheck className="w-4 h-4" /> Super Admins ({displayedSuperAdmins?.length || 0})
@@ -270,28 +281,30 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                         <button
                             onClick={() => handleTabChange('admin')}
                             className={`px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 ${
-                                activeTab === 'admin' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                                activeTab === 'admin'
+                                    ? 'bg-indigo-600 text-white shadow-sm'
+                                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                             }`}
                         >
                             <UserCheck className="w-4 h-4" /> Admins ({displayedAdmins?.length || 0})
                         </button>
                     </div>
 
-                    <form onSubmit={handleSearch} className="flex gap-2 w-full md:w-80">
+                    <form onSubmit={handleSearch} className="flex w-full gap-2 md:w-96">
                         <div className="relative flex-1">
                             <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                             <input
                                 type="text"
-                                placeholder="Search by name, email, username..."
+                                placeholder="Search by name, email, username, company..."
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                className="w-full pl-9 pr-8 py-1.5 text-xs text-slate-900 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-8 text-xs text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                             {search && (
                                 <button
                                     type="button"
                                     onClick={handleClearSearch}
-                                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 transition-colors"
+                                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 transition-colors dark:hover:text-slate-200"
                                     title="Clear search"
                                 >
                                     <X className="w-3.5 h-3.5" />
@@ -301,11 +314,11 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                     </form>
                 </div>
 
-                {/* Table */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                {/* Full-Width Account Table */}
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                     <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm text-slate-600">
-                            <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <table className="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+                            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
                                 <tr>
                                     <th className="px-6 py-3.5">User</th>
                                     <th className="px-6 py-3.5">Company</th>
@@ -316,228 +329,28 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                                     <th className="px-6 py-3.5 text-right">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200">
-                                {activeTab === 'superadmin' && isProjectOwner ? (
-                                    displayedSuperAdmins?.length > 0 ? (
-                                        displayedSuperAdmins.map((user) => (
-                                            <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
-                                                <td className="px-6 py-4">
-                                                    <div className="flex items-center gap-3">
-                                                        <img
-                                                            src={user.profile_photo_url || '/images/profileimg.png'}
-                                                            alt={user.name}
-                                                            className="w-9 h-9 rounded-full object-cover border border-amber-200"
-                                                        />
-                                                        <div>
-                                                            <div className="font-semibold text-slate-900">{user.name}</div>
-                                                            <div className="text-xs text-slate-400">@{user.username || 'superadmin'}</div>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    {user.company?.name ? (
-                                                        <div>
-                                                            <div className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                                                                <Building className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                                                <span>{user.company.name}</span>
-                                                            </div>
-                                                            {user.company.legal_name && (
-                                                                <div className="text-[11px] text-slate-500">{user.company.legal_name}</div>
-                                                            )}
-                                                        </div>
-                                                    ) : user.company_name ? (
-                                                        <div className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                                                            <Building className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                                            <span>{user.company_name}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <span className="text-xs text-slate-400 italic">No Company</span>
-                                                    )}
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openRoleModal(user, 'superadmin')}
-                                                        title="Click to Change Role"
-                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition-all cursor-pointer group"
-                                                    >
-                                                        <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
-                                                        <span>{user.role_name || (user.roles?.[0] ? user.roles[0].replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Super Admin')}</span>
-                                                        <Edit3 className="w-3 h-3 text-amber-600 opacity-60 group-hover:opacity-100" />
-                                                    </button>
-                                                </td>
-                                                <td className="px-6 py-4 text-xs">
-                                                    <div className="flex items-center gap-1.5 text-slate-700">
-                                                        <Mail className="w-3.5 h-3.5 text-slate-400" /> {user.email}
-                                                    </div>
-                                                    {user.phone && (
-                                                        <div className="flex items-center gap-1.5 text-slate-500 mt-0.5">
-                                                            <Phone className="w-3.5 h-3.5 text-slate-400" /> {user.phone}
-                                                        </div>
-                                                    )}
-                                                </td>
-                                                <td className="px-6 py-4 text-xs text-slate-500">
-                                                    {user.received_at || '--'}
-                                                </td>
-                                                <td className="px-6 py-4">
-                                                    <button
-                                                        onClick={() => handleToggleSuperAdminStatus(user.id)}
-                                                        className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full ${
-                                                            Number(user.status) === 1
-                                                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                                                : 'bg-rose-100 text-rose-800 border border-rose-200'
-                                                        }`}
-                                                    >
-                                                        {Number(user.status) === 1 ? <Check className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
-                                                        {Number(user.status) === 1 ? 'Active' : 'Inactive'}
-                                                    </button>
-                                                </td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <div className="flex items-center justify-end gap-2">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openPasswordModal(user, 'superadmin')}
-                                                            title="Change Password"
-                                                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 transition-colors"
-                                                        >
-                                                            <Key className="w-3.5 h-3.5" />
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openRoleModal(user, 'superadmin')}
-                                                            title="Change Role"
-                                                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200 transition-colors"
-                                                        >
-                                                            <Shield className="w-3.5 h-3.5" />
-                                                        </button>
-
-                                                        <EmulateUserButton targetType="superadmin" targetId={user.id} userName={user.name} />
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    ) : (
-                                         <tr>
-                                            <td colSpan="7" className="px-6 py-10 text-center text-slate-400">
-                                                No Super Admin accounts found.
-                                            </td>
-                                        </tr>
-                                    )
+                            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                                {activeUsers?.length > 0 ? (
+                                    activeUsers.map((user) => (
+                                        <AccountRow
+                                            key={`${activeTargetType}-${user.id}`}
+                                            user={user}
+                                            targetType={activeTargetType}
+                                            onToggleStatus={() =>
+                                                activeTargetType === 'superadmin'
+                                                    ? handleToggleSuperAdminStatus(user.id)
+                                                    : handleToggleAdminStatus(user.id)
+                                            }
+                                            onOpenPasswordModal={() => openPasswordModal(user, activeTargetType)}
+                                            onOpenRoleModal={() => openRoleModal(user, activeTargetType)}
+                                        />
+                                    ))
                                 ) : (
-                                    displayedAdmins?.length > 0 ? (
-                                        displayedAdmins.map((user) => {
-                                            const roleName = (user.assigned_role_names?.[0] && user.assigned_role_names[0] !== 'Member')
-                                                ? user.assigned_role_names[0]
-                                                : 'Admin';
-                                            return (
-                                                <tr key={user.id} className="hover:bg-slate-50/80 transition-colors">
-                                                    <td className="px-6 py-4">
-                                                        <div className="flex items-center gap-3">
-                                                            <img
-                                                                src={user.profile_photo_url || '/images/profileimg.png'}
-                                                                alt={user.name}
-                                                                className="w-9 h-9 rounded-full object-cover border border-indigo-200"
-                                                            />
-                                                            <div>
-                                                                <div className="font-semibold text-slate-900">{user.name}</div>
-                                                                <div className="text-xs text-slate-400">@{user.username || 'admin'}</div>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        {user.company?.name ? (
-                                                            <div>
-                                                                <div className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                                                                    <Building className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                                                    <span>{user.company.name}</span>
-                                                                </div>
-                                                                {user.company.legal_name && (
-                                                                    <div className="text-[11px] text-slate-500">{user.company.legal_name}</div>
-                                                                )}
-                                                            </div>
-                                                        ) : user.company_name ? (
-                                                            <div className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                                                                <Building className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                                                                <span>{user.company_name}</span>
-                                                            </div>
-                                                        ) : (
-                                                            <span className="text-xs text-slate-400 italic">
-                                                                No Company
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => openRoleModal(user, 'admin')}
-                                                            title="Click to Change Role"
-                                                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 hover:bg-indigo-200 transition-all cursor-pointer group"
-                                                        >
-                                                            <UserCheck className="w-3.5 h-3.5 text-indigo-700" />
-                                                            <span>{roleName}</span>
-                                                            <Edit3 className="w-3 h-3 text-indigo-600 opacity-60 group-hover:opacity-100" />
-                                                        </button>
-                                                    </td>
-                                                    <td className="px-6 py-4 text-xs">
-                                                        <div className="flex items-center gap-1.5 text-slate-700">
-                                                            <Mail className="w-3.5 h-3.5 text-slate-400" /> {user.email}
-                                                        </div>
-                                                        {user.phone && (
-                                                            <div className="flex items-center gap-1.5 text-slate-500 mt-0.5">
-                                                                <Phone className="w-3.5 h-3.5 text-slate-400" /> {user.phone}
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-6 py-4 text-xs text-slate-500">
-                                                        {user.created_at ? new Date(user.created_at).toLocaleDateString() : '--'}
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <button
-                                                            onClick={() => handleToggleAdminStatus(user.id)}
-                                                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full ${
-                                                                Number(user.status) === 1
-                                                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                                                    : 'bg-rose-100 text-rose-800 border border-rose-200'
-                                                            }`}
-                                                        >
-                                                            {Number(user.status) === 1 ? <Check className="w-3 h-3" /> : <UserX className="w-3 h-3" />}
-                                                            {Number(user.status) === 1 ? 'Active' : 'Inactive'}
-                                                        </button>
-                                                    </td>
-                                                    <td className="px-6 py-4 text-right">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openPasswordModal(user, 'admin')}
-                                                                title="Change Password"
-                                                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200 transition-colors"
-                                                            >
-                                                                <Key className="w-3.5 h-3.5" />
-                                                            </button>
-
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => openRoleModal(user, 'admin')}
-                                                                title="Change Role"
-                                                                className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 border border-indigo-200 transition-colors"
-                                                            >
-                                                                <Shield className="w-3.5 h-3.5" />
-                                                            </button>
-
-                                                            <EmulateUserButton targetType="admin" targetId={user.id} userName={user.name} />
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })
-                                    ) : (
-                                        <tr>
-                                            <td colSpan="7" className="px-6 py-10 text-center text-slate-400">
-                                                No Admin accounts found.
-                                            </td>
-                                        </tr>
-                                    )
+                                    <tr>
+                                        <td colSpan="7" className="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
+                                            {isSuperAdminTab ? 'No Super Admin accounts found.' : 'No Admin accounts found.'}
+                                        </td>
+                                    </tr>
                                 )}
                             </tbody>
                         </table>
@@ -686,5 +499,130 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
                 </div>
             )}
         </AuthenticatedLayout>
+    );
+}
+
+/**
+ * Shared Super Admin / Admin account table row with dark-mode support and safe avatar URL normalization.
+ */
+function AccountRow({ user, targetType, onToggleStatus, onOpenPasswordModal, onOpenRoleModal }) {
+    const isSuperAdmin = targetType === 'superadmin';
+    const roleLabel = isSuperAdmin
+        ? user.role_name || (user.roles?.[0] ? user.roles[0].replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase()) : 'Super Admin')
+        : (user.assigned_role_names?.[0] && user.assigned_role_names[0] !== 'Member')
+            ? user.assigned_role_names[0]
+            : 'Admin';
+    const createdDate = isSuperAdmin
+        ? (user.received_at || '--')
+        : (user.created_at ? new Date(user.created_at).toLocaleDateString() : '--');
+    const avatarSrc = toSafePublicUrl(user.profile_photo_url) || '/images/profileimg.png';
+    const isActive = Number(user.status) === 1;
+    const companyName = user.company?.name || user.company_name;
+
+    return (
+        <tr className="transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+            <td className="px-6 py-4">
+                <div className="flex items-center gap-3">
+                    <img
+                        src={avatarSrc}
+                        alt={user.name}
+                        className={`h-9 w-9 rounded-full border object-cover ${
+                            isSuperAdmin ? 'border-amber-200 dark:border-amber-700' : 'border-indigo-200 dark:border-indigo-700'
+                        }`}
+                    />
+                    <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white">{user.name}</div>
+                        <div className="text-xs text-slate-400 dark:text-slate-500">
+                            @{user.username || (isSuperAdmin ? 'superadmin' : 'admin')}
+                        </div>
+                    </div>
+                </div>
+            </td>
+            <td className="px-6 py-4">
+                {companyName ? (
+                    <div>
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                            <Building className={`h-3.5 w-3.5 shrink-0 ${isSuperAdmin ? 'text-amber-600' : 'text-indigo-600 dark:text-indigo-400'}`} />
+                            <span>{companyName}</span>
+                        </div>
+                        {user.company?.legal_name ? (
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400">{user.company.legal_name}</div>
+                        ) : null}
+                    </div>
+                ) : (
+                    <span className="text-xs italic text-slate-400 dark:text-slate-500">No Company</span>
+                )}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap">
+                <button
+                    type="button"
+                    onClick={onOpenRoleModal}
+                    title="Click to Change Role"
+                    className={`group inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-all ${
+                        isSuperAdmin
+                            ? 'border-amber-300 bg-amber-100 text-amber-800 hover:bg-amber-200 dark:border-amber-600/40 dark:bg-amber-500/20 dark:text-amber-200'
+                            : 'border-indigo-300 bg-indigo-100 text-indigo-800 hover:bg-indigo-200 dark:border-indigo-600/40 dark:bg-indigo-500/20 dark:text-indigo-200'
+                    }`}
+                >
+                    {isSuperAdmin ? (
+                        <ShieldCheck className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+                    ) : (
+                        <UserCheck className="h-3.5 w-3.5 text-indigo-700 dark:text-indigo-300" />
+                    )}
+                    <span>{roleLabel}</span>
+                    <Edit3 className="h-3 w-3 opacity-60 group-hover:opacity-100" />
+                </button>
+            </td>
+            <td className="px-6 py-4 text-xs">
+                <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
+                    <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" /> {user.email}
+                </div>
+                {user.phone ? (
+                    <div className="mt-0.5 flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" /> {user.phone}
+                    </div>
+                ) : null}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                {createdDate}
+            </td>
+            <td className="px-6 py-4 whitespace-nowrap">
+                <button
+                    type="button"
+                    onClick={onToggleStatus}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        isActive
+                            ? 'border-emerald-200 bg-emerald-100 text-emerald-800 dark:border-emerald-700/50 dark:bg-emerald-500/20 dark:text-emerald-300'
+                            : 'border-rose-200 bg-rose-100 text-rose-800 dark:border-rose-700/50 dark:bg-rose-500/20 dark:text-rose-300'
+                    }`}
+                >
+                    {isActive ? <Check className="h-3 w-3" /> : <UserX className="h-3 w-3" />}
+                    {isActive ? 'Active' : 'Inactive'}
+                </button>
+            </td>
+            <td className="px-6 py-4 text-right whitespace-nowrap">
+                <div className="flex items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        onClick={onOpenPasswordModal}
+                        title="Change Password"
+                        className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-600 transition-colors hover:bg-slate-200 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                        <Key className="h-3.5 w-3.5" />
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={onOpenRoleModal}
+                        title="Change Role"
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 p-1.5 text-indigo-600 transition-colors hover:bg-indigo-100 dark:border-indigo-700/50 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+                    >
+                        <Shield className="h-3.5 w-3.5" />
+                    </button>
+
+                    <EmulateUserButton targetType={targetType} targetId={user.id} userName={user.name} />
+                </div>
+            </td>
+        </tr>
     );
 }

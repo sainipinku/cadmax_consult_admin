@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Construction;
 
+use App\Http\Controllers\Concerns\HandlesConstructionProjectCreation;
 use App\Http\Controllers\Concerns\ResolvesConstructionActor;
 use App\Http\Controllers\Controller;
 use App\Models\ConstructionActivityLog;
@@ -24,36 +25,26 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
-    use ResolvesConstructionActor;
+    use HandlesConstructionProjectCreation, ResolvesConstructionActor;
 
     public function index(): Response
     {
         /** @var Member|null $actor */
         $actor = $this->constructionActor();
         $projectIds = $this->getAccessibleProjectIds($actor);
+        $meta = $this->resolveProjectCreateMeta($actor);
 
-        return Inertia::render('Admin/Construction/Projects/Index', [
+        return Inertia::render('Admin/Construction/Projects/Index', array_merge([
             'projects' => Project::with(['company', 'client', 'latestBudget'])
                 ->whereIn('id', $projectIds)
                 ->latest()
                 ->get(),
-            'companies' => Project::with(['company'])
-                ->whereIn('id', $projectIds)
-                ->get()
-                ->pluck('company')
-                ->filter()
-                ->unique('id')
-                ->values()
-                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name]),
-            'clients' => Project::with(['client'])
-                ->whereIn('id', $projectIds)
-                ->get()
-                ->pluck('client')
-                ->filter()
-                ->unique('id')
-                ->values()
-                ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'company_id' => $c->company_id]),
-        ]);
+        ], $meta));
+    }
+
+    public function currentIpLocation(Request $request): \Illuminate\Http\JsonResponse
+    {
+        return app(\App\Http\Controllers\SuperAdmin\Construction\ProjectController::class)->currentIpLocation($request);
     }
 
     public function show(Project $project, SurveyDataService $surveyData): Response

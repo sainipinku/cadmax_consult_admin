@@ -23,6 +23,20 @@ function safeRoute(name, params) {
     return null;
 }
 
+/**
+ * Normalize relative public paths to leading slash while rejecting unsafe URI schemes (javascript:, data:, //host).
+ */
+export function toSafePublicUrl(raw) {
+    if (!raw) return null;
+    const trimmed = String(raw).trim();
+    if (!trimmed) return null;
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith("//")) {
+        return null;
+    }
+    return trimmed.startsWith("/") ? trimmed : `/${trimmed.replace(/^\/+/, "")}`;
+}
+
 export function normalizeStoragePath(rawPath) {
     if (!rawPath) return null;
     const str = String(rawPath).trim();
@@ -34,15 +48,15 @@ export function normalizeStoragePath(rawPath) {
 }
 
 export function resolveDocumentUrl(doc, fallbackPath = null, routeName = null) {
-    if (doc?.file_path) {
-        return normalizeStoragePath(doc.file_path);
-    }
     if (doc?.signed_view_url) {
         return doc.signed_view_url;
     }
     if (doc?.id && routeName) {
         const named = safeRoute(routeName, doc.id);
         if (named) return named;
+    }
+    if (doc?.file_path) {
+        return normalizeStoragePath(doc.file_path);
     }
     if (doc?.path) {
         return normalizeStoragePath(doc.path);

@@ -17,6 +17,8 @@ import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApp
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
+import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySubmissionQueueCard";
+import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar } from "@/Pages/Construction/Components/AssignedTeamCard";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -673,7 +675,7 @@ export default function ProjectShow({
                 />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1.5fr,1fr]">
+            <div className="grid gap-6 xl:grid-cols-[1.5fr,1fr] items-start">
                 <SectionCard title="Project Summary" description="Current project context for assigned admin execution.">
                     <div className="flex flex-wrap gap-3">
                         <StatusBadge value={project.status} />
@@ -696,145 +698,40 @@ export default function ProjectShow({
                     </dl>
                 </SectionCard>
 
-                <SectionCard title="Current Team" description="Assigned roles for project execution and reviews.">
-                    {project.team_members?.length ? (
-                        <div className="space-y-3">
-                            {project.team_members.map((teamMember) => {
-                                const memberId = teamMember.member_id;
-                                const allLogs = [];
-
-                                (project.attendance_records || []).forEach((r) => {
-                                    if (Number(r.member_id) === Number(memberId)) {
-                                        allLogs.push({
-                                            check_in_at: r.check_in_at,
-                                            check_out_at: r.check_out_at,
-                                            duration_minutes: r.duration_minutes || null,
-                                        });
-                                    }
-                                });
-
-                                (project.survey_plans || []).forEach((plan) => {
-                                    (plan.visits || []).forEach((v) => {
-                                        const checkedInId = v.checked_in_by_member_id || v.checkedInBy?.id || v.checked_in_by?.id;
-                                        if (Number(checkedInId) === Number(memberId)) {
-                                            allLogs.push({
-                                                check_in_at: v.check_in_at,
-                                                check_out_at: v.check_out_at,
-                                                duration_minutes: v.duration_minutes || null,
-                                            });
-                                        }
-                                    });
-                                });
-
-                                if (Array.isArray(project.survey_visits)) {
-                                    project.survey_visits.forEach((v) => {
-                                        const checkedInId = v.checked_in_by_member_id || v.checkedInBy?.id || v.checked_in_by?.id;
-                                        if (Number(checkedInId) === Number(memberId)) {
-                                            allLogs.push({
-                                                check_in_at: v.check_in_at,
-                                                check_out_at: v.check_out_at,
-                                                duration_minutes: v.duration_minutes || null,
-                                            });
-                                        }
-                                    });
-                                }
-
-                                const map = new Map();
-                                allLogs.forEach((log) => {
-                                    if (!log.check_in_at) return;
-                                    const key = new Date(log.check_in_at).getTime();
-                                    if (!map.has(key)) {
-                                        map.set(key, { ...log });
-                                    } else {
-                                        const existing = map.get(key);
-                                        if (!existing.check_out_at && log.check_out_at) {
-                                            existing.check_out_at = log.check_out_at;
-                                        }
-                                        if (!existing.duration_minutes && log.duration_minutes) {
-                                            existing.duration_minutes = log.duration_minutes;
-                                        }
-                                    }
-                                });
-
-                                const sortedLogs = [...map.values()].sort((a, b) => {
-                                    const at = a.check_in_at ? new Date(a.check_in_at).getTime() : 0;
-                                    const bt = b.check_in_at ? new Date(b.check_in_at).getTime() : 0;
-                                    return bt - at;
-                                });
-
-                                const latestLog = sortedLogs[0];
-
-                                let totalMinutes = 0;
-                                sortedLogs.forEach((r) => {
-                                    if (r.check_in_at && r.check_out_at) {
-                                        const diff = Math.max(0, (new Date(r.check_out_at).getTime() - new Date(r.check_in_at).getTime()) / 60000);
-                                        totalMinutes += diff;
-                                    } else if (r.duration_minutes) {
-                                        totalMinutes += Number(r.duration_minutes);
-                                    } else if (r.check_in_at && !r.check_out_at) {
-                                        const diff = Math.max(0, (new Date().getTime() - new Date(r.check_in_at).getTime()) / 60000);
-                                        totalMinutes += diff;
-                                    }
-                                });
-
-                                const hrs = Math.floor(totalMinutes / 60);
-                                const mins = Math.floor(totalMinutes % 60);
-                                const workingHoursStr = totalMinutes > 0 ? `${hrs}h ${mins}m` : "0h 0m";
-
-                                const formatTime = (ts) => {
-                                    if (!ts) return "-";
-                                    const d = new Date(ts);
-                                    if (isNaN(d.getTime())) return "-";
-                                    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                                };
-
-                                const checkInTimeStr = latestLog?.check_in_at ? formatTime(latestLog.check_in_at) : "-";
-                                const checkOutTimeStr = latestLog?.check_out_at ? formatTime(latestLog.check_out_at) : (latestLog?.check_in_at ? "Checked In (Active)" : "-");
-                                const isCheckedIn = !!(latestLog?.check_in_at && !latestLog?.check_out_at);
-
-                                return (
-                                    <div key={teamMember.id} className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <div>
-                                                <p className="font-medium text-slate-900 dark:text-white">{teamMember.member?.name || "Unknown member"}</p>
-                                                <p className="text-sm text-slate-500">{teamMember.role?.name || "No role assigned"}</p>
-                                            </div>
-                                            <StatusBadge value={teamMember.status} />
-                                        </div>
-
-                                        <div className="mt-3 grid gap-2 sm:grid-cols-3 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs font-semibold text-slate-500">📥 Check-In:</span>
-                                                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{checkInTimeStr}</span>
-                                            </div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-xs font-semibold text-slate-500">📤 Check-Out:</span>
-                                                <span className={`text-xs font-bold ${isCheckedIn ? 'text-emerald-600 animate-pulse' : 'text-slate-800 dark:text-slate-200'}`}>
-                                                    {checkOutTimeStr}
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-2 sm:justify-end">
-                                                <span className="text-xs font-semibold text-slate-500">⏱️ Working Hours:</span>
-                                                <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
-                                                    {workingHoursStr}
-                                                </span>
-                                            </div>
-                                        </div>
+                <AssignedTeamCard
+                    title="Current Team"
+                    description="Assigned roles for project execution and reviews."
+                    emptyTitle="No team members assigned."
+                    emptyDescription="Ask super admin to complete Phase 1 role assignment before execution."
+                    teamMembers={project.team_members}
+                    projectCode={project.project_code}
+                    projectName={project.name}
+                    renderMember={(teamMember, _idx, { inModal }) => {
+                        const attendanceStats = computeMemberAttendanceStats(teamMember.member_id, project);
+                        return (
+                            <div
+                                key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
+                                className="rounded-2xl border border-slate-200/60 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900"
+                            >
+                                <div className="flex items-center justify-between gap-3">
+                                    <div>
+                                        <p className="font-medium text-slate-900 dark:text-white">{teamMember.member?.name || "Unknown member"}</p>
+                                        <p className="text-sm text-slate-500">{teamMember.role?.name || "No role assigned"}</p>
                                     </div>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <EmptyState title="No team members assigned." description="Ask super admin to complete Phase 1 role assignment before execution." />
-                    )}
-                </SectionCard>
+                                    <StatusBadge value={teamMember.status} />
+                                </div>
+                                <MemberAttendanceBar stats={attendanceStats} />
+                            </div>
+                        );
+                    }}
+                />
             </div>
 
-            <div className="grid gap-4 xl:grid-cols-2 items-stretch">
+            <div id="survey-reference-section" className="grid gap-4 xl:grid-cols-3 items-start">
                 <SectionCard
                     title="Scope of Work"
                     description="Project scope of work, deliverables, and linked field survey plans."
-                    className="flex flex-col"
+                    className="xl:col-span-2 flex flex-col"
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             {project.survey_plans?.length > 0 && (
@@ -974,61 +871,14 @@ export default function ProjectShow({
                     </form>
                 </Modal>
 
-                <SectionCard
+                <SurveySubmissionQueueCard
                     title="Survey Submission Queue"
                     description="Submitted field-duty reports pending/approved before drafting."
-                    className="flex flex-col"
-                    actions={
-                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            {project.survey_submissions?.length || 0} {(project.survey_submissions?.length || 0) === 1 ? "Submission" : "Submissions"}
-                        </span>
-                    }
-                >
-                    {project.survey_submissions?.length ? (
-                        <div className="space-y-3">
-                            {project.survey_submissions.map((submission) => (
-                                <div key={submission.id} className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900">
-                                    <div className="flex items-center justify-between gap-3">
-                                        <div className="min-w-0">
-                                            <p className="font-medium text-slate-900 dark:text-white">Visit #{submission.survey_visit_id}</p>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                Submitted by <span className="font-medium text-slate-700 dark:text-slate-200">{submission.submitted_by?.name || "Unknown"}</span>{" "}
-                                                • {formatDateTime(submission.submitted_at) || "No timestamp"}
-                                            </p>
-                                        </div>
-                                        <StatusBadge value={submission.status_key} />
-                                    </div>
-                                    <p className="mt-2 text-sm text-slate-500">
-                                        Reviewed by{" "}
-                                        {submission.reviewed_by?.name
-                                            ? submission.reviewed_by.name
-                                            : submission.reviewed_at
-                                                ? "authorized reviewer"
-                                                : "Pending review"}
-                                    </p>
-                                    <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-                                        {submission.review_notes || "No review notes yet."}
-                                    </p>
-                                    {submission.survey_visit ? (
-                                        <div className="mt-4 grid gap-2 border-t border-slate-200 pt-3 text-xs text-slate-500 sm:grid-cols-2 dark:border-slate-700">
-                                            <Metric label="Points" value={submission.survey_visit.total_points_captured} />
-                                            <Metric label="Distance (m)" value={formatNumber(submission.survey_visit.distance_covered_m)} />
-                                            <Metric label="Elevation (m)" value={formatNumber(submission.survey_visit.elevation_m)} />
-                                            <Metric label="Day" value={submission.survey_visit.day_number} />
-                                            <Metric label="Checked in" value={formatDateTime(submission.survey_visit.check_in_at)} span="sm:col-span-2" />
-                                            <FileAttachment path={submission.survey_visit.file_path} span="sm:col-span-2" />
-                                        </div>
-                                    ) : null}
-                                    {submission.survey_visit?.photos?.length ? (
-                                        <PhotoGrid photos={submission.survey_visit.photos} className="mt-3" />
-                                    ) : null}
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <EmptyState title="No survey submissions yet." description="Submitted field-duty reports (from POST /survey-duty/submit-data) appear here with their GPS, photos, remarks, and captured file." />
-                    )}
-                </SectionCard>
+                    emptyDescription="Submitted field-duty reports (from POST /survey-duty/submit-data) appear here with their GPS, photos, remarks, and captured file."
+                    submissions={project.survey_submissions}
+                    projectCode={project.project_code}
+                    projectName={project.name}
+                />
             </div>
 
             <div id="project-checklist-workspace" className="scroll-mt-28">

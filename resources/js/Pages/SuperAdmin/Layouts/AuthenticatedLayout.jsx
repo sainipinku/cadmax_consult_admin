@@ -12,6 +12,10 @@ import { IoSettings } from "react-icons/io5";
 import { SettingsProvider } from "@/Components/SettingsProvider";
 import Sidebar from "./Sidebar";
 import EmulationBanner from "@/Components/EmulationBanner";
+import NewProjectModal, {
+    openNewProjectModal,
+    useNewProjectModalTrigger,
+} from "@/Pages/Construction/Components/NewProjectModal";
 import { route } from "ziggy-js";
 
 import {
@@ -190,6 +194,18 @@ export default function AuthenticatedLayout({ header, children }) {
     const [notificationsLoading, setNotificationsLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifications, setNotifications] = useState([]);
+
+    const canCreateProject = isProjectAdmin || hasPerm("project.create");
+    const [newProjectModalOpen, setNewProjectModalOpen] = useNewProjectModalTrigger(canCreateProject);
+    const isAdminContext = (() => {
+        if (guard === "admin") return true;
+        try {
+            return route().current("admin.*");
+        } catch {
+            return false;
+        }
+    })();
+    const newProjectRoutePrefix = isAdminContext ? "admin.construction" : "super.construction";
 
     const formatRelativeTime = (value) => {
         if (!value) return "";
@@ -461,15 +477,16 @@ export default function AuthenticatedLayout({ header, children }) {
                                     {/* RIGHT SECTION: Actions + EmulationBanner + Avatar */}
                                     <div className="flex items-center gap-2 shrink-0">
                                         <EmulationBanner />
-                                        {(isProjectAdmin || hasPerm("project.create")) && (
+                                        {canCreateProject && (
                                             <div className="hidden sm:flex items-center gap-2 mr-2">
-                                                <Link
-                                                    href={route("super.construction.projects.index")}
+                                                <button
+                                                    type="button"
+                                                    onClick={openNewProjectModal}
                                                     className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 transition"
                                                 >
                                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                                                     New Project
-                                                </Link>
+                                                </button>
                                             </div>
                                         )}
 
@@ -733,6 +750,18 @@ export default function AuthenticatedLayout({ header, children }) {
                     >
                         {children}
                     </main>
+
+                    {canCreateProject && (
+                        <NewProjectModal
+                            show={newProjectModalOpen}
+                            onClose={() => setNewProjectModalOpen(false)}
+                            routePrefix={newProjectRoutePrefix}
+                            initialCompanies={user.companies ?? null}
+                            initialClients={user.clients ?? null}
+                            initialUserCompanyId={user.user_company_id}
+                            initialNextCode={user.next_project_code ?? null}
+                        />
+                    )}
 
                     <Toaster
                         position="top-right"

@@ -5,9 +5,27 @@ import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
+import { openNewProjectModal } from "@/Pages/Construction/Components/NewProjectModal";
+import { FaPlus } from "react-icons/fa";
 
 export default function ProjectsIndex({ projects }) {
     const { props } = usePage();
+    const auth = props?.auth;
+    const activeRole = auth?.active_role;
+    const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const isProjectAdmin = activeRoleSlug === "project_admin";
+    const isSuperAdmin =
+        auth?.guard === "superadmin" ||
+        auth?.user?.email === "superadmin@gmail.com" ||
+        Boolean(auth?.user?.is_super_admin) ||
+        auth?.user?.slug === "super-admin" ||
+        auth?.user?.slug === "super_admin";
+    const userPermissions = auth?.permissions || auth?.construction_permissions || props?.permissions || [];
+    const canCreateProject =
+        isSuperAdmin ||
+        isProjectAdmin ||
+        userPermissions.includes("project.create") ||
+        userPermissions.includes("*");
     const pendingCadApprovals = Array.isArray(props?.pending_assigned_cad_approvals)
         ? props.pending_assigned_cad_approvals
         : [];
@@ -19,6 +37,24 @@ export default function ProjectsIndex({ projects }) {
                 approvals={pendingCadApprovals}
                 className="cad-action-blink-border"
             />
+            {canCreateProject && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">Create Project</h2>
+                        <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                            Register a new construction project directly from the Admin workspace.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={openNewProjectModal}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
+                    >
+                        <FaPlus size={13} />
+                        New Project
+                    </button>
+                </div>
+            )}
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Assigned Projects" value={projects.length} />
                 <StatCard label="Budget Approved" value={projects.filter((project) => project.current_stage === "budget_approved").length} />

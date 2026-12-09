@@ -6,6 +6,7 @@ import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import DeleteActionButton from "@/Components/DeleteActionButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
+import { openNewProjectModal } from "@/Pages/Construction/Components/NewProjectModal";
 import {
     FaProjectDiagram,
     FaPlayCircle,
@@ -160,14 +161,15 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                             Register Client
                         </Link>
                     )}
-                    {hasPerm("project.manage") && (
-                        <Link
-                            href={route("super.construction.projects.index")}
+                    {hasPerm("project.create") && (
+                        <button
+                            type="button"
+                            onClick={openNewProjectModal}
                             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
                         >
                             <FaPlus size={13} />
                             Create Project
-                        </Link>
+                        </button>
                     )}
                 </div>
             </div>
@@ -468,13 +470,14 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                 ))}
                             </select>
                             {hasPerm("project.create") && (
-                                <Link
-                                    href={route("super.construction.projects.index")}
+                                <button
+                                    type="button"
+                                    onClick={openNewProjectModal}
                                     className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-indigo-500"
                                 >
                                     <FaPlus size={12} />
                                     New Project
-                                </Link>
+                                </button>
                             )}
                         </div>
                     }

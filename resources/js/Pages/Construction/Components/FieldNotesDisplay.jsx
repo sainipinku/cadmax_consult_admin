@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toSafePublicUrl } from "@/lib/constructionDocuments";
 
 function getFileIcon(ext = "") {
     const e = String(ext).toLowerCase().replace(/^\./, "");
@@ -302,16 +303,12 @@ export default function FieldNotesDisplay({ notes, compact = false, hideRemarks 
                         </p>
                     </div>
 
-                    <div className="grid gap-2 sm:grid-cols-2">
+                    <div className={totalFilesCount > 1 ? "grid gap-2 sm:grid-cols-2" : "grid gap-2"}>
                         {allFileGroups.map((group) =>
                             group.files.map((file, fIdx) => {
                                 const href = file.url || file.path;
-                                if (!href) return null;
-                                const safeHref = /^https?:\/\//i.test(href)
-                                    ? href
-                                    : href.startsWith("/")
-                                    ? href
-                                    : "/" + href.replace(/^\/+/, "");
+                                const safeHref = toSafePublicUrl(href);
+                                if (!safeHref) return null;
                                 const ext = file.extension || file.name?.split(".").pop() || "";
                                 return (
                                     <div

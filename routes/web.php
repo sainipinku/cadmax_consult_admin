@@ -365,6 +365,9 @@ Route::prefix('super/construction')
         Route::get('/projects', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'index'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.index');
+        Route::get('/projects/create-meta', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'createMeta'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.create-meta');
         Route::get('/projects/next-code', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'nextProjectCode'])
             ->name('projects.next-code');
         Route::get('/projects/current-ip-location', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'currentIpLocation'])
@@ -716,6 +719,18 @@ Route::prefix('admin/construction')
         Route::get('/projects', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'index'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.index');
+        Route::get('/projects/create-meta', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'createMeta'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.create-meta');
+        Route::get('/projects/next-code', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'nextProjectCode'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.next-code');
+        Route::get('/projects/current-ip-location', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'currentIpLocation'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.current-ip-location');
+        Route::post('/projects', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'store'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.store');
         Route::get('/projects/{project}', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'show'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.show');
