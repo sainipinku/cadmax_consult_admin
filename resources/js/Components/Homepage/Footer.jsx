@@ -1,18 +1,20 @@
 import { useTheme } from '@/Contexts/ThemeContext';
 import { Link } from '@inertiajs/react';
-import { Building2, Twitter, Linkedin, Github, Instagram } from 'lucide-react';
+import { Twitter, Linkedin, Github, Instagram } from 'lucide-react';
+import PublicBrandMark from '@/Components/PublicBrandMark';
 
 export default function Footer() {
     const { isDark } = useTheme();
     const currentYear = new Date().getFullYear();
 
-    const bgColor = isDark ? 'bg-[#0f172a] border-gray-800' : 'bg-gray-50 border-gray-200';
-    const textColor = isDark ? 'text-white' : 'text-gray-900';
-    const subTextColor = isDark ? 'text-gray-400' : 'text-gray-600';
+    const bgColor = isDark ? 'bg-[#04120D] border-emerald-500/20' : 'bg-[#F2F7F4] border-emerald-100';
+    const textColor = isDark ? 'text-white' : 'text-[#06281E]';
+    const subTextColor = isDark ? 'text-slate-400' : 'text-[#4B6358]';
 
     const links = [
-        { name: 'Browse Jobs', href: route('jobs.index') },
-        { name: 'Companies', href: route('companies.index') },
+        { name: 'Core Features', href: route('homepage') + '#features' },
+        { name: 'Admin Panel', href: route('homepage') + '#admin-panel' },
+        { name: 'How It Works', href: route('homepage') + '#workflow' },
         { name: 'About Us', href: route('about') },
         { name: 'Contact', href: route('contact.show') },
     ];
@@ -30,21 +32,18 @@ export default function Footer() {
                 <div className="grid md:grid-cols-4 gap-8">
                     {/* Brand */}
                     <div className="md:col-span-2">
-                        <Link href={route('home')} className="flex items-center gap-2 mb-4">
-                            <div className="w-10 h-10 rounded-lg bg-blue-500 flex items-center justify-center">
-                                <Building2 className="w-6 h-6 text-white" />
-                            </div>
-                            <span className={`text-xl font-bold ${textColor}`}>ATS</span>
+                        <Link href={route('homepage')} className="inline-flex items-center mb-4">
+                            <PublicBrandMark isDark={isDark} size="sm" subtitle="Field Operations & ERP" />
                         </Link>
-                        <p className={`text-sm max-w-xs mb-4 ${subTextColor}`}>
-                            Connecting talented professionals with world-class employers.
+                        <p className={`text-sm max-w-sm mb-4 ${subTextColor}`}>
+                            Track My Survey — Every Project. Every Team. Every Field Operation. Connected.
                         </p>
                         <div className="flex items-center gap-3">
                             {socialLinks.map((social) => (
                                 <a
                                     key={social.name}
                                     href={social.href}
-                                    className={`p-2 rounded-lg transition-colors ${subTextColor} hover:text-blue-500`}
+                                    className={`p-2 rounded-lg transition-colors ${subTextColor} hover:text-[#50B000] dark:hover:text-emerald-400`}
                                     aria-label={social.name}
                                 >
                                     <social.icon className="w-4 h-4" />
@@ -59,7 +58,7 @@ export default function Footer() {
                         <ul className="space-y-2">
                             {links.map((link) => (
                                 <li key={link.name}>
-                                    <Link href={link.href} className={`text-sm ${subTextColor} hover:text-blue-500 transition-colors`}>
+                                    <Link href={link.href} className={`text-sm ${subTextColor} hover:text-[#50B000] dark:hover:text-emerald-400 transition-colors`}>
                                         {link.name}
                                     </Link>
                                 </li>
@@ -71,21 +70,20 @@ export default function Footer() {
                     <div>
                         <h3 className={`font-semibold text-sm mb-4 ${textColor}`}>Contact</h3>
                         <ul className={`space-y-2 text-sm ${subTextColor}`}>
-                            <li>support@ats.com</li>
-                            <li>+1 (555) 123-4567</li>
-                            <li>San Francisco, CA</li>
+                            <li>support@trackmysurvey.com</li>
+                            <li>trackmysurvey.com</li>
                         </ul>
                     </div>
                 </div>
 
                 {/* Bottom */}
-                <div className={`mt-8 pt-8 border-t ${isDark ? 'border-gray-800' : 'border-gray-200'} flex flex-col md:flex-row items-center justify-between gap-4`}>
+                <div className={`mt-8 pt-8 border-t ${isDark ? 'border-emerald-500/20' : 'border-emerald-100'} flex flex-col md:flex-row items-center justify-between gap-4`}>
                     <p className={`text-sm ${subTextColor}`}>
-                        {currentYear} ATS. All rights reserved.
+                        © {currentYear} Track My Survey. All rights reserved.
                     </p>
                     <div className="flex items-center gap-4 text-sm">
-                        <Link href="/privacy" className={`${subTextColor} hover:text-blue-500`}>Privacy</Link>
-                        <Link href="/terms" className={`${subTextColor} hover:text-blue-500`}>Terms</Link>
+                        <Link href="/privacy-policy" className={`${subTextColor} hover:text-[#50B000] dark:hover:text-emerald-400`}>Privacy Policy</Link>
+                        <Link href="/terms-and-conditions" className={`${subTextColor} hover:text-[#50B000] dark:hover:text-emerald-400`}>Terms &amp; Conditions</Link>
                     </div>
                 </div>
             </div>

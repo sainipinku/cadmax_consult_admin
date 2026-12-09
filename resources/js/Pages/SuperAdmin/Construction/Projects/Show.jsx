@@ -14,7 +14,15 @@ import DynamicChecklistManager from "@/Pages/Construction/Components/DynamicChec
 import FieldNotesDisplay from "@/Pages/Construction/Components/FieldNotesDisplay";
 import ProjectActivityLog from "@/Pages/Construction/Components/ProjectActivityLog";
 import { getMemberRoleBadges, formatMemberSelectOption, formatMemberOptionLabel } from "@/lib/memberBadges";
+import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
+import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
+import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
+import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
+import { resolveDocumentUrl, isImageDocument, toSafePublicUrl } from "@/lib/constructionDocuments";
+import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySubmissionQueueCard";
+import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, GsapLoadingBanner } from "@/Pages/Construction/Components/AssignedTeamCard";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -280,8 +288,9 @@ const taskMatchesRole = (task, targetRoleKey, { members = [], projectTeamMembers
     return false;
 };
 
-export default function ProjectShow({ project, members, roles, activityLog, workflowSummary }) {
-    const { auth } = usePage().props;
+export default function ProjectShow({ project, members, roles, activityLog, workflowSummary, companyApprovalAdmins = [], canAssignApprovalAdmin = false }) {
+    const pageProps = usePage().props;
+    const { auth } = pageProps;
     const currentUser = auth?.user;
     const guard = auth?.guard;
     const activeRoleSlug = String(auth?.active_role?.slug || auth?.active_role || "").toLowerCase();
@@ -437,6 +446,26 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         status: "active",
     });
 
+    const teamCoverageSummary = useMemo(() => {
+        const list = Array.isArray(project.team_members) ? project.team_members : [];
+        const activeMembers = list.filter((tm) => String(tm.status || "active").toLowerCase() === "active");
+        const primaryMember = activeMembers.find((tm) => tm.is_primary) || list.find((tm) => tm.is_primary);
+        const roleLabels = activeMembers.map((tm) =>
+            `${tm.role?.slug || ""} ${tm.role?.name || ""}`.toLowerCase()
+        );
+        const checks = [
+            { label: "Project Admin", covered: roleLabels.some((r) => /admin|manager/.test(r)) },
+            { label: "Field Surveyor", covered: roleLabels.some((r) => /survey/.test(r)) },
+            { label: "Draft Person", covered: roleLabels.some((r) => /draft|cad/.test(r)) },
+        ];
+        return {
+            total: list.length,
+            active: activeMembers.length,
+            primaryName: primaryMember?.member?.name || null,
+            checks,
+        };
+    }, [project.team_members]);
+
     const taskForm = useForm({
         title: "",
         description: "",
@@ -523,7 +552,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 member: m,
                 role: r,
             };
-        }).filter((tm) => tm.member_id && tm.status === "active");
+        }).filter((tm) => tm.member_id && (tm.status === "active" || tm.status === "1"));
     }, [project]);
 
     const roleFilterOptions = useMemo(() => {
@@ -595,6 +624,80 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
     const [showCreateTask, setShowCreateTask] = useState(false);
     const [showAdvancedTaskFields, setShowAdvancedTaskFields] = useState(false);
+    const [bannerReviewTarget, setBannerReviewTarget] = useState(null);
+    const bannerCadReviewForm = useForm({
+        decision: "approved",
+        remarks: "",
+        drawing_approval_id: "",
+        drawing_revision_id: "",
+    });
+    const projectPendingCadApprovals = useMemo(
+        () => (pageProps?.pending_assigned_cad_approvals || []).filter(
+            (a) => Number(a.project_id) === Number(project.id)
+        ),
+        [pageProps?.pending_assigned_cad_approvals, project.id]
+    );
+    const openBannerCadReview = useCallback((item) => {
+        if (!item) return;
+        const jobs = Array.isArray(project?.drafting_jobs) ? project.drafting_jobs : [];
+        let matched = item.drafting_job_id
+            ? jobs.find((j) => Number(j.id) === Number(item.drafting_job_id))
+            : null;
+        if (!matched && item.drawing_revision_id) {
+            matched = jobs.find((j) =>
+                (j.drawing_revisions || []).some((r) => Number(r.id) === Number(item.drawing_revision_id))
+            );
+        }
+        const jobObj = matched || (item.drafting_job_id ? { id: item.drafting_job_id } : null);
+        if (!jobObj?.id) {
+            toast.error("Unable to locate CAD drafting job for this approval.");
+            return;
+        }
+        const revObj =
+            (matched?.drawing_revisions || []).find((r) => Number(r.id) === Number(item.drawing_revision_id)) ||
+            {
+                id: item.drawing_revision_id,
+                drawing_no: item.drawing_no,
+                revision_no: item.revision_no,
+                drawing_type: item.drawing_type,
+                pdf_document: item.file_path ? { file_path: item.file_path } : null,
+            };
+        bannerCadReviewForm.setData({
+            decision: "approved",
+            remarks: "",
+            drawing_approval_id: item.approval_id || "",
+            drawing_revision_id: revObj?.id || "",
+        });
+        bannerCadReviewForm.clearErrors();
+        setBannerReviewTarget({ job: jobObj, latestRev: revObj, file_path: item.file_path || null });
+    }, [project?.drafting_jobs]);
+    useEffect(() => {
+        if (typeof window === "undefined" || !projectPendingCadApprovals.length) return;
+        const params = new URLSearchParams(window.location.search);
+        const targetApprovalId = params.get("review_approval");
+        if (!targetApprovalId) return;
+        const match = projectPendingCadApprovals.find(
+            (item) => String(item.approval_id) === String(targetApprovalId)
+        );
+        if (match) {
+            openBannerCadReview(match);
+        }
+    }, [project?.id]);
+    const submitBannerCadReview = (decision) => {
+        if (!bannerReviewTarget?.job?.id) return;
+        bannerCadReviewForm.transform((data) => ({ ...data, decision }));
+        bannerCadReviewForm.post(route("super.construction.projects.drafting-jobs.review", [project.id, bannerReviewTarget.job.id]), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setBannerReviewTarget(null);
+                toast.success(decision === "approved" ? "CAD drawing approved." : "Revision requested.");
+            },
+            onError: (errors) => {
+                const firstErr = Object.values(errors || {})[0];
+                toast.error(firstErr ? String(firstErr) : "Failed to submit CAD review. Please check your permissions or reload.");
+            },
+        });
+    };
 
     // Execution Tasks pagination (10 per batch, 2 per row) + GSAP choreography
     const [visibleTaskCount, setVisibleTaskCount] = useState(TASKS_PER_PAGE);
@@ -1007,7 +1110,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             submissions: project.survey_submissions?.length || 0,
             draftingJobs: project.drafting_jobs?.length || 0,
             approvals: project.drawing_approvals?.length || 0,
-            executionTasks: taskCounts.total || project.execution_tasks?.length || 0,
+            executionTasks: taskCounts.total ?? mergedTaskList.length ?? 0,
             dailyProgressReports: project.daily_progress_reports?.length || 0,
             attendanceRecords: project.attendance_records?.length || 0,
             materialStocks: project.material_stocks?.length || 0,
@@ -1017,9 +1120,20 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         [project, taskCounts]
     );
 
+    const assignedCadAdminName = useMemo(() => {
+        const direct = project?.drawing_approvals || project?.drawingApprovals || [];
+        const jobApprovals = (project?.drafting_jobs || project?.draftingJobs || []).flatMap(
+            (job) => (job?.drawing_revisions || job?.drawingRevisions || []).flatMap((rev) => rev?.approvals || [])
+        );
+        const pending = [...direct, ...jobApprovals]
+            .reverse()
+            .find((a) => String(a?.decision || "").toLowerCase() === "pending" && a?.assigned_to?.name);
+        return pending?.assigned_to?.name || null;
+    }, [project]);
+
     return (
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="super">
-            <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} />
+            <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
 
             {/* Role-Specific Drafter Banner */}
             {isDraftPersonUser && (
@@ -1062,7 +1176,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
             {/* Metric Stat Cards */}
             {isDraftPersonUser ? (
-                <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 items-stretch">
                     <StatCard compact label="Drafting Jobs" value={metrics.draftingJobs} />
                     <StatCard compact label="Approvals" value={metrics.approvals} />
                     <StatCard compact label="Survey Submissions" value={metrics.submissions} />
@@ -1071,7 +1185,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     <StatCard compact label="Team Members" value={metrics.teamMembers} />
                 </div>
             ) : (
-                <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 items-stretch">
                     <StatCard compact label="Budget Versions" value={metrics.budgets} />
                     <StatCard compact label="Team Members" value={metrics.teamMembers} />
                     <StatCard compact label="Survey Plans" value={metrics.surveyPlans} />
@@ -1088,7 +1202,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             )}
 
             {/* Scope of Work & Survey Submission Queue */}
-            <div id="survey-reference-section" className="grid gap-4 xl:grid-cols-3 items-stretch">
+            <div id="survey-reference-section" className="grid gap-4 xl:grid-cols-3 items-start">
                 <SectionCard
                     title="Scope of Work"
                     description="Project scope of work, deliverables, and linked field survey plans."
@@ -1235,82 +1349,19 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     </form>
                 </Modal>
 
-                <SectionCard
+                <SurveySubmissionQueueCard
                     title="Survey Submission Queue"
                     description="Review outcomes with full GPS/photos/report references before drafting starts."
-                    className="flex flex-col"
-                    actions={
-                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                            {project.survey_submissions?.length || 0} {(project.survey_submissions?.length || 0) === 1 ? "Submission" : "Submissions"}
-                        </span>
-                    }
-                >
-                    {project.survey_submissions?.length ? (
-                        <div className="space-y-3 max-h-[820px] overflow-y-auto pr-1">
-                            {project.survey_submissions.map((submission) => (
-                                <div key={submission.id} className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                            <p className="font-medium text-slate-900 dark:text-white">Visit #{submission.survey_visit_id}</p>
-                                            <p className="mt-1 text-xs text-slate-500">
-                                                Submitted by{" "}
-                                                <span className="font-medium text-slate-700 dark:text-slate-200">{submission.submitted_by?.name || "Unknown"}</span>
-                                                {" • "}
-                                                {formatDateTime(submission.submitted_at) || "No timestamp"}
-                                            </p>
-                                        </div>
-                                        <StatusBadge value={submission.status_key} />
-                                    </div>
-                                    <p className="mt-2 text-sm text-slate-500">
-                                        Reviewed by{" "}
-                                        {submission.reviewed_by?.name
-                                            ? submission.reviewed_by.name
-                                            : submission.reviewed_at
-                                                ? "authorized reviewer"
-                                                : "Pending review"}
-                                    </p>
-                                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">
-                                        {submission.review_notes || "No review notes yet."}
-                                    </p>
-                                    {submission.survey_visit ? (
-                                        <div className="mt-4 grid gap-2 border-t border-slate-200 pt-3 text-xs sm:grid-cols-2 dark:border-slate-700">
-                                            <SubMetric label="Points" value={submission.survey_visit.total_points_captured} />
-                                            <SubMetric label="Distance (m)" value={formatNumber(submission.survey_visit.distance_covered_m)} />
-                                            <SubMetric label="Elevation (m)" value={formatNumber(submission.survey_visit.elevation_m)} />
-                                            <SubMetric label="Day" value={submission.survey_visit.day_number} />
-                                            <SubMetric label="Latitude" value={submission.survey_visit.check_in_latitude ? Number(submission.survey_visit.check_in_latitude).toFixed(6) : undefined} />
-                                            <SubMetric label="Longitude" value={submission.survey_visit.check_in_longitude ? Number(submission.survey_visit.check_in_longitude).toFixed(6) : undefined} />
-                                            <FileAttachment path={submission.survey_visit.file_path} span="sm:col-span-2" />
-                                        </div>
-                                    ) : null}
-                                    {submission.survey_visit?.photos?.length ? (
-                                        <PhotoGrid photos={submission.survey_visit.photos} className="mt-3" />
-                                    ) : null}
-                                    {submission.survey_visit?.remarks || submission.survey_visit?.notes ? (
-                                        <div className="mt-3 space-y-2">
-                                            {submission.survey_visit.remarks ? (
-                                                <div className="rounded-xl bg-amber-50/70 p-3 text-xs text-amber-900 dark:bg-amber-950/20 dark:text-amber-100">
-                                                    <p className="font-semibold">Remarks</p>
-                                                    <p className="mt-1 whitespace-pre-wrap break-words">{submission.survey_visit.remarks}</p>
-                                                </div>
-                                            ) : null}
-                                            {submission.survey_visit.notes ? (
-                                                <FieldNotesDisplay notes={submission.survey_visit.notes} />
-                                            ) : null}
-                                        </div>
-                                    ) : null}
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <EmptyState title="No survey submissions yet." description="Submitted field-duty reports render here with full GPS/photos/report payloads without manual frontend changes." />
-                    )}
-                </SectionCard>
+                    emptyDescription="Submitted field-duty reports render here with full GPS/photos/report payloads without manual frontend changes."
+                    submissions={project.survey_submissions}
+                    projectCode={project.project_code}
+                    projectName={project.name}
+                />
             </div>
 
             {/* Team Assignment (Admin Only) & Assigned Team */}
             {canAddTeamMember ? (
-                <div className="grid gap-6 xl:grid-cols-2">
+                <div className="grid gap-6 xl:grid-cols-2 items-start">
                     <SectionCard title="Team Assignment" description="Assign project admin, surveyor, draft person, and review roles to project members.">
                         <form
                             onSubmit={(e) => {
@@ -1358,50 +1409,97 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <input type="checkbox" checked={teamForm.data.is_primary} onChange={(e) => teamForm.setData("is_primary", e.target.checked)} />
                                 Mark this assignment as primary
                             </label>
-                            <button type="submit" disabled={teamForm.processing} className="rounded-xl bg-slate-900 px-4 py-3 font-medium text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500">
+                            <button
+                                type="submit"
+                                disabled={teamForm.processing}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                            >
                                 {teamForm.processing ? "Assigning..." : "Assign Team Member"}
                             </button>
+
+                            {teamForm.processing ? (
+                                <GsapLoadingBanner
+                                    label="Assigning team member & syncing project access..."
+                                    markerClass="team-assign-loader"
+                                />
+                            ) : null}
+
+                            {/* Live Role Coverage & Assignment Guide */}
+                            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 dark:border-slate-800">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                        Project Role Coverage
+                                    </span>
+                                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                        {teamCoverageSummary.active} Active • {teamCoverageSummary.total} Total
+                                        {teamCoverageSummary.primaryName ? ` • Primary: ${teamCoverageSummary.primaryName}` : ""}
+                                    </span>
+                                </div>
+                                <p className="mt-2 leading-relaxed text-slate-600 dark:text-slate-300">
+                                    Select a Construction Role first to filter matching specialists automatically. Assigning Field Surveyor, Draft Person, and Project Admin roles ensures checklists, CAD transfers, and approval routing run smoothly without delays.
+                                </p>
+                                <div className="mt-2.5 flex flex-wrap gap-2">
+                                    {teamCoverageSummary.checks.map((item) => (
+                                        <span
+                                            key={item.label}
+                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                                item.covered
+                                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300"
+                                                    : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/35 dark:text-amber-300"
+                                            }`}
+                                        >
+                                            <span>{item.covered ? "✓" : "•"}</span>
+                                            <span>{item.label}</span>
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
                         </form>
                     </SectionCard>
 
-                    <SectionCard title="Assigned Team" description="Current team and role coverage for this project.">
-                        {project.team_members?.length ? (
-                            <div className="space-y-3">
-                                {project.team_members.map((teamMember) => (
-                                    <TeamMemberRow
-                                        key={teamMember.id}
-                                        teamMember={teamMember}
-                                        project={project}
-                                        roles={roles}
-                                        canEditTeamMember={canEditTeamMember}
-                                        canDeleteTeamMember={canDeleteTeamMember}
-                                    />
-                                ))}
-                            </div>
-                        ) : (
-                            <EmptyState title="No team assigned yet." description="Assign the project admin and Phase 2 roles to unlock survey and drafting execution." />
+                    <AssignedTeamCard
+                        title="Assigned Team"
+                        description="Current team and role coverage for this project."
+                        emptyTitle="No team assigned yet."
+                        emptyDescription="Assign the project admin and Phase 2 roles to unlock survey and drafting execution."
+                        teamMembers={project.team_members}
+                        projectCode={project.project_code}
+                        projectName={project.name}
+                        isLoading={teamForm.processing}
+                        renderMember={(teamMember, _idx, { inModal }) => (
+                            <TeamMemberRow
+                                key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
+                                teamMember={teamMember}
+                                project={project}
+                                roles={roles}
+                                canEditTeamMember={canEditTeamMember}
+                                canDeleteTeamMember={canDeleteTeamMember}
+                                modalZIndex={inModal ? 60 : undefined}
+                            />
                         )}
-                    </SectionCard>
+                    />
                 </div>
             ) : (
-                <SectionCard title="Assigned Team" description="Current team and role coverage for this project.">
-                    {project.team_members?.length ? (
-                        <div className="space-y-3">
-                            {project.team_members.map((teamMember) => (
-                                <TeamMemberRow
-                                    key={teamMember.id}
-                                    teamMember={teamMember}
-                                    project={project}
-                                    roles={roles}
-                                    canEditTeamMember={canEditTeamMember}
-                                    canDeleteTeamMember={canDeleteTeamMember}
-                                />
-                            ))}
-                        </div>
-                    ) : (
-                        <EmptyState title="No team assigned yet." description="Team members assigned to this project will appear here." />
+                <AssignedTeamCard
+                    title="Assigned Team"
+                    description="Current team and role coverage for this project."
+                    emptyTitle="No team assigned yet."
+                    emptyDescription="Team members assigned to this project will appear here."
+                    teamMembers={project.team_members}
+                    projectCode={project.project_code}
+                    projectName={project.name}
+                    renderMember={(teamMember, _idx, { inModal }) => (
+                        <TeamMemberRow
+                            key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
+                            teamMember={teamMember}
+                            project={project}
+                            roles={roles}
+                            canEditTeamMember={canEditTeamMember}
+                            canDeleteTeamMember={canDeleteTeamMember}
+                            modalZIndex={inModal ? 60 : undefined}
+                        />
                     )}
-                </SectionCard>
+                />
             )}
 
             {/* Execution Tasks - Compact Mini-Space, 2 per row, 10 per batch + GSAP Choreography */}
@@ -1512,24 +1610,22 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                         onClick={() => setSelectedRoleFilter(option.key)}
                                         onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.04, y: -1 })}
                                         onMouseLeave={handleTaskPopLeave}
-                                        className={`et-filter-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors shadow-2xs ${
-                                            isSelected
-                                                ? isUnassignedPill
-                                                    ? "bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900"
-                                                    : "bg-indigo-600 text-white shadow-indigo-600/20 ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900"
-                                                : "bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:border-slate-800"
-                                        }`}
+                                        className={`et-filter-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors shadow-2xs ${isSelected
+                                            ? isUnassignedPill
+                                                ? "bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900"
+                                                : "bg-indigo-600 text-white shadow-indigo-600/20 ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900"
+                                            : "bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:border-slate-800"
+                                            }`}
                                     >
                                         <span className="text-xs leading-none">{option.icon}</span>
                                         <span>{option.label}</span>
                                         <span
-                                            className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
-                                                isSelected
-                                                    ? "bg-white/25 text-white"
-                                                    : option.count > 0
-                                                        ? "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
-                                                        : "bg-slate-100/60 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500"
-                                            }`}
+                                            className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${isSelected
+                                                ? "bg-white/25 text-white"
+                                                : option.count > 0
+                                                    ? "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+                                                    : "bg-slate-100/60 text-slate-400 dark:bg-slate-800/60 dark:text-slate-500"
+                                                }`}
                                         >
                                             {option.count}
                                         </span>
@@ -1689,6 +1785,11 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 )}
 
                 <div>
+                    <PendingCadApprovalAlertBanner
+                        approvals={projectPendingCadApprovals}
+                        className="cad-action-blink-border"
+                        onReview={openBannerCadReview}
+                    />
                     {visibleTaskList.length ? (
                         <div className="space-y-3">
                             <div className="grid gap-3 md:grid-cols-2">
@@ -1704,6 +1805,8 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                         canManageChecklist={canManageChecklist}
                                         canTransferTask={canTransferTask}
                                         canAssignDraftsman={isAdminUser && canTransferTask}
+                                        companyApprovalAdmins={companyApprovalAdmins}
+                                        canAssignApprovalAdmin={Boolean(canAssignApprovalAdmin)}
                                         onEdit={() => setEditingTask(task)}
                                         onPopEnter={handleTaskPopEnter}
                                         onPopLeave={handleTaskPopLeave}
@@ -1987,6 +2090,13 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     </div>
                 </Modal>
             ) : null}
+
+            <CadReviewModal
+                reviewTarget={bannerReviewTarget}
+                form={bannerCadReviewForm}
+                onClose={() => setBannerReviewTarget(null)}
+                onSubmit={submitBannerCadReview}
+            />
         </ConstructionShell>
     );
 }
@@ -2004,8 +2114,11 @@ function TaskRow({
     canManageChecklist: propCanManageChecklist,
     canTransferTask: propCanTransfer,
     canAssignDraftsman: propCanAssignDraftsman,
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin: propCanAssignApprovalAdmin = false,
 }) {
-    const { auth } = usePage().props;
+    const pageProps = usePage().props;
+    const { auth } = pageProps;
     const currentUser = auth?.user;
     const guard = auth?.guard;
     const isImpersonating = Boolean(auth?.is_impersonating);
@@ -2060,6 +2173,9 @@ function TaskRow({
     const [showAddChecklistModal, setShowAddChecklistModal] = useState(false);
     const [previewImage, setPreviewImage] = useState(null);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
+    const [activeVisitTab, setActiveVisitTab] = useState(0);
+    const [showModalChecklists, setShowModalChecklists] = useState(null);
+    const detailsModalListRef = useRef(null);
     const [showTransferModal, setShowTransferModal] = useState(false);
     const [showUnassignConfirm, setShowUnassignConfirm] = useState(false);
     const [isUnassigning, setIsUnassigning] = useState(false);
@@ -2087,7 +2203,44 @@ function TaskRow({
         return list;
     }, [task, project]);
 
+    useEffect(() => {
+        if (!showDetailsModal) {
+            setActiveVisitTab(0);
+            setShowModalChecklists(null);
+            return undefined;
+        }
+        if (!detailsModalListRef.current || prefersReducedMotion()) return undefined;
+        const ctx = gsap.context(() => {
+            gsap.fromTo(
+                ".submission-visit-card",
+                { opacity: 0, y: 10, scale: 0.99 },
+                {
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    duration: 0.3,
+                    stagger: 0.06,
+                    ease: "power3.out",
+                    clearProps: "transform,opacity",
+                }
+            );
+        }, detailsModalListRef);
+
+        return () => ctx.revert();
+    }, [showDetailsModal, activeVisitTab]);
+
+    const hasSurveyTitleOrDrafting = useMemo(() => {
+        const title = String(task.title || "");
+        const hasDriverTitle = /driver|vehicle|trip|delivery|fuel/i.test(title);
+        if (hasDriverTitle) return false;
+        return Boolean(
+            /survey|topograph|boundary|cad|draft|site plan|map/i.test(title) ||
+            task.drafting_job_id
+        );
+    }, [task.title, task.drafting_job_id]);
+
     const isDriverTask = useMemo(() => {
+        if (hasSurveyTitleOrDrafting) return false;
         const sup = task.supervisor;
         if (sup?.is_driver) return true;
         const roleText = [
@@ -2105,9 +2258,10 @@ function TaskRow({
             const m = a.member || {};
             return /driver|vehicle/i.test(aRole) || m.is_driver || /driver|vehicle/i.test(m.designation || "");
         });
-    }, [task]);
+    }, [task, hasSurveyTitleOrDrafting]);
 
     const isSurveyorTask = useMemo(() => {
+        if (hasSurveyTitleOrDrafting) return true;
         const sup = task.supervisor;
         const roleText = [
             task.title,
@@ -2124,7 +2278,7 @@ function TaskRow({
             const m = a.member || {};
             return /survey/i.test(aRole) || /survey/i.test(m.designation || "");
         });
-    }, [task]);
+    }, [task, hasSurveyTitleOrDrafting]);
 
     const projectTeamMembers = useMemo(() => {
         const list = project.team_members || project.teamMembers || [];
@@ -2176,10 +2330,10 @@ function TaskRow({
                 is_primary: tm.is_primary,
                 status,
             };
-        }).filter((tm) => tm.member_id && tm.status === "active");
+        }).filter((tm) => tm.member_id && (tm.status === "active" || tm.status === "1"));
     }, [project]);
     const assignableTeamMembers = useMemo(
-        () => projectTeamMembers.filter((member) => !member.is_draft_person),
+        () => projectTeamMembers,
         [projectTeamMembers]
     );
 
@@ -2258,6 +2412,10 @@ function TaskRow({
 
     const taskDraftingJob = useMemo(() => {
         const jobs = project.drafting_jobs || project.draftingJobs || [];
+        if (task.drafting_job_id) {
+            const byDirectId = jobs.find((j) => Number(j.id) === Number(task.drafting_job_id));
+            if (byDirectId) return byDirectId;
+        }
         const bySub = jobs.find((job) => {
             const sub = job.survey_submission || job.surveySubmission;
             if (!sub) return false;
@@ -2271,12 +2429,18 @@ function TaskRow({
         });
         if (bySub) return bySub;
 
-        const isDraftStatus = task.status === "drafting_in_progress" || (task.assignees || []).some((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
+        const isDraftStatus =
+            task.status === "drafting_in_progress" ||
+            task.status === "drawing_approval_pending" ||
+            (task.assignees || []).some((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
+            (task.assignments || []).some((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
         if (isDraftStatus && jobs.length > 0) {
-            const draftAssignee = (task.assignees || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
-            const targetDraftId = draftAssignee?.member_id || task.supervisor_member_id || task.supervisor?.id || task.member_id;
+            const draftAssignee =
+                (task.assignees || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
+                (task.assignments || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
+            const targetDraftId = draftAssignee?.member_id || draftAssignee?.assignee_id || task.supervisor_member_id || task.supervisor?.id || task.member_id;
             const matchingJob = jobs.find((j) => Number(j.assigned_to_member_id) === Number(targetDraftId));
-            return matchingJob || null;
+            return matchingJob || (jobs.length === 1 ? jobs[0] : null);
         }
         return null;
     }, [project.drafting_jobs, project.draftingJobs, task, taskVisits]);
@@ -2338,6 +2502,36 @@ function TaskRow({
     const isDrawingSubmitted = latestRevision?.status === "submitted" || taskDraftingJob?.status === "submitted";
     const isDrawingRevisionRequested = latestRevision?.status === "revision_requested" || taskDraftingJob?.status === "revision_requested";
 
+    const latestPendingApproval = useMemo(() => {
+        const revApprovals = latestRevision?.approvals || [];
+        const projectApprovals = (project.drawing_approvals || project.drawingApprovals || []).filter(
+            (a) => Number(a.drawing_revision_id) === Number(latestRevision?.id)
+        );
+        const pool = revApprovals.length ? revApprovals : projectApprovals;
+        return pool.find((a) => String(a?.decision || "").toLowerCase() === "pending")
+            || (pool.length ? pool[pool.length - 1] : null);
+    }, [latestRevision, project.drawing_approvals, project.drawingApprovals]);
+
+    const pendingAssignedApprovals = Array.isArray(pageProps?.pending_assigned_cad_approvals)
+        ? pageProps.pending_assigned_cad_approvals
+        : [];
+    const currentGuard = String(pageProps?.auth?.guard || "").toLowerCase();
+    const isAssignedToCurrentUserPendingApproval = Boolean(
+        latestPendingApproval &&
+        String(latestPendingApproval.decision || "").toLowerCase() === "pending" &&
+        !isDrawingApproved &&
+        (
+            pendingAssignedApprovals.some((item) => Number(item.approval_id) === Number(latestPendingApproval.id)) ||
+            (latestPendingApproval.assigned_to_id && currentUser && (
+                (currentGuard === "superadmin" && String(latestPendingApproval.assigned_to_type || "").includes("SuperAdmin") && Number(latestPendingApproval.assigned_to_id) === Number(currentUser.id)) ||
+                (currentGuard !== "superadmin" && String(latestPendingApproval.assigned_to_type || "").includes("Member") && Number(latestPendingApproval.assigned_to_id) === Number(currentUser.id))
+            ))
+        )
+    );
+    const hasAssignApprovalAdminPerm =
+        Boolean(propCanAssignApprovalAdmin) ||
+        (Array.isArray(pageProps?.auth?.permissions) && pageProps.auth.permissions.includes("drawing_approval.assign_admin") && Boolean(propCanAssignApprovalAdmin));
+
     const resolvedKhasraNumber = useMemo(() => {
         return taskDraftingJob?.khasra_number || project?.khasra_number || task?.khasra_number || "";
     }, [taskDraftingJob?.khasra_number, project?.khasra_number, task?.khasra_number]);
@@ -2379,13 +2573,11 @@ function TaskRow({
 
     const handleDraftSubmit = (e) => {
         e.preventDefault();
-        if (!draftUploadForm.data.dwg_file && !draftUploadForm.data.pdf_file) {
-            toast.error("Please upload at least a CAD (.DWG/.DXF) or PDF Drawing file.");
-            return;
-        }
         draftUploadForm.post(route("super.construction.projects.tasks-v2.submit-draft", project.id), {
             preserveScroll: true,
+            forceFormData: true,
             onSuccess: () => {
+                draftUploadForm.reset("dwg_file", "pdf_file", "changes_made");
                 setShowDraftUploadSection(false);
                 toast.success("CAD Drawing revision submitted successfully! Awaiting review.");
             },
@@ -2405,6 +2597,8 @@ function TaskRow({
             {
                 decision,
                 remarks: revisionRemarks.trim() || undefined,
+                drawing_approval_id: latestPendingApproval?.id || undefined,
+                drawing_revision_id: latestRevision?.id || undefined,
             },
             {
                 preserveScroll: true,
@@ -2414,7 +2608,7 @@ function TaskRow({
                     setRevisionRemarks("");
                     toast.success(
                         decision === "approved"
-                            ? "CAD Drawing approved! Project stage moved to Ready for Construction Execution."
+                            ? `CAD Drawing approved! Project stage moved to ${READY_FOR_SUBMISSION_LABEL}.`
                             : "Revision requested from Draft Person."
                     );
                 },
@@ -2429,20 +2623,24 @@ function TaskRow({
 
     const transferForm = useForm({
         member_id: "",
-        assignment_role: "executor",
         due_date: task.planned_end_date ? String(task.planned_end_date).split("T")[0] : "",
         notes: "",
         create_drafting_job: false,
+        task_source: task._source || "unified",
+        legacy_task_id: task.legacy_task_id ?? null,
+        unified_task_id: task.unified_task_id ?? null,
     });
 
     useEffect(() => {
         if (showTransferModal) {
             transferForm.setData({
                 member_id: "",
-                assignment_role: "executor",
                 due_date: task.planned_end_date ? String(task.planned_end_date).split("T")[0] : "",
                 notes: "",
                 create_drafting_job: false,
+                task_source: task._source || "unified",
+                legacy_task_id: task.legacy_task_id ?? null,
+                unified_task_id: task.unified_task_id ?? null,
             });
         }
     }, [showTransferModal]);
@@ -2471,7 +2669,11 @@ function TaskRow({
         setIsUnassigning(true);
         router.post(
             route("super.construction.projects.tasks-v2.unassign", [project.id, task.id]),
-            {},
+            {
+                task_source: task._source || "unified",
+                legacy_task_id: task.legacy_task_id ?? null,
+                unified_task_id: task.unified_task_id ?? null,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -2500,6 +2702,9 @@ function TaskRow({
             {
                 decision,
                 remarks: revisionRemarks.trim() || undefined,
+                task_source: task._source || "unified",
+                legacy_task_id: task.legacy_task_id ?? null,
+                unified_task_id: task.unified_task_id ?? null,
             },
             {
                 preserveScroll: true,
@@ -2685,7 +2890,10 @@ function TaskRow({
                 data-et-index={taskIndex}
                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.014, y: -3 })}
                 onMouseLeave={(e) => onPopLeave?.(e)}
-                className="et-task-card flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm transition-colors hover:border-indigo-300/80 hover:shadow-md hover:shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-950/95 dark:hover:border-indigo-500/40"
+                className={`et-task-card flex flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${isAssignedToCurrentUserPendingApproval
+                    ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
+                    : "border-slate-200/90 hover:border-indigo-300/80 hover:shadow-indigo-500/5 dark:border-slate-800 dark:hover:border-indigo-500/40"
+                    }`}
             >
                 <div>
                     {/* 1. Compact Header: Task Code, Title, Badges & Administrative Actions */}
@@ -2699,6 +2907,11 @@ function TaskRow({
                                     <StatusBadge value={task.status} />
                                     <StatusBadge value={task.priority} />
                                 </div>
+                                {isAssignedToCurrentUserPendingApproval && (
+                                    <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                                        Action Needed: CAD Approval
+                                    </span>
+                                )}
                             </div>
                             <h4 className="et-task-title mt-1 truncate text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight" title={task.title}>
                                 {task.title}
@@ -2746,6 +2959,12 @@ function TaskRow({
                             {task.description}
                         </p>
                     ) : null}
+
+                    {latestPendingApproval?.assigned_to?.name && String(latestPendingApproval?.decision || "").toLowerCase() === "pending" && !isDrawingApproved && (
+                        <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            Approval Assigned to: {latestPendingApproval.assigned_to.name}
+                        </p>
+                    )}
 
                     {/* 2. Compact Mini-Space 2x2 Metadata Strip */}
                     <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50">
@@ -2864,6 +3083,15 @@ function TaskRow({
                             hasSurveyVisits={taskVisits.length > 0}
                             authorized={Boolean(propCanAssignDraftsman)}
                         />
+                        <AssignApprovalAdminButton
+                            projectId={project.id}
+                            draftingJob={taskDraftingJob}
+                            latestRevision={latestRevision}
+                            pendingApproval={latestPendingApproval}
+                            companyAdmins={companyApprovalAdmins}
+                            routeName="super.construction.projects.drawing-approvals.assign-admin"
+                            authorized={hasAssignApprovalAdminPerm}
+                        />
                         <button
                             type="button"
                             onClick={() => setShowDetailsModal(true)}
@@ -2908,8 +3136,8 @@ function TaskRow({
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
                                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xs transition-colors ${isDraftingAssigned
-                                        ? "border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
-                                        : "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500"
+                                    ? "border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+                                    : "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500"
                                     }`}
                                 title={isDraftingAssigned ? "Re-assign or transfer this task to another team member" : "Assign or transfer this task to a project team member"}
                             >
@@ -3268,7 +3496,7 @@ function TaskRow({
 
             {/* Photo Lightbox Modal */}
             {previewImage && (
-                <Modal show={true} onClose={() => setPreviewImage(null)}>
+                <Modal show={true} onClose={() => setPreviewImage(null)} zindex={60}>
                     <div className="p-4">
                         <div className="flex justify-end pb-2">
                             <button
@@ -3290,8 +3518,8 @@ function TaskRow({
 
             {/* Task Submission Details Modal */}
             {showDetailsModal && (
-                <Modal show={true} onClose={() => setShowDetailsModal(false)} maxWidth="5xl">
-                    <div className="flex max-h-[88vh] flex-col overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-slate-900">
+                <Modal show={true} onClose={() => setShowDetailsModal(false)} maxWidth="5xl" flush>
+                    <div className="flex max-h-[88vh] flex-col overflow-hidden bg-white dark:bg-slate-900">
                         {/* Modal Header */}
                         <div className="flex items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                             <div className="flex items-center gap-3">
@@ -3299,7 +3527,7 @@ function TaskRow({
                                     {task.task_code}
                                 </span>
                                 <div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-2">
                                         <h3 className="text-base font-bold text-slate-900 dark:text-white">
                                             {task.title}
                                         </h3>
@@ -3307,7 +3535,7 @@ function TaskRow({
                                         <StatusBadge value={task.priority} />
                                     </div>
                                     <p className="mt-0.5 text-xs text-slate-500">
-                                        {isDriverTask ? "Driver Task Submission Details" : (isSurveyorTask ? "Survey Task Submission Details" : "Task Submission Details")} • Planned: {formatDate(task.planned_start_date) || "TBD"} → {formatDate(task.planned_end_date) || "TBD"}
+                                        {isDriverTask ? "Driver Task Submission Details" : (isSurveyorTask ? "Survey Task Submission Details" : "Task Submission Details")}
                                     </p>
                                 </div>
                             </div>
@@ -3321,7 +3549,7 @@ function TaskRow({
                         </div>
 
                         {/* Modal Body - Scrollable */}
-                        <div className="flex-1 space-y-6 overflow-y-auto p-6 pb-14">
+                        <div className="flex-1 space-y-5 overflow-y-auto p-6 pb-14">
                             {/* Task Details Overview Card */}
                             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60">
                                 <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
@@ -3366,22 +3594,59 @@ function TaskRow({
 
                             {/* Survey Visits Submissions */}
                             {taskVisits.length > 0 ? (
-                                <div className="space-y-4">
-                                    <div className="flex items-center justify-between">
+                                <div ref={detailsModalListRef} className="space-y-4">
+                                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                                         <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
                                             <span>📋</span>
                                             <span>{isDriverTask ? `Submitted Trip & Field Reports (${taskVisits.length})` : (isSurveyorTask ? `Submitted Survey Data & Field Reports (${taskVisits.length})` : `Submitted Day Data & Field Reports (${taskVisits.length})`)}</span>
                                         </h4>
-                                        <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                                            Latest: Day {taskVisits[0]?.day_number || 1}
-                                        </span>
+                                        {taskVisits.length > 1 ? (
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                {taskVisits.map((visitItem, idx) => (
+                                                    <button
+                                                        key={visitItem.id || idx}
+                                                        type="button"
+                                                        onClick={() => setActiveVisitTab(idx)}
+                                                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                                            activeVisitTab === idx
+                                                                ? "border-indigo-500 bg-indigo-600 text-white shadow-2xs"
+                                                                : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                                        }`}
+                                                    >
+                                                        Day {visitItem.day_number || idx + 1}
+                                                        {idx === 0 ? " (Latest)" : ""}
+                                                    </button>
+                                                ))}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setActiveVisitTab(activeVisitTab === "all" ? 0 : "all")}
+                                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                                        activeVisitTab === "all"
+                                                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                                                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                    }`}
+                                                >
+                                                    {activeVisitTab === "all" ? "Single Day View" : `View All Days (${taskVisits.length})`}
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                                Latest: Day {taskVisits[0]?.day_number || 1}
+                                            </span>
+                                        )}
                                     </div>
 
-                                    {taskVisits.map((v, vIdx) => (
-                                        <div
-                                            key={v.id || vIdx}
-                                            className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-xs dark:border-slate-800 dark:bg-slate-950"
-                                        >
+                                    {(() => {
+                                        const safeVisitIndex = Math.min(Number(activeVisitTab) || 0, Math.max(0, taskVisits.length - 1));
+                                        const visibleVisits = activeVisitTab === "all"
+                                            ? taskVisits
+                                            : taskVisits.slice(safeVisitIndex, safeVisitIndex + 1);
+
+                                        return visibleVisits.map((v, vIdx) => (
+                                            <div
+                                                key={v.id || vIdx}
+                                                className="submission-visit-card rounded-2xl border border-slate-200 bg-slate-50/70 p-5 shadow-xs dark:border-slate-800 dark:bg-slate-950"
+                                            >
                                             {/* Submitter Info Card */}
                                             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
                                                 <div className="flex items-center gap-3">
@@ -3508,62 +3773,90 @@ function TaskRow({
                                                 </div>
                                             )}
 
-                                            {/* Attached Files */}
-                                            {v.file_path && (
-                                                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                                                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                                                        {isDriverTask ? "Attached Trip & Vehicle Documents" : (isSurveyorTask ? "Attached Survey Files & Reports" : "Attached Task Files & Reports")}
-                                                    </p>
-                                                    <div className="mt-2 flex items-center justify-between">
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="text-lg">📄</span>
-                                                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate max-w-sm">
-                                                                {v.file_path.split("/").pop() || (isDriverTask ? "Driver Trip Report" : "Survey Data Report")}
-                                                            </span>
-                                                        </div>
-                                                        <a
-                                                            href={v.file_path}
-                                                            target="_blank"
-                                                            rel="noreferrer"
-                                                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300"
-                                                        >
-                                                            <span>Download / View File</span>
-                                                            <span>↓</span>
-                                                        </a>
-                                                    </div>
-                                                </div>
-                                            )}
+                                            {/* Evidence & Attachments (Paired 2-col layout to prevent empty gaps) */}
+                                            {(() => {
+                                                const docHref = toSafePublicUrl(v.file_path);
+                                                const isDuplicateInNotes = (() => {
+                                                    if (!docHref || !v.notes) return false;
+                                                    try {
+                                                        const parsed = typeof v.notes === "string" ? JSON.parse(v.notes) : v.notes;
+                                                        const groups = parsed?.categorized_files || {};
+                                                        const allUrls = Object.values(groups).flat().map((f) => String(f?.url || f?.path || ""));
+                                                        const docBase = docHref.split("/").pop();
+                                                        return allUrls.some((u) => u && (u.includes(docHref) || (docBase && u.includes(docBase))));
+                                                    } catch {
+                                                        return false;
+                                                    }
+                                                })();
 
-                                            {/* Site Proof Photos */}
-                                            {Array.isArray(v.photos) && v.photos.length > 0 && (
-                                                <div className="mt-4">
-                                                    <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                                                        <span>📸</span>
-                                                        <span>{isDriverTask ? "Driver Trip & Delivery Proof Photos" : (isSurveyorTask ? "Site Survey Proof Photos" : "Task Proof Photos")} ({v.photos.length})</span>
-                                                    </p>
-                                                    <div className="proof-photos-container mt-2.5 flex flex-wrap gap-3">
-                                                        {v.photos.map((photoUrl, pIdx) => (
-                                                            <button
-                                                                key={pIdx}
-                                                                type="button"
-                                                                onClick={() => setPreviewImage(photoUrl)}
-                                                                className="group relative h-28 w-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xs transition hover:scale-[1.02] hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900"
-                                                            >
-                                                                <img
-                                                                    src={photoUrl}
-                                                                    alt={`Proof ${pIdx + 1}`}
-                                                                    className="h-full w-full object-cover"
-                                                                />
-                                                                <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100 text-white text-xs font-semibold">
-                                                                    🔍 Zoom
-                                                                </span>
-                                                            </button>
-                                                        ))}
+                                                const showDocCard = Boolean(docHref && !isDuplicateInNotes);
+                                                const safePhotos = (Array.isArray(v.photos) ? v.photos : [])
+                                                    .map((item) => toSafePublicUrl(typeof item === "string" ? item : item?.url || item?.path || ""))
+                                                    .filter(Boolean);
+                                                const hasPhotos = safePhotos.length > 0;
+
+                                                if (!showDocCard && !hasPhotos) return null;
+
+                                                return (
+                                                    <div className={`mt-4 grid gap-4 ${showDocCard && hasPhotos ? "lg:grid-cols-2 items-start" : ""}`}>
+                                                        {showDocCard ? (
+                                                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                                                                <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                                                    {isDriverTask ? "Attached Trip & Vehicle Documents" : (isSurveyorTask ? "Attached Survey Files & Reports" : "Attached Task Files & Reports")}
+                                                                </p>
+                                                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                                                                    <div className="flex items-center gap-2 min-w-0">
+                                                                        <span className="text-lg shrink-0">📄</span>
+                                                                        <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                                                                            {String(v.file_path).split("/").pop() || (isDriverTask ? "Driver Trip Report" : "Survey Data Report")}
+                                                                        </span>
+                                                                    </div>
+                                                                    <a
+                                                                        href={docHref}
+                                                                        target="_blank"
+                                                                        rel="noreferrer noopener"
+                                                                        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300"
+                                                                    >
+                                                                        <span>Download / View File</span>
+                                                                        <span>↓</span>
+                                                                    </a>
+                                                                </div>
+                                                            </div>
+                                                        ) : null}
+
+                                                        {hasPhotos ? (
+                                                            <div className="rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900">
+                                                                <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                                                                    <span>📸</span>
+                                                                    <span>{isDriverTask ? "Driver Trip & Delivery Proof Photos" : (isSurveyorTask ? "Site Survey Proof Photos" : "Task Proof Photos")} ({safePhotos.length})</span>
+                                                                </p>
+                                                                <div className="proof-photos-container mt-2.5 flex flex-wrap gap-3">
+                                                                    {safePhotos.map((photoHref, pIdx) => (
+                                                                        <button
+                                                                            key={pIdx}
+                                                                            type="button"
+                                                                            onClick={() => setPreviewImage(photoHref)}
+                                                                            className="group relative h-28 w-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xs transition hover:scale-[1.02] hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900"
+                                                                        >
+                                                                            <img
+                                                                                src={photoHref}
+                                                                                alt={`Proof ${pIdx + 1}`}
+                                                                                className="h-full w-full object-cover"
+                                                                            />
+                                                                            <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition group-hover:opacity-100 text-white text-xs font-semibold">
+                                                                                🔍 Zoom
+                                                                            </span>
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+                                                            </div>
+                                                        ) : null}
                                                     </div>
-                                                </div>
-                                            )}
+                                                );
+                                            })()}
                                         </div>
-                                    ))}
+                                    ));
+                                    })()}
                                 </div>
                             ) : (
                                 <div className="rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center dark:border-slate-800">
@@ -3583,67 +3876,84 @@ function TaskRow({
                                 </div>
                             )}
 
-                            {/* Task Checklist Items */}
-                            {taskChecklists.length > 0 && (
-                                <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950">
-                                    <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 dark:border-slate-800">
-                                        <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                                            Task Checklists ({completedChecklists} of {taskChecklists.length} done)
-                                        </h4>
-                                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                            {progress}% Complete
-                                        </span>
-                                    </div>
-                                    <div className="mt-3 space-y-2">
-                                        {taskChecklists.map((c) => (
-                                            <div
-                                                key={c.id}
-                                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-3 text-xs dark:border-slate-800 dark:bg-slate-900"
-                                            >
-                                                <div className="flex items-center gap-2">
-                                                    <span className={c.is_completed ? "text-emerald-500 font-bold" : "text-slate-300"}>
-                                                        {c.is_completed ? "✓" : "○"}
-                                                    </span>
-                                                    <span className={`font-medium ${c.is_completed ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-200"}`}>
-                                                        {c.item_title}
-                                                    </span>
-                                                    {c.assign_hours && (
-                                                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                                                            {c.assign_hours} hrs
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    {c.image_url_1 && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPreviewImage(c.image_url_1)}
-                                                            className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                                                        >
-                                                            📷 Proof 1
-                                                        </button>
-                                                    )}
-                                                    {c.image_url_2 && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => setPreviewImage(c.image_url_2)}
-                                                            className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                                                        >
-                                                            📷 Proof 2
-                                                        </button>
-                                                    )}
-                                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.is_completed
-                                                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                                        : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                                                        }`}>
-                                                        {c.is_completed ? "Done" : "Pending"}
-                                                    </span>
-                                                </div>
+                            {/* Task Checklist Items (Compact 2-column grid, auto-collapsed when 100% done) */}
+                            {taskChecklists.length > 0 && (() => {
+                                const isChecklistsOpen = showModalChecklists ?? (completedChecklists < taskChecklists.length);
+
+                                return (
+                                    <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div className="flex items-center gap-2">
+                                                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                                                    Task Checklists ({completedChecklists} of {taskChecklists.length} done)
+                                                </h4>
+                                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                                    {progress}% Complete
+                                                </span>
                                             </div>
-                                        ))}
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowModalChecklists((prev) => !(prev ?? (completedChecklists < taskChecklists.length)))}
+                                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                                            >
+                                                <span>{isChecklistsOpen ? "Hide Items" : `View Items (${taskChecklists.length})`}</span>
+                                                <span>{isChecklistsOpen ? "▴" : "▾"}</span>
+                                            </button>
+                                        </div>
+
+                                        {isChecklistsOpen ? (
+                                            <div className="mt-3 grid gap-2 sm:grid-cols-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+                                                {taskChecklists.map((c) => (
+                                                    <div
+                                                        key={c.id}
+                                                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900"
+                                                    >
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <span className={c.is_completed ? "text-emerald-500 font-bold shrink-0" : "text-slate-300 shrink-0"}>
+                                                                {c.is_completed ? "✓" : "○"}
+                                                            </span>
+                                                            <span className={`font-medium truncate ${c.is_completed ? "line-through text-slate-400" : "text-slate-800 dark:text-slate-200"}`}>
+                                                                {c.item_title}
+                                                            </span>
+                                                            {c.assign_hours && (
+                                                                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                                                                    {c.assign_hours} hrs
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="flex items-center gap-2 shrink-0">
+                                                            {c.image_url_1 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setPreviewImage(c.image_url_1)}
+                                                                    className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                                >
+                                                                    📷 Proof 1
+                                                                </button>
+                                                            )}
+                                                            {c.image_url_2 && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setPreviewImage(c.image_url_2)}
+                                                                    className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                                >
+                                                                    📷 Proof 2
+                                                                </button>
+                                                            )}
+                                                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${c.is_completed
+                                                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                                                : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                                                                }`}>
+                                                                {c.is_completed ? "Done" : "Pending"}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : null}
                                     </div>
-                                </div>
-                            )}
+                                );
+                            })()}
 
                             {/* Drafting & CAD Drawing Phase Section */}
                             {((isSurveyorTask && isSurveyApproved) || isDraftingAssigned || isCurrentUserDraftPerson || drawingRevisions.length > 0) && (
@@ -3664,25 +3974,6 @@ function TaskRow({
                                                         <span>Drafting job queued for project assignment</span>
                                                     )}
                                                 </p>
-                                                {(taskDraftingJob?.khasra_number || project?.khasra_number || taskDraftingJob?.site_area || project?.site_area || taskDraftingJob?.scope_of_work || project?.scope_of_work) && (
-                                                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                                        {(taskDraftingJob?.khasra_number || project?.khasra_number) && (
-                                                            <span className="inline-flex items-center gap-1 rounded bg-indigo-100/80 px-2 py-0.5 text-[10px] font-medium text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200">
-                                                                <span>📍 Khasra:</span> <strong>{taskDraftingJob?.khasra_number || project?.khasra_number}</strong>
-                                                            </span>
-                                                        )}
-                                                        {(taskDraftingJob?.site_area || project?.site_area) && (
-                                                            <span className="inline-flex items-center gap-1 rounded bg-amber-100/80 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
-                                                                <span>📏 Area:</span> <strong>{taskDraftingJob?.site_area || project?.site_area}</strong>
-                                                            </span>
-                                                        )}
-                                                        {(taskDraftingJob?.scope_of_work || project?.scope_of_work) && (
-                                                            <span className="inline-flex items-center gap-1 rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-800 dark:bg-slate-800 dark:text-slate-200 max-w-xs truncate" title={taskDraftingJob?.scope_of_work || project?.scope_of_work}>
-                                                                <span>📋 Scope:</span> <span>{taskDraftingJob?.scope_of_work || project?.scope_of_work}</span>
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                )}
                                             </div>
                                         </div>
 
@@ -3720,10 +4011,23 @@ function TaskRow({
                                                 Submitted Drawing Revisions ({drawingRevisions.length})
                                             </p>
                                             {drawingRevisions.map((rev) => {
-                                                const dwgPath = rev.dwg_document?.file_path || rev.dwg_file_path || rev.dwg_url;
-                                                const pdfPath = rev.pdf_document?.file_path || rev.pdf_file_path || rev.pdf_url;
-                                                const dwgHref = dwgPath ? (String(dwgPath).startsWith("http") || String(dwgPath).startsWith("/") ? dwgPath : "/" + dwgPath) : null;
-                                                const pdfHref = pdfPath ? (String(pdfPath).startsWith("http") || String(pdfPath).startsWith("/") ? pdfPath : "/" + pdfPath) : null;
+                                                const dwgDoc = rev.dwg_document || rev.dwgDocument;
+                                                const pdfDoc = rev.pdf_document || rev.pdfDocument;
+                                                const dwgHref = resolveDocumentUrl(
+                                                    dwgDoc,
+                                                    rev.dwg_file_path || rev.dwg_url,
+                                                    "super.construction.documents.view"
+                                                );
+                                                const dwgDownloadHref = dwgDoc?.id
+                                                    ? route("super.construction.documents.download", dwgDoc.id)
+                                                    : dwgHref;
+                                                const pdfHref = resolveDocumentUrl(
+                                                    pdfDoc,
+                                                    rev.pdf_file_path || rev.pdf_url || (!dwgHref ? rev.preview_image_path : null),
+                                                    "super.construction.documents.view"
+                                                );
+                                                const dwgIsImage = isImageDocument(dwgDoc, dwgHref);
+                                                const pdfIsImage = isImageDocument(pdfDoc, pdfHref);
 
                                                 return (
                                                     <div
@@ -3752,15 +4056,28 @@ function TaskRow({
                                                         </div>
 
                                                         <div className="flex flex-wrap items-center gap-2">
-                                                            {dwgHref && (
+                                                            {dwgHref && dwgIsImage ? (
+                                                                <>
+                                                                    <CadImagePreviewButton href={dwgHref} alt={dwgDoc?.original_name || "CAD Preview"} />
+                                                                    {dwgDownloadHref && (
+                                                                        <a
+                                                                            href={dwgDownloadHref}
+                                                                            download={dwgDoc?.original_name || true}
+                                                                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                                                        >
+                                                                            📥 Download
+                                                                        </a>
+                                                                    )}
+                                                                </>
+                                                            ) : dwgDownloadHref && (
                                                                 <a
-                                                                    href={dwgHref}
+                                                                    href={dwgDownloadHref}
                                                                     target="_blank"
                                                                     rel="noreferrer noopener"
-                                                                    download
+                                                                    download={dwgDoc?.original_name || true}
                                                                     className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
                                                                 >
-                                                                    📥 Download DWG
+                                                                    📥 Download CAD File
                                                                 </a>
                                                             )}
                                                             {pdfHref && (
@@ -3770,7 +4087,7 @@ function TaskRow({
                                                                     rel="noreferrer noopener"
                                                                     className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
                                                                 >
-                                                                    📄 View PDF Sheet
+                                                                    {pdfIsImage ? "🖼️ View Sheet Image" : "📄 View PDF Sheet"}
                                                                 </a>
                                                             )}
                                                         </div>
@@ -3780,14 +4097,35 @@ function TaskRow({
 
                                             {/* Admin Drawing Approval Action Banner */}
                                             {!isCurrentUserDraftPerson && taskDraftingJob && (isDrawingSubmitted || isDrawingRevisionRequested) && (
-                                                <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50/90 p-3.5 dark:border-amber-700 dark:bg-amber-950/40">
-                                                    <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200">
-                                                        Admin Review for CAD Drawing
-                                                    </h5>
+                                                <div className={`mt-3 rounded-xl border p-3.5 ${isAssignedToCurrentUserPendingApproval
+                                                    ? "cad-action-blink-border bg-rose-50/90 dark:bg-rose-950/35"
+                                                    : "border-amber-300 bg-amber-50/90 dark:border-amber-700 dark:bg-amber-950/40"
+                                                    }`}>
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                                            {isAssignedToCurrentUserPendingApproval
+                                                                ? "Action Needed: CAD Approval Assigned to You"
+                                                                : "Admin Review for CAD Drawing"}
+                                                        </h5>
+                                                        {latestPendingApproval?.assigned_to?.name && (
+                                                            <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                                                                Assigned to: {latestPendingApproval.assigned_to.name}
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
                                                         Approving this drawing will mark drafting as completed and advance the project stage to <strong>Construction Execution</strong>.
                                                     </p>
                                                     <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
+                                                        <AssignApprovalAdminButton
+                                                            projectId={project.id}
+                                                            draftingJob={taskDraftingJob}
+                                                            latestRevision={latestRevision}
+                                                            pendingApproval={latestPendingApproval}
+                                                            companyAdmins={companyApprovalAdmins}
+                                                            routeName="super.construction.projects.drawing-approvals.assign-admin"
+                                                            authorized={hasAssignApprovalAdminPerm}
+                                                        />
                                                         <button
                                                             type="button"
                                                             disabled={isSubmittingDraftReview}
@@ -3824,7 +4162,7 @@ function TaskRow({
                                         <form onSubmit={handleDraftSubmit} className="mt-4 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900">
                                             <h5 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                                 <span>📤</span>
-                                                <span>Submit CAD Drawing Files (DWG / PDF)</span>
+                                                <span>Submit CAD Drawing Files (DWG / PDF / Image)</span>
                                             </h5>
                                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                                                 Upload your finished drawing files for admin approval. Once approved, the project will move to Construction Execution.
@@ -3918,26 +4256,35 @@ function TaskRow({
 
                                                 <div>
                                                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                                        CAD DWG / DXF File
+                                                        CAD DWG / DXF / Image File <span className="font-normal text-slate-400">(Optional)</span>
                                                     </label>
                                                     <input
                                                         type="file"
-                                                        accept=".dwg,.dxf,.zip"
-                                                        onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files[0])}
+                                                        accept=".dwg,.dxf,.zip,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic"
+                                                        onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files?.[0] || null)}
                                                         className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
                                                     />
+                                                    <p className="mt-1 text-[10px] text-slate-400">
+                                                        Optional — upload .DWG, .DXF, .ZIP archive, or image (.JPG, .PNG, .WEBP).
+                                                    </p>
+                                                    {draftUploadForm.errors?.dwg_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.dwg_file}</p>
+                                                    )}
                                                 </div>
 
                                                 <div>
                                                     <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                                        PDF Drawing Sheet / Print Preview
+                                                        PDF Drawing Sheet / Print Preview <span className="font-normal text-slate-400">(Optional)</span>
                                                     </label>
                                                     <input
                                                         type="file"
-                                                        accept=".pdf,image/*"
-                                                        onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files[0])}
+                                                        accept=".pdf,image/*,.jpg,.jpeg,.png,.webp,.gif"
+                                                        onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files?.[0] || null)}
                                                         className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-700 hover:file:bg-sky-100"
                                                     />
+                                                    {draftUploadForm.errors?.pdf_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.pdf_file}</p>
+                                                    )}
                                                 </div>
                                             </div>
 
@@ -4041,6 +4388,13 @@ function TaskRow({
                             </button>
 
                             <div className="flex flex-wrap items-center gap-2">
+                                {isSubmittingReview ? (
+                                    <GsapLoadingBanner
+                                        compact
+                                        label="Saving review decision..."
+                                        markerClass="submission-review-loader"
+                                    />
+                                ) : null}
                                 {isCurrentUserDraftPerson ? (
                                     <>
                                         {/* Draft Person Actions */}
@@ -4074,7 +4428,7 @@ function TaskRow({
                                         )}
                                         {isDrawingApproved && (
                                             <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
-                                                ✓ CAD Drawing Approved — Ready for Construction
+                                                ✓ CAD Drawing Approved — {READY_FOR_SUBMISSION_LABEL}
                                             </span>
                                         )}
                                     </>
@@ -4221,15 +4575,9 @@ function TaskRow({
                                         value={transferForm.data.member_id}
                                         onChange={(e) => {
                                             const mid = e.target.value;
-                                            const selected = assignableTeamMembers.find(
-                                                (member) => String(member.member_id) === String(mid)
-                                            );
                                             transferForm.setData((prev) => ({
                                                 ...prev,
                                                 member_id: mid,
-                                                assignment_role: selected?.is_driver
-                                                    ? "driver"
-                                                    : (prev.assignment_role === "driver" ? "executor" : prev.assignment_role),
                                                 create_drafting_job: false,
                                             }));
                                         }}
@@ -4249,47 +4597,21 @@ function TaskRow({
                                     </select>
                                 ) : (
                                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
-                                        No non-Draftsman team members are available for this transfer.
+                                        No active project team members are available for this transfer. Please assign members in Team Assignment first.
                                     </div>
                                 )}
                             </div>
 
-                            {/* Assignment Role */}
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                        Assignment Role
-                                    </label>
-                                    <select
-                                        value={transferForm.data.assignment_role}
-                                        onChange={(e) => {
-                                            const val = e.target.value;
-                                            transferForm.setData((prev) => ({
-                                                ...prev,
-                                                assignment_role: val,
-                                                create_drafting_job: val === "draft_person" ? true : (val === "driver" ? false : prev.create_drafting_job),
-                                            }));
-                                        }}
-                                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                    >
-                                        <option value="driver">Driver (Vehicle Operation & Transport)</option>
-                                        <option value="executor">Field Executor (Site Work / Operations)</option>
-                                        <option value="supervisor">Supervisor (Site In-charge)</option>
-                                        <option value="reviewer">Reviewer / Quality Checker</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                                        Target Due Date
-                                    </label>
-                                    <input
-                                        type="date"
-                                        value={transferForm.data.due_date}
-                                        onChange={(e) => transferForm.setData("due_date", e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                    />
-                                </div>
+                            <div>
+                                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                                    Target Due Date
+                                </label>
+                                <input
+                                    type="date"
+                                    value={transferForm.data.due_date}
+                                    onChange={(e) => transferForm.setData("due_date", e.target.value)}
+                                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                />
                             </div>
 
                             {/* Instructions & Scope */}
@@ -4400,6 +4722,34 @@ function TaskRow({
                 </Modal>
             ) : null}
         </>
+    );
+}
+
+/**
+ * Renders CAD image view button with clean icon fallback if the preview fails to load.
+ */
+function CadImagePreviewButton({ href, alt = "CAD Preview" }) {
+    const [imgFailed, setImgFailed] = useState(false);
+
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+        >
+            {!imgFailed && href ? (
+                <img
+                    src={href}
+                    alt={alt}
+                    onError={() => setImgFailed(true)}
+                    className="h-5 w-5 rounded border border-indigo-200 object-cover dark:border-indigo-700"
+                />
+            ) : (
+                <span aria-hidden="true">🖼️</span>
+            )}
+            <span>View CAD Image</span>
+        </a>
     );
 }
 
@@ -4857,152 +5207,7 @@ function LocationDisplay({ locationName, address, lat, lng, className = "" }) {
 }
 
 function mergedTasksForExecutionList(project) {
-    const legacyTasks = Array.isArray(project?.execution_tasks) ? project.execution_tasks : [];
-    const unifiedTasks = Array.isArray(project?.tasks) ? project.tasks : [];
-
-    const normalize = (task, sourceTag) => {
-        const legacyChecklists = Array.isArray(task.checklists) ? task.checklists : [];
-        const rawUnified = Array.isArray(task.checklist_items)
-            ? task.checklist_items
-            : (Array.isArray(task.checklistItems) ? task.checklistItems : []);
-        const unifiedChecklists = rawUnified.map((item) => ({
-            ...item,
-            is_completed: item.is_completed ?? item.completed_at ?? false,
-            item_title: item.item_title ?? item.title ?? "",
-        }));
-
-        // Find matching counterpart in other table
-        const partnerMatch = sourceTag === "unified"
-            ? legacyTasks.find((et) =>
-                et.id === task.id ||
-                (et.task_code && task.task_code && et.task_code === task.task_code) ||
-                (et.title && task.title && et.title.trim().toLowerCase() === task.title.trim().toLowerCase())
-            )
-            : unifiedTasks.find((ut) =>
-                ut.id === task.id ||
-                (ut.task_code && task.task_code && ut.task_code === task.task_code) ||
-                (ut.title && task.title && ut.title.trim().toLowerCase() === task.title.trim().toLowerCase())
-            );
-
-        // Cross-match if checklists were attached to the other table representation
-        let fallbackChecklists = [];
-        if (sourceTag === "unified" && legacyChecklists.length === 0 && unifiedChecklists.length === 0) {
-            if (partnerMatch && Array.isArray(partnerMatch.checklists)) {
-                fallbackChecklists = partnerMatch.checklists;
-            }
-        } else if (sourceTag === "legacy" && legacyChecklists.length === 0 && unifiedChecklists.length === 0) {
-            if (partnerMatch) {
-                const rawUt = Array.isArray(partnerMatch.checklist_items)
-                    ? partnerMatch.checklist_items
-                    : (Array.isArray(partnerMatch.checklistItems) ? partnerMatch.checklistItems : []);
-                fallbackChecklists = rawUt.map((item) => ({
-                    ...item,
-                    is_completed: item.is_completed ?? item.completed_at ?? false,
-                    item_title: item.item_title ?? item.title ?? "",
-                }));
-            }
-        }
-
-        const combinedChecklists = [...legacyChecklists, ...unifiedChecklists, ...fallbackChecklists];
-        const seenChecklist = new Set();
-        const mergedChecklists = [];
-        for (const it of combinedChecklists) {
-            const key = `${it.item_title || it.title || ""}-${it.day_number || 1}`;
-            if (!seenChecklist.has(key)) {
-                seenChecklist.add(key);
-                mergedChecklists.push(it);
-            }
-        }
-
-        // Cross-merge survey visits across legacy and unified mirrors
-        const selfVisits = Array.isArray(task.survey_visits) ? task.survey_visits : (Array.isArray(task.surveyVisits) ? task.surveyVisits : []);
-        const partnerVisits = partnerMatch ? (Array.isArray(partnerMatch.survey_visits) ? partnerMatch.survey_visits : (Array.isArray(partnerMatch.surveyVisits) ? partnerMatch.surveyVisits : [])) : [];
-        const combinedVisits = [...selfVisits, ...partnerVisits];
-        const seenVisitIds = new Set();
-        const mergedVisits = [];
-        for (const v of combinedVisits) {
-            if (v && v.id && !seenVisitIds.has(v.id)) {
-                seenVisitIds.add(v.id);
-                mergedVisits.push(v);
-            }
-        }
-        const fallbackCode = `${sourceTag.toUpperCase()}-${task.id}`;
-        const has = (k) => Object.prototype.hasOwnProperty.call(task, k);
-        const pick = (keys) => {
-            const out = {};
-            keys.forEach((k) => {
-                if (has(k)) out[k] = task[k];
-            });
-            return out;
-        };
-        const isLegacy = sourceTag === "legacy";
-        const plannedStart = isLegacy
-            ? (task.planned_start_date ?? "")
-            : (task.start_date ?? task.planned_start_date ?? "");
-        const plannedEnd = isLegacy
-            ? (task.planned_end_date ?? "")
-            : (task.end_date ?? task.planned_end_date ?? "");
-        const actualStart = isLegacy
-            ? (task.actual_start_date ?? "")
-            : (task.actual_start_date ?? task.start_date ?? "");
-        const actualEnd = isLegacy
-            ? (task.actual_end_date ?? "")
-            : (task.actual_end_date ?? task.end_date ?? "");
-        const plannedQty = isLegacy
-            ? (task.planned_quantity ?? "")
-            : (task.planned_qty ?? task.planned_quantity ?? "");
-        const completedQty = isLegacy
-            ? (task.completed_quantity ?? "")
-            : (task.completed_qty ?? task.completed_quantity ?? "");
-        const unitVal = isLegacy
-            ? (task.unit ?? "")
-            : (task.qty_unit ?? task.unit ?? "");
-        const supervisorId = isLegacy
-            ? (task.supervisor_member_id ?? "")
-            : (task.assigned_supervisor_member_id ?? task.supervisor_member_id ?? "");
-        return {
-            ...pick(Object.keys(task)),
-            checklists: mergedChecklists,
-            survey_visits: mergedVisits,
-            legacy_task_id: sourceTag === "unified" ? partnerMatch?.id : (task.legacy_task_id || task.id),
-            unified_task_id: sourceTag === "legacy" ? partnerMatch?.id : (task.unified_task_id || task.id),
-            task_code: task.task_code || fallbackCode,
-            status: task.status || task.status_key || "pending",
-            priority: task.priority || "medium",
-            supervisor: task.supervisor || task.assigned_supervisor_member || null,
-            sort_order: Number.isFinite(task.sort_order) ? task.sort_order : 0,
-            _sourceKey: `${sourceTag}-${task.id}`,
-            _source: sourceTag,
-            planned_start_date: formatDateForInput(plannedStart),
-            planned_end_date: formatDateForInput(plannedEnd),
-            actual_start_date: formatDateForInput(actualStart),
-            actual_end_date: formatDateForInput(actualEnd),
-            planned_quantity: plannedQty,
-            completed_quantity: completedQty,
-            unit: unitVal,
-            progress_percent: has("progress_percent") && task.progress_percent !== null && task.progress_percent !== undefined
-                ? task.progress_percent
-                : "",
-            supervisor_member_id: supervisorId,
-            requires_daily_update: !!(task.requires_daily_update ?? false),
-            requires_gps_verification: !!(task.requires_gps_verification ?? false),
-        };
-    };
-
-    const rows = [
-        ...legacyTasks.map((t) => normalize(t, "legacy")),
-        ...unifiedTasks.map((t) => normalize(t, "unified")),
-    ];
-
-    rows.sort((a, b) => {
-        const diff = (a.sort_order || 0) - (b.sort_order || 0);
-        if (diff !== 0) return diff;
-        const at = a.created_at ? new Date(a.created_at).getTime() : 0;
-        const bt = b.created_at ? new Date(b.created_at).getTime() : 0;
-        return bt - at;
-    });
-
-    return rows;
+    return mergeProjectExecutionTasks(project);
 }
 
 function Field({ label, value, span = "" }) {
@@ -5100,101 +5305,10 @@ function SelectField({ form, name, label, options, onChangeCustom }) {
     );
 }
 
-function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, canDeleteTeamMember = true }) {
+function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, canDeleteTeamMember = true, modalZIndex }) {
     const [showEditModal, setShowEditModal] = useState(false);
     const [showRemoveModal, setShowRemoveModal] = useState(false);
-
-    const memberId = teamMember.member_id;
-    const allLogs = [];
-
-    (project.attendance_records || []).forEach((r) => {
-        if (Number(r.member_id) === Number(memberId)) {
-            allLogs.push({
-                check_in_at: r.check_in_at,
-                check_out_at: r.check_out_at,
-                duration_minutes: r.duration_minutes || null,
-            });
-        }
-    });
-
-    (project.survey_plans || []).forEach((plan) => {
-        (plan.visits || []).forEach((v) => {
-            const checkedInId = v.checked_in_by_member_id || v.checkedInBy?.id || v.checked_in_by?.id;
-            if (Number(checkedInId) === Number(memberId)) {
-                allLogs.push({
-                    check_in_at: v.check_in_at,
-                    check_out_at: v.check_out_at,
-                    duration_minutes: v.duration_minutes || null,
-                });
-            }
-        });
-    });
-
-    if (Array.isArray(project.survey_visits)) {
-        project.survey_visits.forEach((v) => {
-            const checkedInId = v.checked_in_by_member_id || v.checkedInBy?.id || v.checked_in_by?.id;
-            if (Number(checkedInId) === Number(memberId)) {
-                allLogs.push({
-                    check_in_at: v.check_in_at,
-                    check_out_at: v.check_out_at,
-                    duration_minutes: v.duration_minutes || null,
-                });
-            }
-        });
-    }
-
-    const map = new Map();
-    allLogs.forEach((log) => {
-        if (!log.check_in_at) return;
-        const key = new Date(log.check_in_at).getTime();
-        if (!map.has(key)) {
-            map.set(key, { ...log });
-        } else {
-            const existing = map.get(key);
-            if (!existing.check_out_at && log.check_out_at) {
-                existing.check_out_at = log.check_out_at;
-            }
-            if (!existing.duration_minutes && log.duration_minutes) {
-                existing.duration_minutes = log.duration_minutes;
-            }
-        }
-    });
-
-    const sortedLogs = [...map.values()].sort((a, b) => {
-        const at = a.check_in_at ? new Date(a.check_in_at).getTime() : 0;
-        const bt = b.check_in_at ? new Date(b.check_in_at).getTime() : 0;
-        return bt - at;
-    });
-
-    const latestLog = sortedLogs[0];
-
-    let totalMinutes = 0;
-    sortedLogs.forEach((r) => {
-        if (r.check_in_at && r.check_out_at) {
-            const diff = Math.max(0, (new Date(r.check_out_at).getTime() - new Date(r.check_in_at).getTime()) / 60000);
-            totalMinutes += diff;
-        } else if (r.duration_minutes) {
-            totalMinutes += Number(r.duration_minutes);
-        } else if (r.check_in_at && !r.check_out_at) {
-            const diff = Math.max(0, (new Date().getTime() - new Date(r.check_in_at).getTime()) / 60000);
-            totalMinutes += diff;
-        }
-    });
-
-    const hrs = Math.floor(totalMinutes / 60);
-    const mins = Math.floor(totalMinutes % 60);
-    const workingHoursStr = totalMinutes > 0 ? `${hrs}h ${mins}m` : "0h 0m";
-
-    const formatTime = (ts) => {
-        if (!ts) return "-";
-        const d = new Date(ts);
-        if (isNaN(d.getTime())) return "-";
-        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    };
-
-    const checkInTimeStr = latestLog?.check_in_at ? formatTime(latestLog.check_in_at) : "-";
-    const checkOutTimeStr = latestLog?.check_out_at ? formatTime(latestLog.check_out_at) : (latestLog?.check_in_at ? "Checked In (Active)" : "-");
-    const isCheckedIn = !!(latestLog?.check_in_at && !latestLog?.check_out_at);
+    const attendanceStats = computeMemberAttendanceStats(teamMember.member_id, project);
 
     const editForm = useForm({
         member_id: teamMember.member_id,
@@ -5313,28 +5427,11 @@ function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, c
                 </div>
 
                 {/* Member Check-In, Check-Out & Working Hours Dynamic Section */}
-                <div className="mt-3 grid gap-2 sm:grid-cols-3 rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500">📥 Check-In:</span>
-                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200">{checkInTimeStr}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-500">📤 Check-Out:</span>
-                        <span className={`text-xs font-bold ${isCheckedIn ? 'text-emerald-600 animate-pulse' : 'text-slate-800 dark:text-slate-200'}`}>
-                            {checkOutTimeStr}
-                        </span>
-                    </div>
-                    <div className="flex items-center gap-2 sm:justify-end">
-                        <span className="text-xs font-semibold text-slate-500">⏱️ Working Hours:</span>
-                        <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
-                            {workingHoursStr}
-                        </span>
-                    </div>
-                </div>
+                <MemberAttendanceBar stats={attendanceStats} />
             </div>
 
             {/* Edit Modal */}
-            <Modal show={showEditModal} onClose={() => setShowEditModal(false)}>
+            <Modal show={showEditModal} onClose={() => setShowEditModal(false)} zindex={modalZIndex}>
                 <div className="p-6">
                     <h3 className="mb-4 text-lg font-semibold text-slate-900 dark:text-white">Edit Team Member Assignment</h3>
                     <form onSubmit={handleEditSubmit} className="grid gap-4">
@@ -5391,7 +5488,7 @@ function TeamMemberRow({ teamMember, project, roles, canEditTeamMember = true, c
             </Modal>
 
             {/* Remove Confirmation Modal */}
-            <Modal show={showRemoveModal} onClose={() => setShowRemoveModal(false)}>
+            <Modal show={showRemoveModal} onClose={() => setShowRemoveModal(false)} zindex={modalZIndex}>
                 <div className="p-6">
                     <h3 className="mb-2 text-lg font-semibold text-slate-900 dark:text-white">Remove Team Member</h3>
                     <p className="mb-6 text-sm text-slate-600 dark:text-slate-400">

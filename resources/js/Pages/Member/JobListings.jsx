@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AuthenticatedLayout from './Layouts/AuthenticatedLayout';
 
@@ -1164,9 +1164,14 @@ export default function JobListings({ auth, jobs, appliedJobIds, savedJobIds, fi
     const [notification, setNotification] = useState(null);
     const [profileGate, setProfileGate] = useState(null);
     const [applyInitialMode, setApplyInitialMode] = useState('resume');
+    const hasInteractedRef = useRef(false);
 
-    // Handle search with debounce
+    // Handle search with debounce after initial render
     useEffect(() => {
+        if (!hasInteractedRef.current) {
+            hasInteractedRef.current = true;
+            return;
+        }
         const timeout = setTimeout(() => {
             router.get(route('member.jobs.index'), {
                 search: searchQuery,

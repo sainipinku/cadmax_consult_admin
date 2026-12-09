@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/react";
 import { useState, useEffect } from "react";
-import moment from "moment";
+import { formatDisplayDateTime } from "@/lib/dateFormat";
 
 const PasswordLogSection = ({ passwordLogs, auth }) => {
     const [loading, setLoading] = useState(false);
@@ -190,7 +190,7 @@ const PasswordLogSection = ({ passwordLogs, auth }) => {
                                             {log?.new_password}
                                         </td>
                                         <td className={`px-6 py-4 whitespace-nowrap text-sm ${textColorClass}`}>
-                                            {moment(log.created_at).format('MMM D, YYYY h:mm A')}
+                                            {formatDisplayDateTime(log.created_at)}
                                         </td>
                                     </tr>
                                 ))}

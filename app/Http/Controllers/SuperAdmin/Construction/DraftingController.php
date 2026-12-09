@@ -10,6 +10,7 @@ use App\Models\DrawingApproval;
 use App\Models\DrawingRevision;
 use App\Models\SurveySubmission;
 use App\Models\Member;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionDocumentService;
 use Illuminate\Http\RedirectResponse;
@@ -33,41 +34,38 @@ class DraftingController extends Controller
             ->get(['id', 'name', 'email', 'departments', 'designation', 'roles', 'slug']);
 
         $members->transform(function ($member) {
-            $desigStr = '';
-            if (!empty($member->designation)) {
-                if (is_array($member->designation)) {
-                    $desigValues = array_values($member->designation);
-                    if (isset($desigValues[0]) && is_numeric($desigValues[0])) {
-                        $desigStr = \App\Models\Designation::whereIn('id', $desigValues)->pluck('name')->implode(', ');
-                    } else {
-                        $desigStr = implode(', ', $desigValues);
-                    }
-                } else {
-                    $desigStr = (string)$member->designation;
-                }
-            }
-            $member->designation_text = $desigStr;
+            $member->designation_text = $member->designation_names;
             return $member;
         });
 
+        $draftingJobs = DraftingJob::with([
+            'project.company',
+            'surveySubmission.surveyVisit',
+            'surveySubmission.reviewedBy:id,name',
+            'surveySubmission.submittedBy',
+            'assignedTo',
+            'drawingRevisions.uploadedBy',
+            'drawingRevisions.dwgDocument',
+            'drawingRevisions.pdfDocument',
+            'drawingRevisions.approvals.approvedBy',
+        ])
+            ->whereIn('project_id', $projectIds)
+            ->latest()
+            ->get();
+
+        $approvedSurveySubmissions = SurveySubmission::with(['project', 'surveyVisit', 'reviewedBy:id,name'])
+            ->whereIn('project_id', $projectIds)
+            ->where('status', SurveySubmission::STATUS_APPROVED)
+            ->orderByDesc('submitted_at')
+            ->get();
+
+        SurveySubmission::preloadSubmissionChecklists(
+            $draftingJobs->pluck('surveySubmission')->filter()->merge($approvedSurveySubmissions)
+        );
+
         return Inertia::render('SuperAdmin/Construction/Drafting/Index', [
-            'draftingJobs' => DraftingJob::with([
-                'project.company',
-                'surveySubmission.submittedBy',
-                'assignedTo',
-                'drawingRevisions.uploadedBy',
-                'drawingRevisions.dwgDocument',
-                'drawingRevisions.pdfDocument',
-                'drawingRevisions.approvals.approvedBy',
-            ])
-                ->whereIn('project_id', $projectIds)
-                ->latest()
-                ->get(),
-            'approvedSurveySubmissions' => SurveySubmission::with('project')
-                ->whereIn('project_id', $projectIds)
-                ->where('status', SurveySubmission::STATUS_APPROVED)
-                ->orderByDesc('submitted_at')
-                ->get(),
+            'draftingJobs' => $draftingJobs,
+            'approvedSurveySubmissions' => $approvedSurveySubmissions,
             'members' => $members,
         ]);
     }
@@ -181,7 +179,8 @@ class DraftingController extends Controller
         DraftingJob $draftingJob,
         Request $request,
         ConstructionActivityService $activityService,
-        ConstructionDocumentService $documentService
+        ConstructionDocumentService $documentService,
+        CadApprovalAssignmentService $cadApprovalAssignment
     ): RedirectResponse
     {
         $actor = $this->constructionActor();
@@ -189,8 +188,8 @@ class DraftingController extends Controller
 
         $validated = $request->validate([
             'notes' => ['nullable', 'string'],
-            'dwg_file' => ['nullable', 'file', 'max:51200'],
-            'pdf_file' => ['nullable', 'file', 'max:51200'],
+            'dwg_file' => ['nullable', 'file', 'max:51200', ConstructionDocumentService::allowedDrawingFileRule()],
+            'pdf_file' => ['nullable', 'file', 'max:51200', ConstructionDocumentService::allowedDrawingFileRule()],
             'dwg_file_name' => ['nullable', 'string', 'max:255'],
             'pdf_file_name' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:draft,submitted'],
@@ -249,6 +248,7 @@ class DraftingController extends Controller
             'revision_no' => (int) $draftingJob->drawingRevisions()->max('revision_no') + 1,
             'dwg_document_id' => $dwgDocument?->id,
             'pdf_document_id' => $pdfDocument?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDocument, $pdfDocument),
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $actorMemberId,
             'uploaded_at' => now(),
@@ -256,7 +256,7 @@ class DraftingController extends Controller
         ]);
 
         if ($validated['status'] === 'submitted') {
-            DrawingApproval::create([
+            $approval = DrawingApproval::create([
                 'project_id' => $project->id,
                 'drawing_revision_id' => $revision->id,
                 'requested_by_type' => $actor ? $actor::class : null,
@@ -264,6 +264,8 @@ class DraftingController extends Controller
                 'requested_at' => now(),
                 'decision' => 'pending',
             ]);
+
+            $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $actor);
 
             $draftingJob->update(['status' => 'submitted']);
             $project->update(['current_stage' => 'drawing_approval_pending']);
@@ -294,22 +296,14 @@ class DraftingController extends Controller
             'remarks' => ['nullable', 'string'],
         ]);
 
-        $drawingApproval->update([
-            'approved_by_type' => $actor ? $actor::class : null,
-            'approved_by_id' => $actor?->getKey(),
-            'approved_at' => now(),
-            'decision' => $validated['decision'],
-            'remarks' => $validated['remarks'] ?? null,
-        ]);
+        app(\App\Services\Construction\CadApprovalAssignmentService::class)->processDrawingApprovalDecision(
+            $drawingApproval,
+            $validated['decision'],
+            $validated['remarks'] ?? null,
+            $actor
+        );
 
-        $revision = $drawingApproval->drawingRevision;
-        $revision->update(['status' => $validated['decision'] === 'approved' ? 'approved' : 'revision_requested']);
         $project = $drawingApproval->project;
-        $project->update([
-            'current_stage' => $validated['decision'] === 'approved'
-                ? 'ready_for_construction'
-                : 'drafting_in_progress',
-        ]);
 
         $activityService->log(
             module: 'drawing_approval',

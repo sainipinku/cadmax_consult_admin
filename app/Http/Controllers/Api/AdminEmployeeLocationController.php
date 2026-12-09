@@ -7,11 +7,12 @@ use App\Models\Employee;
 use App\Models\EmployeeLocation;
 use App\Models\Member;
 use App\Models\SuperAdmin;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -85,117 +86,129 @@ class AdminEmployeeLocationController extends Controller
             }
         }
 
-        $hasLocationTable = Schema::hasTable('employee_locations');
-        $hasMemberCoordinates = Schema::hasColumn('members', 'latitude')
-            && Schema::hasColumn('members', 'longitude');
-        $hasMemberLocationTimestamp = Schema::hasColumn('members', 'location_captured_at');
-        $relations = [
-            'member.latestAttendanceLocation',
-        ];
-        if ($hasLocationTable) {
-            $relations[] = 'member.latestLocation';
-        }
+        $ref = ReferenceCatalogCache::instance();
+        $gpsVer = $ref->gpsVersion();
+        $authVer = $ref->authGlobalVersion();
+        $cacheKey = 'gps:latest:' . $gpsVer . ':' . $authVer . ':' . md5(implode('|', [
+            (string) ($currentUser ? $currentUser->getMorphClass() : 'anon'),
+            (string) ($currentUser ? $currentUser->getKey() : 0),
+            $isProjectOwner ? '1' : '0',
+            (string) ($targetSuperAdminId ?? 'all'),
+        ]));
 
-        $query = Employee::query()
-            ->with($relations)
-            ->whereHas('member', fn ($query) => $query->where('status', 1));
+        $payload = Cache::remember($cacheKey, 15, function () use ($targetSuperAdminId, $isProjectOwner): array {
+            $hasLocationTable = true;
+            $hasMemberCoordinates = true;
+            $hasMemberLocationTimestamp = true;
+            $relations = [
+                'member.latestAttendanceLocation',
+                'member.latestLocation',
+                'member.roleAssignments',
+            ];
 
-        if ($targetSuperAdminId) {
-            $this->applySuperAdminScope($query, $targetSuperAdminId);
-        }
+            $query = Employee::query()
+                ->with($relations)
+                ->whereHas('member', fn ($query) => $query->where('status', 1));
 
-        $allSuperAdmins = SuperAdmin::with('company')->get();
-        $superAdminsMap = $allSuperAdmins->keyBy('id');
+            if ($targetSuperAdminId) {
+                $this->applySuperAdminScope($query, $targetSuperAdminId);
+            }
 
-        $employees = $query->get()
-            ->map(function (Employee $employee) use ($hasLocationTable, $hasMemberCoordinates, $hasMemberLocationTimestamp, $superAdminsMap): ?array {
-                $member = $employee->member;
-                if (!$member) {
-                    return null;
-                }
+            $allSuperAdmins = SuperAdmin::with('company')->get();
+            $superAdminsMap = $allSuperAdmins->keyBy('id');
 
-                $location = $hasLocationTable ? $member->latestLocation : null;
-                $locationIsValid = $location && $this->hasValidCoordinates($location);
-                $attendance = $member?->latestAttendanceLocation;
-                $attendanceLocation = $attendance ? $this->attendanceLocation($attendance) : null;
-                $memberLocation = null;
-                if ($hasMemberCoordinates && $this->validCoordinates($member->latitude, $member->longitude)) {
-                    $memberLocation = [
-                        'latitude' => $member->latitude,
-                        'longitude' => $member->longitude,
-                        'accuracy' => null,
-                        'capturedAt' => $hasMemberLocationTimestamp ? $member->location_captured_at : null,
-                        'source' => 'member',
+            $employees = $query->get()
+                ->map(function (Employee $employee) use ($hasLocationTable, $hasMemberCoordinates, $hasMemberLocationTimestamp, $superAdminsMap): ?array {
+                    $member = $employee->member;
+                    if (!$member) {
+                        return null;
+                    }
+
+                    $location = $hasLocationTable ? $member->latestLocation : null;
+                    $locationIsValid = $location && $this->hasValidCoordinates($location);
+                    $attendance = $member?->latestAttendanceLocation;
+                    $attendanceLocation = $attendance ? $this->attendanceLocation($attendance) : null;
+                    $memberLocation = null;
+                    if ($hasMemberCoordinates && $this->validCoordinates($member->latitude, $member->longitude)) {
+                        $memberLocation = [
+                            'latitude' => $member->latitude,
+                            'longitude' => $member->longitude,
+                            'accuracy' => null,
+                            'capturedAt' => $hasMemberLocationTimestamp ? $member->location_captured_at : null,
+                            'source' => 'member',
+                        ];
+                    }
+
+                    $candidates = array_filter([
+                        $locationIsValid ? [
+                            'latitude' => $location->latitude,
+                            'longitude' => $location->longitude,
+                            'accuracy' => $location->accuracy,
+                            'capturedAt' => $location->captured_at,
+                            'source' => 'reported',
+                        ] : null,
+                        $attendanceLocation ? [...$attendanceLocation, 'source' => 'attendance'] : null,
+                        $memberLocation,
+                    ]);
+                    usort($candidates, function (array $left, array $right): int {
+                        if (!$left['capturedAt']) return 1;
+                        if (!$right['capturedAt']) return -1;
+
+                        return $right['capturedAt']->getTimestamp() <=> $left['capturedAt']->getTimestamp();
+                    });
+                    $position = $candidates[0] ?? null;
+                    if (!$position) {
+                        return null;
+                    }
+                    $capturedAt = $position['capturedAt'];
+
+                    $assignedSa = $this->resolveMemberSuperAdmin($member, $superAdminsMap);
+
+                    return [
+                        'employeeId' => $employee->employee_id,
+                        'name' => $member->name,
+                        'profileImage' => $member->profile_photo_url,
+                        'designation' => $member->designation_names ?: 'Not specified',
+                        'department' => $member->department_names ?: 'Not specified',
+                        'latitude' => (float) $position['latitude'],
+                        'longitude' => (float) $position['longitude'],
+                        'accuracy' => $position['accuracy'] === null ? null : (float) $position['accuracy'],
+                        'capturedAt' => $capturedAt?->toIso8601String(),
+                        'status' => $this->reportingStatus($capturedAt),
+                        'locationSource' => $position['source'],
+                        'phone' => $member->phone ?: $member->mobile,
+                        'email' => $member->email,
+                        'superAdminId' => $assignedSa?->id,
+                        'superAdminName' => $assignedSa?->name,
+                        'companyName' => $assignedSa?->company?->name ?? $member->company_name,
+                        'role' => $member->role_names ?: ($member->is_admin ? 'Admin' : 'Member'),
                     ];
-                }
+                })
+                ->filter()
+                ->values();
 
-                $candidates = array_filter([
-                    $locationIsValid ? [
-                        'latitude' => $location->latitude,
-                        'longitude' => $location->longitude,
-                        'accuracy' => $location->accuracy,
-                        'capturedAt' => $location->captured_at,
-                        'source' => 'reported',
-                    ] : null,
-                    $attendanceLocation ? [...$attendanceLocation, 'source' => 'attendance'] : null,
-                    $memberLocation,
-                ]);
-                usort($candidates, function (array $left, array $right): int {
-                    if (!$left['capturedAt']) return 1;
-                    if (!$right['capturedAt']) return -1;
+            $superAdminsList = [];
+            if ($isProjectOwner) {
+                $superAdminsList = $allSuperAdmins->map(fn (SuperAdmin $sa) => [
+                    'id' => $sa->id,
+                    'name' => $sa->name,
+                    'email' => $sa->email,
+                    'company_name' => $sa->company?->name,
+                    'label' => $sa->name . ($sa->company?->name ? ' (' . $sa->company->name . ')' : '') . (((int) $sa->id === 1 || (string) $sa->id === '1') ? ' [Project Owner]' : ''),
+                ])->values()->all();
+            }
 
-                    return $right['capturedAt']->getTimestamp() <=> $left['capturedAt']->getTimestamp();
-                });
-                $position = $candidates[0] ?? null;
-                if (!$position) {
-                    return null;
-                }
-                $capturedAt = $position['capturedAt'];
+            return [
+                'success' => true,
+                'data' => $employees,
+                'reportingIntervalSeconds' => $this->reportingInterval(),
+                'isProjectOwner' => (bool) $isProjectOwner,
+                'selectedSuperAdminId' => $targetSuperAdminId,
+                'superAdmins' => $superAdminsList,
+            ];
+        });
 
-                $assignedSa = $this->resolveMemberSuperAdmin($member, $superAdminsMap);
-
-                return [
-                    'employeeId' => $employee->employee_id,
-                    'name' => $member->name,
-                    'profileImage' => $member->profile_photo_url,
-                    'designation' => $member->designation_names ?: 'Not specified',
-                    'department' => $member->department_names ?: 'Not specified',
-                    'latitude' => (float) $position['latitude'],
-                    'longitude' => (float) $position['longitude'],
-                    'accuracy' => $position['accuracy'] === null ? null : (float) $position['accuracy'],
-                    'capturedAt' => $capturedAt?->toIso8601String(),
-                    'status' => $this->reportingStatus($capturedAt),
-                    'locationSource' => $position['source'],
-                    'phone' => $member->phone ?: $member->mobile,
-                    'email' => $member->email,
-                    'superAdminId' => $assignedSa?->id,
-                    'superAdminName' => $assignedSa?->name,
-                    'companyName' => $assignedSa?->company?->name ?? $member->company_name,
-                    'role' => $member->role_names ?: ($member->is_admin ? 'Admin' : 'Member'),
-                ];
-            })
-            ->filter()
-            ->values();
-
-        $superAdminsList = [];
-        if ($isProjectOwner) {
-            $superAdminsList = $allSuperAdmins->map(fn (SuperAdmin $sa) => [
-                'id' => $sa->id,
-                'name' => $sa->name,
-                'email' => $sa->email,
-                'company_name' => $sa->company?->name,
-                'label' => $sa->name . ($sa->company?->name ? ' (' . $sa->company->name . ')' : '') . (((int) $sa->id === 1 || (string) $sa->id === '1') ? ' [Project Owner]' : ''),
-            ])->values()->all();
-        }
-
-        return response()->json([
-            'success' => true,
-            'data' => $employees,
-            'reportingIntervalSeconds' => $this->reportingInterval(),
-            'isProjectOwner' => (bool) $isProjectOwner,
-            'selectedSuperAdminId' => $targetSuperAdminId,
-            'superAdmins' => $superAdminsList,
-        ]);
+        return response()->json($payload);
     }
 
     public function history(Request $request, string $employeeId): JsonResponse
@@ -252,23 +265,20 @@ class AdminEmployeeLocationController extends Controller
             }
         }
 
-        $locations = collect();
-        if (Schema::hasTable('employee_locations')) {
-            $locations = EmployeeLocation::query()
-                ->where('member_id', $employee->member_id)
-                ->whereBetween('captured_at', [$from, $to])
-                ->orderBy('captured_at')
-                ->orderBy('id')
-                ->limit(5000)
-                ->get()
-                ->filter(fn (EmployeeLocation $location) => $this->hasValidCoordinates($location))
-                ->map(fn (EmployeeLocation $location) => [
-                    'latitude' => (float) $location->latitude,
-                    'longitude' => (float) $location->longitude,
-                    'accuracy' => $location->accuracy === null ? null : (float) $location->accuracy,
-                    'capturedAt' => $location->captured_at,
-                ]);
-        }
+        $locations = EmployeeLocation::query()
+            ->where('member_id', $employee->member_id)
+            ->whereBetween('captured_at', [$from, $to])
+            ->orderBy('captured_at')
+            ->orderBy('id')
+            ->limit(5000)
+            ->get()
+            ->filter(fn (EmployeeLocation $location) => $this->hasValidCoordinates($location))
+            ->map(fn (EmployeeLocation $location) => [
+                'latitude' => (float) $location->latitude,
+                'longitude' => (float) $location->longitude,
+                'accuracy' => $location->accuracy === null ? null : (float) $location->accuracy,
+                'capturedAt' => $location->captured_at,
+            ]);
 
         $attendanceRecords = \App\Models\AttendanceRecord::query()
             ->where('member_id', $employee->member_id)
@@ -299,25 +309,19 @@ class AdminEmployeeLocationController extends Controller
             }
         }
 
+        $member = $employee->member;
+        $capturedAt = $member->location_captured_at;
         if (
-            Schema::hasColumn('members', 'latitude')
-            && Schema::hasColumn('members', 'longitude')
-            && Schema::hasColumn('members', 'location_captured_at')
+            $capturedAt
+            && $capturedAt->between($from, $to)
+            && $this->validCoordinates($member->latitude, $member->longitude)
         ) {
-            $member = $employee->member;
-            $capturedAt = $member->location_captured_at;
-            if (
-                $capturedAt
-                && $capturedAt->between($from, $to)
-                && $this->validCoordinates($member->latitude, $member->longitude)
-            ) {
-                $locations->push([
-                    'latitude' => (float) $member->latitude,
-                    'longitude' => (float) $member->longitude,
-                    'accuracy' => null,
-                    'capturedAt' => $capturedAt,
-                ]);
-            }
+            $locations->push([
+                'latitude' => (float) $member->latitude,
+                'longitude' => (float) $member->longitude,
+                'accuracy' => null,
+                'capturedAt' => $capturedAt,
+            ]);
         }
 
         $locations = $locations
@@ -416,18 +420,6 @@ class AdminEmployeeLocationController extends Controller
             throw ValidationException::withMessages([
                 'capturedAt' => ['The location capture time cannot be more than ten minutes in the future.'],
             ]);
-        }
-
-        if (
-            !Schema::hasTable('employee_locations')
-            && !(Schema::hasColumn('members', 'latitude')
-                && Schema::hasColumn('members', 'longitude')
-                && Schema::hasColumn('members', 'location_captured_at'))
-        ) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Run the employee location database migrations before reporting GPS locations.',
-            ], 503);
         }
 
         $record = EmployeeLocation::recordIfValid(

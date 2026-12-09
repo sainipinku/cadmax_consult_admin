@@ -82,10 +82,22 @@ class AuditLogController extends Controller
         $projects = Project::whereIn('id', $projectIds)->orderBy('name')->get(['id', 'project_code', 'name']);
         $companies = $isProjectOwner ? Company::orderBy('name')->get(['id', 'name']) : collect();
 
-        // Distinct filter values
-        $modules = ConstructionActivityLog::query()->forActor($actor)->distinct()->pluck('module')->filter()->values();
-        $actions = ConstructionActivityLog::query()->forActor($actor)->distinct()->pluck('action')->filter()->values();
-        $channels = ConstructionActivityLog::query()->forActor($actor)->distinct()->pluck('channel')->filter()->values();
+        // Distinct filter values (cached in Redis and invalidated whenever logs are recorded)
+        $auditVer = \App\Services\Performance\ReferenceCatalogCache::instance()->auditFiltersVersion();
+        $actorScopeKey = ($isProjectOwner ? 'owner' : ($actor ? $actor->getMorphClass() . '_' . $actor->getKey() : 'anon'));
+        $filterCacheKey = 'perf:audit:filters:' . $auditVer . ':' . md5($actorScopeKey);
+
+        $filterMeta = \Illuminate\Support\Facades\Cache::remember($filterCacheKey, 300, function () use ($actor) {
+            $base = ConstructionActivityLog::query()->forActor($actor);
+            return [
+                'modules' => (clone $base)->distinct()->pluck('module')->filter()->values()->all(),
+                'actions' => (clone $base)->distinct()->pluck('action')->filter()->values()->all(),
+                'channels' => (clone $base)->distinct()->pluck('channel')->filter()->values()->all(),
+            ];
+        });
+        $modules = collect($filterMeta['modules'] ?? []);
+        $actions = collect($filterMeta['actions'] ?? []);
+        $channels = collect($filterMeta['channels'] ?? []);
 
         return Inertia::render('SuperAdmin/AuditLogs/Index', [
             'logs' => $logs,

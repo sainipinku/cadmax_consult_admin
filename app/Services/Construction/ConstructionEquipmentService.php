@@ -205,10 +205,21 @@ class ConstructionEquipmentService
 
     public function expirePastAllocations(): int
     {
+        $now = now();
+        $hasExpired = EquipmentAllocation::query()
+            ->where('status', 'active')
+            ->whereNotNull('assigned_to')
+            ->where('assigned_to', '<', $now)
+            ->exists();
+
+        if (!$hasExpired) {
+            return 0;
+        }
+
         $expiredAllocations = EquipmentAllocation::query()
             ->where('status', 'active')
             ->whereNotNull('assigned_to')
-            ->where('assigned_to', '<', now())
+            ->where('assigned_to', '<', $now)
             ->get();
 
         $count = 0;

@@ -24,6 +24,7 @@
         "milon/barcode": "^12.0",
         "php-flasher/flasher-laravel": "^2.1",
         "platformcommunity/flysystem-bunnycdn": "^3.3",
+        "predis/predis": "^3.8",
         "tightenco/ziggy": "^2.5"
     },
     "require-dev": {

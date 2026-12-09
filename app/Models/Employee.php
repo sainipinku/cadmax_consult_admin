@@ -26,6 +26,15 @@ class Employee extends Model
         'profile_photo_url',
     ];
 
+    protected ?string $cachedMemberImage = null;
+    protected bool $hasCachedMemberImage = false;
+
+    public function setCachedMemberImage(?string $image): void
+    {
+        $this->cachedMemberImage = $image;
+        $this->hasCachedMemberImage = true;
+    }
+
     public function uniqueIds()
     {
         return ['uuid'];
@@ -63,7 +72,29 @@ class Employee extends Model
     {
         return Attribute::make(
             get: function () {
-                return $this->member?->profile_photo_url ?? (Member::resolvePublicBaseUrl() . '/images/profileimg.png');
+                if ($this->hasCachedMemberImage) {
+                    $image = $this->cachedMemberImage;
+                } elseif ($this->relationLoaded('member')) {
+                    $image = $this->member?->image;
+                } elseif ($this->member_id) {
+                    $image = Member::where('id', $this->member_id)->value('image');
+                } else {
+                    $image = null;
+                }
+
+                $base = Member::resolvePublicBaseUrl();
+                if (!empty($image)) {
+                    if (filter_var($image, FILTER_VALIDATE_URL)) {
+                        return $image;
+                    }
+                    $cleanPath = ltrim((string) $image, '/');
+                    if (str_starts_with($cleanPath, 'storage/')) {
+                        $cleanPath = substr($cleanPath, 8);
+                    }
+                    return $base . '/storage/' . $cleanPath;
+                }
+
+                return $base . '/images/profileimg.png';
             }
         );
     }

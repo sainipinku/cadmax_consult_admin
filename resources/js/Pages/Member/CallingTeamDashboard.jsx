@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { Head } from '@inertiajs/react';
 import { route } from 'ziggy-js';
@@ -126,11 +126,20 @@ export default function CallingTeamDashboard({ applications: initialApplications
         }
     };
 
+    const hasInteractedRef = useRef(false);
+
     useEffect(() => {
+        if (!hasInteractedRef.current) {
+            return;
+        }
         fetchApplications(1);
     }, [selectedStatus]);
 
     useEffect(() => {
+        if (!hasInteractedRef.current) {
+            hasInteractedRef.current = true;
+            return;
+        }
         const timeout = setTimeout(() => fetchApplications(1, search), 400);
         return () => clearTimeout(timeout);
     }, [search]);

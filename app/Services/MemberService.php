@@ -193,7 +193,7 @@ class MemberService
             : ($isAdminMember ? 'admin' : 'member');
 
         try {
-            SendAccountCreationEmail::dispatchSync(
+            SendAccountCreationEmail::dispatch(
                 $email,
                 $name,
                 $username,

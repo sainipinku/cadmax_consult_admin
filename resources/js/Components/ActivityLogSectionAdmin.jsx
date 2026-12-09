@@ -1,6 +1,6 @@
 import { router } from "@inertiajs/react";
 import { useState } from "react";
-import moment from "moment";
+import { formatDisplayDateTime } from "@/lib/dateFormat";
 
 const ActivityLogSectionAdmin = ({ activityLogs }) => {
     const [loading, setLoading] = useState(false);
@@ -181,7 +181,7 @@ const ActivityLogSectionAdmin = ({ activityLogs }) => {
                                             {log.description}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            {moment(log.action_time).format('MMM D, YYYY h:mm A')}
+                                            {formatDisplayDateTime(log.action_time)}
                                         </td>
                                     </tr>
                                 ))}

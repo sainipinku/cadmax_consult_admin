@@ -58,9 +58,10 @@ Route::prefix('super')->name('super.')->group(function () {
             Route::get('/api/unread-count', [AdminDashboardController::class, 'notificationsUnreadCount'])->name('api.unread_count');
             Route::get('/api/list', [AdminDashboardController::class, 'notificationsList'])->name('api.list');
             Route::patch('/api/{notification}/read', [AdminDashboardController::class, 'notificationsMarkRead'])->name('api.read');
+            Route::patch('/api/{notification}/unread', [AdminDashboardController::class, 'notificationsMarkUnread'])->name('api.unread');
             Route::patch('/api/read-all', [AdminDashboardController::class, 'notificationsMarkAllRead'])->name('api.read_all');
-            Route::delete('/api/{notification}', [AdminDashboardController::class, 'notificationsDelete'])->name('api.delete');
             Route::delete('/api/delete-all', [AdminDashboardController::class, 'notificationsDeleteAll'])->name('api.delete_all');
+            Route::delete('/api/{notification}', [AdminDashboardController::class, 'notificationsDelete'])->name('api.delete');
         });
 
         // Super Admin & Admin Account Management Routes
@@ -74,12 +75,8 @@ Route::prefix('super')->name('super.')->group(function () {
         Route::post('/super-admins/{superAdmin}/role', [SuperAdminManageController::class, 'updateRoleSuperAdmin'])->name('super_admins.role_superadmin');
         Route::post('/admins/{member}/role', [SuperAdminManageController::class, 'updateRoleAdmin'])->name('super_admins.role_admin');
 
-        // Permission Approval Requests Routes (Delete & Permission Approval Queue)
-        Route::get('/approval-requests', [ApprovalRequestController::class, 'index'])->name('approval_requests.index');
+        // Admin Delete Approval Request Route
         Route::post('/approval-requests/request-delete', [ApprovalRequestController::class, 'submitDeleteRequest'])->name('approval_requests.submit_delete');
-        Route::post('/approval-requests/{approvalRequest}/approve', [ApprovalRequestController::class, 'approve'])->name('approval_requests.approve');
-        Route::post('/approval-requests/{approvalRequest}/reject', [ApprovalRequestController::class, 'reject'])->name('approval_requests.reject');
-        Route::post('/permission-request/submit', [ApprovalRequestController::class, 'submitPermissionRequest'])->name('permission.request.submit');
 
         // Central System & Project Audit Logs
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
@@ -316,9 +313,10 @@ Route::prefix('admin')->middleware(['admin'])->group(function () {
     Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('admin.api.notifications.unread_count');
     Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('admin.api.notifications.list');
     Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('admin.api.notifications.read');
+    Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkUnread'])->name('admin.api.notifications.unread');
     Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('admin.api.notifications.read_all');
-    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('admin.api.notifications.delete');
     Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('admin.api.notifications.delete_all');
+    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('admin.api.notifications.delete');
 
     Route::post('/logout', [App\Http\Controllers\Admin\AdminController::class, 'logout'])->name('admin.logout');
     Route::get('/profile', [App\Http\Controllers\Admin\AdminController::class, 'userProfile'])->name('admin.profile');
@@ -349,7 +347,7 @@ Route::prefix('super/construction')
             ->name('companies.update');
 
         Route::get('/clients', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'index'])
-            ->middleware('construction.permission:client.manage')
+            ->middleware('construction.permission:client.manage,client.view')
             ->name('clients.index');
         Route::post('/clients', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'store'])
             ->middleware('construction.permission:client.manage')
@@ -367,6 +365,9 @@ Route::prefix('super/construction')
         Route::get('/projects', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'index'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.index');
+        Route::get('/projects/create-meta', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'createMeta'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.create-meta');
         Route::get('/projects/next-code', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'nextProjectCode'])
             ->name('projects.next-code');
         Route::get('/projects/current-ip-location', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'currentIpLocation'])
@@ -458,7 +459,7 @@ Route::prefix('super/construction')
             ->scopeBindings()
             ->name('projects.tasks-v2.destroy');
         Route::post('/projects/{project}/tasks-v2/{task}/assignments', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'replaceAssignments'])
-            ->middleware('construction.permission:execution.edit')
+            ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
             ->scopeBindings()
             ->name('projects.tasks-v2.assignments.replace');
         Route::post('/projects/{project}/tasks-v2/{task}/checklists', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'saveChecklist'])
@@ -466,7 +467,7 @@ Route::prefix('super/construction')
             ->scopeBindings()
             ->name('projects.tasks-v2.checklists.batch');
         Route::post('/projects/{project}/tasks-v2/{taskId}/transfer', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'transferTask'])
-            ->middleware('construction.permission:execution.edit')
+            ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
             ->name('projects.tasks-v2.transfer');
         Route::post('/projects/{project}/tasks-v2/{taskId}/unassign', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'unassignTask'])
             ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
@@ -474,12 +475,15 @@ Route::prefix('super/construction')
         Route::post('/projects/{project}/tasks/assign-draftsman', [App\Http\Controllers\Construction\SurveyorToDraftsmanAssignmentController::class, 'store'])
             ->middleware('construction.permission:execution_task.manage,execution.manage,execution.edit')
             ->name('projects.tasks.assign-draftsman');
+        Route::post('/projects/{project}/drafting-jobs/{draftingJob}/review', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewDraftingJob'])
+            ->middleware('construction.permission:drafting.manage,drawing_approval.manage,drawing_approval.approve,execution_task.manage')
+            ->name('projects.drafting-jobs.review');
+        Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
+            ->middleware('construction.permission:drawing_approval.assign_admin')
+            ->name('projects.drawing-approvals.assign-admin');
         Route::post('/projects/{project}/tasks-v2/{taskId}/review-survey', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewSurvey'])
             ->middleware('construction.permission:execution_task.manage,survey_submission.review')
             ->name('projects.tasks-v2.review-survey');
-        Route::post('/projects/{project}/drafting-jobs/{draftingJob}/review', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewDraftingJob'])
-            ->middleware('construction.permission:drafting.manage,drawing_approval.manage,execution_task.manage')
-            ->name('projects.drafting-jobs.review');
         Route::post('/projects/{project}/tasks-v2/submit-draft', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'submitDraftDrawing'])
             ->middleware('construction.permission:drafting.manage,document.manage,execution_task.manage')
             ->name('projects.tasks-v2.submit-draft');
@@ -531,7 +535,7 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->middleware('construction.permission:drafting.manage')
             ->name('drafting.revisions.store');
         Route::post('/drafting/approvals/{drawingApproval}', [App\Http\Controllers\SuperAdmin\Construction\DraftingController::class, 'approveDrawing'])
-            ->middleware('construction.permission:drawing_approval.manage')
+            ->middleware('construction.permission:drawing_approval.manage,drawing_approval.approve')
             ->name('drafting.approvals.update');
 
         Route::get('/execution', [App\Http\Controllers\SuperAdmin\Construction\ExecutionController::class, 'index'])
@@ -550,7 +554,7 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->middleware('construction.permission:execution.edit,execution.task.update')
             ->name('execution.tasks.update');
         Route::post('/execution/tasks/{task}/assign', [App\Http\Controllers\SuperAdmin\Construction\ExecutionController::class, 'assignTask'])
-            ->middleware('construction.permission:execution.edit')
+            ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
             ->name('execution.tasks.assign');
         Route::post('/execution/tasks/{task}/progress', [App\Http\Controllers\SuperAdmin\Construction\ExecutionController::class, 'updateTaskProgress'])
             ->middleware('construction.permission:execution.task.update,execution.edit')
@@ -697,9 +701,36 @@ Route::prefix('admin/construction')
         Route::get('/dashboard', [App\Http\Controllers\Admin\Construction\DashboardController::class, 'index'])
             ->middleware('construction.permission:dashboard.view')
             ->name('dashboard');
+        Route::get('/clients', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'index'])
+            ->middleware('construction.permission:client.manage,client.view')
+            ->name('clients.index');
+        Route::post('/clients', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'store'])
+            ->middleware('construction.permission:client.manage')
+            ->name('clients.store');
+        Route::put('/clients/{client}', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'update'])
+            ->middleware('construction.permission:client.manage')
+            ->name('clients.update');
+        Route::post('/clients/{client}/status', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'updateStatus'])
+            ->middleware('construction.permission:client.manage')
+            ->name('clients.status');
+        Route::delete('/clients/{client}', [App\Http\Controllers\SuperAdmin\Construction\ClientController::class, 'destroy'])
+            ->middleware('construction.permission:client.manage')
+            ->name('clients.destroy');
         Route::get('/projects', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'index'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.index');
+        Route::get('/projects/create-meta', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'createMeta'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.create-meta');
+        Route::get('/projects/next-code', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'nextProjectCode'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.next-code');
+        Route::get('/projects/current-ip-location', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'currentIpLocation'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.current-ip-location');
+        Route::post('/projects', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'store'])
+            ->middleware('construction.permission:project.create')
+            ->name('projects.store');
         Route::get('/projects/{project}', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'show'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.show');
@@ -719,6 +750,12 @@ Route::prefix('admin/construction')
         Route::post('/projects/{project}/tasks/assign-draftsman', [App\Http\Controllers\Construction\SurveyorToDraftsmanAssignmentController::class, 'store'])
             ->middleware('construction.permission:execution_task.manage,execution.manage,execution.edit')
             ->name('projects.tasks.assign-draftsman');
+        Route::post('/projects/{project}/drafting-jobs/{draftingJob}/review', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewDraftingJob'])
+            ->middleware('construction.permission:drafting.manage,drawing_approval.manage,drawing_approval.approve,execution_task.manage')
+            ->name('projects.drafting-jobs.review');
+        Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
+            ->middleware('construction.permission:drawing_approval.assign_admin')
+            ->name('projects.drawing-approvals.assign-admin');
         Route::put('/projects/{project}/tasks/{task}', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'updateTask'])
             ->middleware('construction.permission:execution.edit,execution.task.update')
             ->scopeBindings()
@@ -789,7 +826,7 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->middleware('construction.permission:drafting.manage')
             ->name('drafting.revisions.store');
         Route::post('/drafting/approvals/{drawingApproval}', [App\Http\Controllers\Admin\Construction\DraftingController::class, 'approveDrawing'])
-            ->middleware('construction.permission:drawing_approval.manage')
+            ->middleware('construction.permission:drawing_approval.manage,drawing_approval.approve')
             ->name('drafting.approvals.update');
 
         Route::get('/execution', [App\Http\Controllers\Admin\Construction\ExecutionController::class, 'index'])
@@ -802,7 +839,7 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->middleware('construction.permission:execution.create')
             ->name('execution.tasks.store');
         Route::post('/execution/tasks/{task}/assign', [App\Http\Controllers\Admin\Construction\ExecutionController::class, 'assignTask'])
-            ->middleware('construction.permission:execution.edit')
+            ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
             ->name('execution.tasks.assign');
         Route::post('/execution/tasks/{task}/progress', [App\Http\Controllers\Admin\Construction\ExecutionController::class, 'updateTaskProgress'])
             ->middleware('construction.permission:execution.task.update,execution.edit')
@@ -954,9 +991,10 @@ Route::prefix('calling-team')->group(function () {
         Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('callingteam.api.notifications.unread_count');
         Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('callingteam.api.notifications.list');
         Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('callingteam.api.notifications.read');
+        Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkUnread'])->name('callingteam.api.notifications.unread');
         Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('callingteam.api.notifications.read_all');
-        Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('callingteam.api.notifications.delete');
         Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('callingteam.api.notifications.delete_all');
+        Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('callingteam.api.notifications.delete');
 
         Route::post('/logout', [CallingTeamPortalController::class, 'logout'])->name('callingteam.logout');
     });
@@ -1062,12 +1100,13 @@ Route::prefix('member')->middleware(['member'])->group(function () {
     Route::redirect('/my-applications', '/member/construction/dashboard')->name('member.applications.index');
     Route::delete('/applications/{application}/withdraw', [App\Http\Controllers\Member\CandidateJobController::class, 'withdraw'])->name('member.applications.withdraw');
 
-    Route::get('/api/notifications/unread-count', [App\Http\Controllers\Admin\AdminController::class, 'notificationsUnreadCount'])->name('member.api.notifications.unread_count');
-    Route::get('/api/notifications/list', [App\Http\Controllers\Admin\AdminController::class, 'notificationsList'])->name('member.api.notifications.list');
-    Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkRead'])->name('member.api.notifications.read');
-    Route::patch('/api/notifications/read-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsMarkAllRead'])->name('member.api.notifications.read_all');
-    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDelete'])->name('member.api.notifications.delete');
-    Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Admin\AdminController::class, 'notificationsDeleteAll'])->name('member.api.notifications.delete_all');
+    Route::get('/api/notifications/unread-count', [App\Http\Controllers\Member\NotificationController::class, 'notificationsUnreadCount'])->name('member.api.notifications.unread_count');
+    Route::get('/api/notifications/list', [App\Http\Controllers\Member\NotificationController::class, 'notificationsList'])->name('member.api.notifications.list');
+    Route::patch('/api/notifications/{notification}/read', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkRead'])->name('member.api.notifications.read');
+    Route::patch('/api/notifications/{notification}/unread', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkUnread'])->name('member.api.notifications.unread');
+    Route::patch('/api/notifications/read-all', [App\Http\Controllers\Member\NotificationController::class, 'notificationsMarkAllRead'])->name('member.api.notifications.read_all');
+    Route::delete('/api/notifications/delete-all', [App\Http\Controllers\Member\NotificationController::class, 'notificationsDeleteAll'])->name('member.api.notifications.delete_all');
+    Route::delete('/api/notifications/{notification}', [App\Http\Controllers\Member\NotificationController::class, 'notificationsDelete'])->name('member.api.notifications.delete');
 });
 /** MEMBER ROUTES END HERE **/
 
@@ -1079,6 +1118,10 @@ Route::get('/companies', [HomeController::class, 'companies'])->name('companies.
 Route::get('/about', [HomeController::class, 'about'])->name('about');
 Route::get('/contact', [HomeController::class, 'contact'])->name('contact.show');
 Route::post('/contact', [HomeController::class, 'submitContact'])->name('contact.submit');
+Route::get('/privacy', [HomeController::class, 'privacyPolicy'])->name('privacy');
+Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy.policy');
+Route::get('/terms', [HomeController::class, 'termsAndConditions'])->name('terms');
+Route::get('/terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('terms.conditions');
 Route::get('/register', function() {
     return Inertia::render('Register');
 })->name('register');

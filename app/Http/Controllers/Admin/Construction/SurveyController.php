@@ -279,6 +279,8 @@ class SurveyController extends Controller
             ->latest()
             ->get();
 
+        SurveySubmission::preloadSubmissionChecklists($surveySubmissions);
+
         return Inertia::render(
             'Admin/Construction/Survey/Index',
             [

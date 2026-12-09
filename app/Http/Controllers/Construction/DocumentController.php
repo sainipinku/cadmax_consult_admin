@@ -5,8 +5,9 @@ namespace App\Http\Controllers\Construction;
 use App\Http\Controllers\Concerns\ResolvesConstructionActor;
 use App\Http\Controllers\Controller;
 use App\Models\ConstructionDocument;
-use App\Models\ProjectTeamMember;
 use App\Models\Member;
+use App\Models\ProjectTeamMember;
+use App\Services\Construction\ConstructionAuthorizationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -65,7 +66,12 @@ class DocumentController extends Controller
 
     private function ensureDocumentAccess(ConstructionDocument $document, Request $request): void
     {
-        if (Auth::guard('superadmin')->check()) {
+        $authz = app(ConstructionAuthorizationService::class);
+        $superAdmin = Auth::guard('superadmin')->user();
+        if ($superAdmin) {
+            if (!$authz->isProjectOwner($superAdmin) && $document->company_id && $superAdmin->company_id) {
+                abort_unless((int) $superAdmin->company_id === (int) $document->company_id, 403, 'Unauthorized.');
+            }
             return;
         }
 
@@ -75,6 +81,24 @@ class DocumentController extends Controller
         abort_unless($document->project_id, 403, 'Document is not linked to a project.');
 
         if ($actor instanceof Member) {
+            $actorCompanyId = $authz->resolveCompanyId($actor);
+            if ($document->company_id && $actorCompanyId && (int) $document->company_id !== $actorCompanyId) {
+                abort(403, 'Unauthorized.');
+            }
+
+            if (
+                $authz->isProjectOwner($actor)
+                || $actor->isAdmin()
+                || $authz->hasAnyPermission($actor, [
+                    'document.view',
+                    'drawing_approval.view',
+                    'drafting.view',
+                    'project.view',
+                ], (int) $document->project_id)
+            ) {
+                return;
+            }
+
             $hasProjectAccess = ProjectTeamMember::query()
                 ->where('project_id', $document->project_id)
                 ->where('member_id', $actor->getKey())

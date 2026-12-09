@@ -1,28 +1,11 @@
 // components/SettingsProvider.jsx
-import React, { createContext, useEffect, useState, useContext } from 'react';
-import axios from 'axios';
-import { route } from 'ziggy-js';
+import React, { createContext, useState, useContext } from 'react';
 
 export const SettingsContext = createContext();
 
 export const SettingsProvider = ({ children }) => {
-  const [settings, setSettings] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        const response = await axios.get(route('super.settings.list'));
-        setSettings(response.data.settings);
-      } catch (error) {
-        console.error('Error fetching settings:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchSettings();
-  }, []);
+  const [settings] = useState(() => (typeof window !== 'undefined' ? (window.__APP_SETTINGS || null) : null));
+  const loading = false;
 
   return (
     <SettingsContext.Provider value={{ settings, loading }}>

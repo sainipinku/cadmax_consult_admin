@@ -22,7 +22,7 @@ export default function Contact() {
 
     return (
         <ThemeProvider>
-            <Head title="Contact Us | ATS" />
+            <Head title="Contact Us | TrackMySurvey" />
             <HomepageLayout>
                 <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
                     <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Contact Us</h1>

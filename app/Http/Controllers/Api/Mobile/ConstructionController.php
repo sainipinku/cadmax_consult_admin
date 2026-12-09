@@ -29,6 +29,7 @@ use App\Models\VehicleLocationPing;
 use App\Models\DrawingRevision;
 use App\Models\DrawingApproval;
 use App\Models\Member;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionDocumentService;
@@ -923,7 +924,8 @@ return response()->json([
         DraftingJob $draftingJob,
         Request $request,
         ConstructionActivityService $activityService,
-        ConstructionDocumentService $documentService
+        ConstructionDocumentService $documentService,
+        CadApprovalAssignmentService $cadApprovalAssignment
     ) {
         $member = $request->user();
 
@@ -958,11 +960,13 @@ return response()->json([
                 'nullable',
                 'file',
                 'max:51200',
+                ConstructionDocumentService::allowedDrawingFileRule(),
             ],
             'pdf_file' => [
                 'nullable',
                 'file',
                 'max:51200',
+                ConstructionDocumentService::allowedDrawingFileRule(),
             ],
             'dwg_file_name' => [
                 'nullable',
@@ -1032,6 +1036,7 @@ return response()->json([
                     ->max('revision_no') + 1,
             'dwg_document_id' => $dwgDocument?->id,
             'pdf_document_id' => $pdfDocument?->id,
+            'preview_image_path' => $documentService->resolvePreviewImagePath($dwgDocument, $pdfDocument),
             'notes' => $validated['notes'] ?? null,
             'uploaded_by_member_id' => $member->getKey(),
             'uploaded_at' => now(),
@@ -1046,6 +1051,8 @@ return response()->json([
             'requested_at' => now(),
             'decision' => 'pending',
         ]);
+
+        $cadApprovalAssignment->autoAssignPendingApproval($project, $approval, $member);
 
         $jobUpdates = ['status' => 'submitted'];
         if ($request->filled('khasra_number')) {
@@ -1168,18 +1175,24 @@ return response()->json([
             ]);
         }
 
-        $projectId = $request->input('project_id');
-        if (!$projectId) {
-            $projectId = ProjectTeamMember::where('member_id', $member->getKey())
-                ->where(function ($q) {
-                    $q->whereNull('status')->orWhere('status', '!=', 'inactive');
-                })
-                ->value('project_id')
-                ?? Project::where('company_id', $member->company_id)->value('id')
-                ?? Project::value('id');
+        $resolution = $executionService->resolveCheckInProjectForMember(
+            $member,
+            $request->input('project_id')
+        );
+
+        if (!$resolution['project']) {
+            return response()->json([
+                'success' => false,
+                'message' => $resolution['error'],
+                'error_code' => $resolution['error_code'],
+            ], $resolution['status']);
         }
 
-        $project = Project::findOrFail($projectId);
+        $project = $resolution['project'];
+        $executionTaskId = $executionService->resolveValidExecutionTaskId(
+            $project->id,
+            $request->input('execution_task_id')
+        );
 
         $lat = $request->input('check_in_latitude', $request->input('latitude'));
         $lng = $request->input('check_in_longitude', $request->input('longitude'));
@@ -1189,7 +1202,7 @@ return response()->json([
 
         $validated = [
             'project_id' => $project->id,
-            'execution_task_id' => $request->input('execution_task_id'),
+            'execution_task_id' => $executionTaskId,
             'attendance_date' => $attendanceDate,
             'check_in_latitude' => is_numeric($lat) ? $lat : null,
             'check_in_longitude' => is_numeric($lng) ? $lng : null,

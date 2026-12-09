@@ -94,7 +94,7 @@ class CallingTeamController extends Controller
         if (!empty($validated['email'])) {
             $loginUrl = route('callingteam.login');
 
-            SendAccountCreationEmail::dispatchSync(
+            SendAccountCreationEmail::dispatch(
                 $validated['email'],
                 $validated['name'],
                 $member->username,

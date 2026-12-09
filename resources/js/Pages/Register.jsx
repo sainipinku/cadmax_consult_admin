@@ -676,7 +676,7 @@ function RegisterContent() {
 
     return (
         <>
-            <Head title="Create Account - ATS" />
+            <Head title="Create Account - TrackMySurvey" />
             
             <div className={`min-h-screen flex items-center justify-center ${bgColor} relative overflow-hidden`}>
                 {/* Background Elements */}

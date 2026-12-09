@@ -27,40 +27,39 @@ class ExecutionController extends Controller
         $projectIds = $this->getAccessibleProjectIds($actor);
         $memberIds = $this->getOwnedMemberIds($actor);
 
+        $executionPlans = ExecutionPlan::with(['project', 'tasks'])
+            ->whereIn('project_id', $projectIds)
+            ->latest()
+            ->get();
+        $executionTasks = ExecutionTask::with(['project', 'executionPlan', 'supervisor', 'assignees.member'])
+            ->whereIn('project_id', $projectIds)
+            ->latest()
+            ->get();
+        $dailyProgressReports = DailyProgressReport::with(['project', 'executionTask', 'submittedBy', 'reviewedBy', 'items', 'supportingDocument'])
+            ->whereIn('project_id', $projectIds)
+            ->latest('report_date')
+            ->get();
+        $attendanceRecords = AttendanceRecord::with(['project', 'executionTask', 'member', 'reviewedBy'])
+            ->whereIn('project_id', $projectIds)
+            ->latest('attendance_date')
+            ->get();
+
         return Inertia::render('SuperAdmin/Construction/Execution/Index', [
             'stats' => [
-                'plans' => ExecutionPlan::whereIn('project_id', $projectIds)->count(),
-                'tasks' => ExecutionTask::whereIn('project_id', $projectIds)->count(),
-                'activeTasks' => ExecutionTask::whereIn('project_id', $projectIds)
-                    ->whereIn('status', ['planned', 'in_progress', 'blocked'])
-                    ->count(),
-                'pendingReports' => DailyProgressReport::whereIn('project_id', $projectIds)
-                    ->where('status', 'submitted')
-                    ->count(),
-                'pendingAttendance' => AttendanceRecord::whereIn('project_id', $projectIds)
-                    ->where('status', 'pending')
-                    ->count(),
+                'plans' => $executionPlans->count(),
+                'tasks' => $executionTasks->count(),
+                'activeTasks' => $executionTasks->whereIn('status', ['planned', 'in_progress', 'blocked'])->count(),
+                'pendingReports' => $dailyProgressReports->where('status', 'submitted')->count(),
+                'pendingAttendance' => $attendanceRecords->where('status', 'pending')->count(),
             ],
             'projects' => Project::with(['company', 'client'])
                 ->whereIn('id', $projectIds)
                 ->orderBy('name')
                 ->get(['id', 'company_id', 'client_id', 'name', 'project_code', 'current_stage', 'status']),
-            'executionPlans' => ExecutionPlan::with(['project', 'tasks'])
-                ->whereIn('project_id', $projectIds)
-                ->latest()
-                ->get(),
-            'executionTasks' => ExecutionTask::with(['project', 'executionPlan', 'supervisor', 'assignees.member'])
-                ->whereIn('project_id', $projectIds)
-                ->latest()
-                ->get(),
-            'dailyProgressReports' => DailyProgressReport::with(['project', 'executionTask', 'submittedBy', 'reviewedBy', 'items', 'supportingDocument'])
-                ->whereIn('project_id', $projectIds)
-                ->latest('report_date')
-                ->get(),
-            'attendanceRecords' => AttendanceRecord::with(['project', 'executionTask', 'member', 'reviewedBy'])
-                ->whereIn('project_id', $projectIds)
-                ->latest('attendance_date')
-                ->get(),
+            'executionPlans' => $executionPlans,
+            'executionTasks' => $executionTasks,
+            'dailyProgressReports' => $dailyProgressReports,
+            'attendanceRecords' => $attendanceRecords,
             'members' => Member::whereIn('id', $memberIds)->orderBy('name')->get(['id', 'name', 'email']),
             'projectTeamMembers' => ProjectTeamMember::with(['member', 'project', 'role'])
                 ->whereIn('project_id', $projectIds)

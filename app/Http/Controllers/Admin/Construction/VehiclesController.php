@@ -26,8 +26,6 @@ class VehiclesController extends Controller
 
     public function index(ConstructionFleetService $fleetService): Response
     {
-        $fleetService->expirePastAssignments();
-
         /** @var Member|null $actor */
         $actor = $this->constructionActor();
         $projectIds = $this->getAccessibleProjectIds($actor);

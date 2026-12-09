@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\Client;
 use App\Models\Company;
+use App\Models\ConstructionEquipment;
+use App\Models\ConstructionVehicle;
 use App\Models\DailyProgressReport;
 use App\Models\DraftingJob;
 use App\Models\DrawingApproval;
@@ -27,8 +29,10 @@ use App\Models\Vehicle;
 use App\Models\VehicleAssignment;
 use App\Models\Member;
 use App\Services\Construction\SurveyDataService;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -194,7 +198,7 @@ class AdminDashboardApiController extends Controller
 
         $recentProjects = $projects->take(10);
 
-        $recentProjects->load([
+        $recentProjects->loadMissing([
             'company',
             'client',
             'latestBudget',
@@ -372,278 +376,200 @@ class AdminDashboardApiController extends Controller
             ];
         }
 
-        return [
-            'total_projects' => Project::whereIn(
-                'id',
-                $projectIdsArr
-            )->count(),
+        sort($projectIdsArr);
+        $dashVer = ReferenceCatalogCache::instance()->constructionDashboardVersion();
+        $cacheKey = 'perf:api:admin_dash:stats:' . $dashVer . ':' . md5(json_encode($projectIdsArr));
 
-            'active_projects' => Project::whereIn(
-                'id',
-                $projectIdsArr
-            )
-                ->where('status', 'active')
-                ->count(),
+        return Cache::remember($cacheKey, 120, function () use ($projectIdsArr): array {
+            $projectAgg = Project::whereIn('id', $projectIdsArr)
+                ->selectRaw("
+                    COUNT(*) as total_projects,
+                    SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_projects,
+                    SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed_projects,
+                    SUM(CASE WHEN status = 'draft' THEN 1 ELSE 0 END) as draft_projects,
+                    SUM(CASE WHEN status = 'on_hold' THEN 1 ELSE 0 END) as on_hold_projects,
+                    COUNT(DISTINCT CASE WHEN company_id IS NOT NULL THEN company_id END) as companies_count,
+                    COUNT(DISTINCT CASE WHEN client_id IS NOT NULL THEN client_id END) as clients_count
+                ")
+                ->first();
 
-            'completed_projects' => Project::whereIn(
-                'id',
-                $projectIdsArr
-            )
-                ->where('status', 'completed')
-                ->count(),
+            $taskAgg = ExecutionTask::whereIn('project_id', $projectIdsArr)
+                ->selectRaw("
+                    COUNT(*) as execution_tasks,
+                    SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as tasks_completed,
+                    SUM(CASE WHEN status = 'in_progress' THEN 1 ELSE 0 END) as tasks_in_progress,
+                    SUM(CASE WHEN status = 'blocked' THEN 1 ELSE 0 END) as tasks_blocked
+                ")
+                ->first();
 
-            'draft_projects' => Project::whereIn(
-                'id',
-                $projectIdsArr
-            )
-                ->where('status', 'draft')
-                ->count(),
+            $budgetAgg = ProjectBudget::whereIn('project_id', $projectIdsArr)
+                ->selectRaw("
+                    COALESCE(SUM(CASE WHEN status = 'approved' THEN approved_amount ELSE 0 END), 0) as approved_budget_total,
+                    COALESCE(SUM(estimated_amount), 0) as estimated_budget_total
+                ")
+                ->first();
 
-            'on_hold_projects' => Project::whereIn(
-                'id',
-                $projectIdsArr
-            )
-                ->where('status', 'on_hold')
-                ->count(),
+            return [
+                'total_projects' => (int) ($projectAgg->total_projects ?? 0),
+                'active_projects' => (int) ($projectAgg->active_projects ?? 0),
+                'completed_projects' => (int) ($projectAgg->completed_projects ?? 0),
+                'draft_projects' => (int) ($projectAgg->draft_projects ?? 0),
+                'on_hold_projects' => (int) ($projectAgg->on_hold_projects ?? 0),
+                'companies_count' => (int) ($projectAgg->companies_count ?? 0),
+                'clients_count' => (int) ($projectAgg->clients_count ?? 0),
 
-            'companies_count' => Company::whereIn(
-                'id',
-                Project::whereIn(
-                    'id',
-                    $projectIdsArr
-                )->pluck('company_id')
-            )->count(),
+                'team_members_count' => ProjectTeamMember::whereIn('project_id', $projectIdsArr)
+                    ->where('status', 'active')
+                    ->distinct('member_id')
+                    ->count('member_id'),
 
-            'clients_count' => Client::whereIn(
-                'id',
-                Project::whereIn(
-                    'id',
-                    $projectIdsArr
-                )->pluck('client_id')
-            )->count(),
+                'survey_plans' => SurveyPlan::whereIn('project_id', $projectIdsArr)->count(),
 
-            'team_members_count' => ProjectTeamMember::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'active')
-                ->distinct('member_id')
-                ->count('member_id'),
+                'survey_pending_submissions' => SurveySubmission::whereIn('project_id', $projectIdsArr)
+                    ->where('status', SurveySubmission::STATUS_SUBMITTED)
+                    ->count(),
 
-            'survey_plans' => SurveyPlan::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
+                'drafting_queue' => DraftingJob::whereIn('project_id', $projectIdsArr)
+                    ->whereIn('status', ['queued', 'in_progress', 'submitted'])
+                    ->count(),
 
-           'survey_pending_submissions' => SurveySubmission::whereIn(
-    'project_id',
-    $projectIdsArr
-)
-    ->where(
-        'status',
-        SurveySubmission::STATUS_SUBMITTED
-    )
-    ->count(),
+                'drawing_approvals_pending' => DrawingApproval::whereIn('project_id', $projectIdsArr)
+                    ->where('decision', 'pending')
+                    ->count(),
 
-            'drafting_queue' => DraftingJob::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->whereIn(
-                    'status',
-                    ['queued', 'in_progress', 'submitted']
-                )
-                ->count(),
+                'execution_plans' => ExecutionPlan::whereIn('project_id', $projectIdsArr)->count(),
+                'execution_tasks' => (int) ($taskAgg->execution_tasks ?? 0),
+                'tasks_completed' => (int) ($taskAgg->tasks_completed ?? 0),
+                'tasks_in_progress' => (int) ($taskAgg->tasks_in_progress ?? 0),
+                'tasks_blocked' => (int) ($taskAgg->tasks_blocked ?? 0),
 
-            'drawing_approvals_pending' => DrawingApproval::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('decision', 'pending')
-                ->count(),
+                'dpr_pending_review' => DailyProgressReport::whereIn('project_id', $projectIdsArr)
+                    ->where('status', 'submitted')
+                    ->count(),
 
-            'execution_plans' => ExecutionPlan::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
+                'attendance_pending_review' => AttendanceRecord::whereIn('project_id', $projectIdsArr)
+                    ->where('status', 'pending')
+                    ->count(),
 
-            'execution_tasks' => ExecutionTask::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
+                'materials_count' => Material::whereIn('project_id', $projectIdsArr)->count(),
 
-            'tasks_completed' => ExecutionTask::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'completed')
-                ->count(),
+                'vehicles_count' => ConstructionVehicle::whereIn('project_id', $projectIdsArr)->count(),
 
-            'tasks_in_progress' => ExecutionTask::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'in_progress')
-                ->count(),
+                'equipment_count' => ConstructionEquipment::whereIn('project_id', $projectIdsArr)->count(),
 
-            'tasks_blocked' => ExecutionTask::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'blocked')
-                ->count(),
-
-            'dpr_pending_review' => DailyProgressReport::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'submitted')
-                ->count(),
-
-            'attendance_pending_review' => AttendanceRecord::whereIn(
-                'project_id',
-                $projectIdsArr
-            )
-                ->where('status', 'pending')
-                ->count(),
-
-            'materials_count' => Material::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
-
-            'vehicles_count' => ConstructionVehicle::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
-
-            'equipment_count' => ConstructionEquipment::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->count(),
-
-            'approved_budget_total' => (float) ProjectBudget::where(
-                'status',
-                'approved'
-            )
-                ->whereIn('project_id', $projectIdsArr)
-                ->sum('approved_amount'),
-
-            'estimated_budget_total' => (float) ProjectBudget::whereIn(
-                'project_id',
-                $projectIdsArr
-            )->sum('estimated_amount'),
-        ];
+                'approved_budget_total' => (float) ($budgetAgg->approved_budget_total ?? 0),
+                'estimated_budget_total' => (float) ($budgetAgg->estimated_budget_total ?? 0),
+            ];
+        });
     }
 
     private function buildCompanyStats(
         $scopedProjectIds,
         Request $request
     ) {
-        $companyIds = Project::whereIn(
-            'id',
-            $scopedProjectIds->all()
-        )
-            ->pluck('company_id')
-            ->unique()
-            ->values();
+        $projectIdsArr = $scopedProjectIds->all();
+        sort($projectIdsArr);
+        $dashVer = ReferenceCatalogCache::instance()->constructionDashboardVersion();
+        $filterCompanyId = $request->filled('company_id') ? (int) $request->company_id : 0;
+        $cacheKey = 'perf:api:admin_dash:companies:' . $dashVer . ':' . $filterCompanyId . ':' . md5(json_encode($projectIdsArr));
 
-        $query = Company::withCount([
-            'projects' => function ($q) use ($scopedProjectIds) {
-                $q->whereIn(
+        return Cache::remember($cacheKey, 120, function () use ($scopedProjectIds, $projectIdsArr, $request) {
+            $companyIds = empty($projectIdsArr)
+                ? collect()
+                : Project::whereIn('id', $projectIdsArr)
+                    ->whereNotNull('company_id')
+                    ->distinct()
+                    ->pluck('company_id');
+
+            $query = Company::withCount([
+                'projects' => function ($q) use ($projectIdsArr) {
+                    $q->whereIn('id', $projectIdsArr);
+                },
+                'clients',
+            ])
+                ->withCount([
+                    'projects as active_projects_count' => function ($q) use ($projectIdsArr) {
+                        $q->whereIn('id', $projectIdsArr)
+                            ->where('status', 'active');
+                    },
+
+                    'projects as completed_projects_count' => function ($q) use ($projectIdsArr) {
+                        $q->whereIn('id', $projectIdsArr)
+                            ->where('status', 'completed');
+                    },
+                ]);
+
+            if (
+                $companyIds->isNotEmpty()
+                && !$request->filled('company_id')
+            ) {
+                $query->whereIn('id', $companyIds);
+            }
+
+            if ($request->filled('company_id')) {
+                $query->where(
                     'id',
-                    $scopedProjectIds->all()
+                    $request->company_id
                 );
-            },
-            'clients',
-        ])
-            ->withCount([
-                'projects as active_projects_count' => function ($q) use ($scopedProjectIds) {
-                    $q->whereIn(
-                        'id',
-                        $scopedProjectIds->all()
-                    )
-                        ->where('status', 'active');
-                },
+            }
 
-                'projects as completed_projects_count' => function ($q) use ($scopedProjectIds) {
-                    $q->whereIn(
-                        'id',
-                        $scopedProjectIds->all()
-                    )
-                        ->where('status', 'completed');
-                },
-            ]);
-
-        if (
-            $companyIds->isNotEmpty()
-            && !$request->filled('company_id')
-        ) {
-            $query->whereIn('id', $companyIds);
-        }
-
-        if ($request->filled('company_id')) {
-            $query->where(
-                'id',
-                $request->company_id
-            );
-        }
-
-        return $query
-            ->latest()
-            ->limit(20)
-            ->get();
+            return $query
+                ->latest()
+                ->limit(20)
+                ->get();
+        });
     }
 
     private function buildClientStats(
         $scopedProjectIds,
         Request $request
     ) {
-        $clientIds = Project::whereIn(
-            'id',
-            $scopedProjectIds->all()
-        )
-            ->pluck('client_id')
-            ->unique()
-            ->values();
+        $projectIdsArr = $scopedProjectIds->all();
+        sort($projectIdsArr);
+        $dashVer = ReferenceCatalogCache::instance()->constructionDashboardVersion();
+        $filterClientId = $request->filled('client_id') ? (int) $request->client_id : 0;
+        $cacheKey = 'perf:api:admin_dash:clients:' . $dashVer . ':' . $filterClientId . ':' . md5(json_encode($projectIdsArr));
 
-        $query = Client::withCount([
-            'projects' => function ($q) use ($scopedProjectIds) {
-                $q->whereIn(
-                    'id',
-                    $scopedProjectIds->all()
-                );
-            },
-        ])
-            ->withCount([
-                'projects as active_projects_count' => function ($q) use ($scopedProjectIds) {
-                    $q->whereIn(
-                        'id',
-                        $scopedProjectIds->all()
-                    )
-                        ->where('status', 'active');
+        return Cache::remember($cacheKey, 120, function () use ($projectIdsArr, $request) {
+            $clientIds = empty($projectIdsArr)
+                ? collect()
+                : Project::whereIn('id', $projectIdsArr)
+                    ->whereNotNull('client_id')
+                    ->distinct()
+                    ->pluck('client_id');
+
+            $query = Client::withCount([
+                'projects' => function ($q) use ($projectIdsArr) {
+                    $q->whereIn('id', $projectIdsArr);
                 },
             ])
-            ->with('company:id,name');
+                ->withCount([
+                    'projects as active_projects_count' => function ($q) use ($projectIdsArr) {
+                        $q->whereIn('id', $projectIdsArr)
+                            ->where('status', 'active');
+                    },
+                ])
+                ->with('company:id,name');
 
-        if (
-            $clientIds->isNotEmpty()
-            && !$request->filled('client_id')
-        ) {
-            $query->whereIn('id', $clientIds);
-        }
+            if (
+                $clientIds->isNotEmpty()
+                && !$request->filled('client_id')
+            ) {
+                $query->whereIn('id', $clientIds);
+            }
 
-        if ($request->filled('client_id')) {
-            $query->where(
-                'id',
-                $request->client_id
-            );
-        }
+            if ($request->filled('client_id')) {
+                $query->where(
+                    'id',
+                    $request->client_id
+                );
+            }
 
-        return $query
-            ->latest()
-            ->limit(20)
-            ->get();
+            return $query
+                ->latest()
+                ->limit(20)
+                ->get();
+        });
     }
 
     private function buildTeamPerformance($scopedProjectIds)

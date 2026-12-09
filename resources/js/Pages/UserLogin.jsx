@@ -142,7 +142,7 @@ function UserLoginContent() {
 
     return (
         <>
-            <Head title="Sign In - ATS" />
+            <Head title="Sign In - TrackMySurvey" />
 
             <div className={`min-h-screen flex items-center justify-center ${bgColor} relative overflow-hidden`}>
                 {/* Background Elements */}

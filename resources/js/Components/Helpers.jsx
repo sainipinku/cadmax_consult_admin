@@ -1,4 +1,12 @@
+import { format } from 'date-fns';
 import { useAlerts } from './Alerts';
+
+const momentPatternToDateFns = (pattern = 'DD-MM-YYYY') =>
+    String(pattern)
+        .replace(/YYYY/g, 'yyyy')
+        .replace(/DD/g, 'dd')
+        .replace(/\bD\b/g, 'd')
+        .replace(/\bA\b/g, 'a');
 
 export const useHelpers = () => {
     const {successAlert, errorAlert} = useAlerts();
@@ -14,8 +22,9 @@ export const useHelpers = () => {
         if(d == null || !d.length) {
             return '--/--/----';
         }
-        if(moment(d).isValid()) {
-            return moment(d).format(f);
+        const parsed = new Date(d);
+        if(!Number.isNaN(parsed.getTime())) {
+            return format(parsed, momentPatternToDateFns(f));
         }
         return 'nn/nn/nnnn';
     }

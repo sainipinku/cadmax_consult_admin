@@ -78,11 +78,11 @@ export default function LoginDropdown({ isDark = true }) {
                 type="button"
                 className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-200 ${
                     isDark
-                        ? 'text-slate-200 hover:text-white hover:bg-white/10'
-                        : 'text-slate-700 hover:text-indigo-600 hover:bg-slate-100'
+                        ? 'text-slate-200 hover:text-white hover:bg-emerald-500/10'
+                        : 'text-slate-700 hover:text-[#3A8400] hover:bg-emerald-50'
                 }`}
             >
-                <LogIn className="w-4 h-4 text-indigo-400" />
+                <LogIn className="w-4 h-4 text-[#50B000] dark:text-emerald-400" />
                 <span>Sign In</span>
                 <ChevronDown className="w-3.5 h-3.5 opacity-70 transition-transform duration-200 group-hover:rotate-180" />
             </button>
@@ -98,12 +98,12 @@ export default function LoginDropdown({ isDark = true }) {
                 <div
                     className={`rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl border font-sans ${
                         isDark
-                            ? 'bg-[#060424]/95 border-indigo-500/30 text-white shadow-indigo-950/50'
-                            : 'bg-white/95 border-slate-200 text-slate-900 shadow-slate-300/50'
+                            ? 'bg-[#071A13]/95 border-emerald-500/30 text-white shadow-emerald-950/50'
+                            : 'bg-white/95 border-emerald-200 text-slate-900 shadow-slate-300/50'
                     }`}
                 >
-                    <div className="px-3 py-2 border-b border-white/10 mb-1">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+                    <div className={`px-3 py-2 border-b mb-1 ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'}`}>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#50B000] dark:text-emerald-400">
                             Select Login Portal
                         </p>
                     </div>

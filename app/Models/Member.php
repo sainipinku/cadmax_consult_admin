@@ -2,17 +2,20 @@
 
 namespace App\Models;
 
+use App\Services\Performance\ReferenceCatalogCache;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Notifications\Notifiable;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 class Member extends Authenticatable
@@ -40,6 +43,7 @@ class Member extends Authenticatable
         'dob',
         'gender',
         'phone_verify_at',
+        'fcm_token',
         'image',
         'candidate_profile',
         'resume_path',
@@ -53,6 +57,9 @@ class Member extends Authenticatable
         'remember_token',
         'reset_password_token',
         'reset_password_token_expires_at',
+        'reset_otp',
+        'reset_otp_expires_at',
+        'reset_otp_verified_at',
         'company_name',
         'state',
         'city',
@@ -71,6 +78,8 @@ class Member extends Authenticatable
         'dob' => 'date',
         'phone_verify_at' => 'datetime',
         'reset_password_token_expires_at' => 'datetime',
+        'reset_otp_expires_at' => 'datetime',
+        'reset_otp_verified_at' => 'datetime',
         'password' => 'hashed',
         'candidate_profile' => 'array',
         'resume_uploaded_at' => 'datetime',
@@ -87,8 +96,123 @@ class Member extends Authenticatable
         'rejected_at' => 'datetime',
     ];
 
+    protected static int $globalRoleStateEpoch = 0;
+
     /**
-     * Resolve a legacy system `roles.id` for a given slug, preferring database records before static fallbacks.
+     * Per-member epoch counters bumped immediately by observers when assignments change.
+     *
+     * @var array<int, int>
+     */
+    protected static array $memberRoleStateEpoch = [];
+
+    protected int $resolvedRoleStateEpoch = -1;
+    protected ?bool $memoHasRoleAssignmentHistory = null;
+    protected ?array $memoRoles = null;
+    protected ?array $memoAssignedRoleDetails = null;
+    protected ?bool $memoIsDriver = null;
+    protected ?bool $memoIsAdmin = null;
+    protected ?bool $memoIsSuperAdmin = null;
+    protected ?array $memoAssignedRoles = null;
+    protected ?array $memoAssignedRoleNames = null;
+    protected ?array $memoRoleBadges = null;
+    protected ?string $memoEmployeeCode = null;
+
+    /**
+     * Invalidate cached role computation state on loaded Member instances immediately after role mutations.
+     */
+    public static function clearInstanceCacheForMember(?int $memberId = null): void
+    {
+        if ($memberId === null) {
+            static::$globalRoleStateEpoch++;
+            return;
+        }
+
+        static::$memberRoleStateEpoch[$memberId] = (static::$memberRoleStateEpoch[$memberId] ?? 0) + 1;
+    }
+
+    public function flushRoleMemoization(bool $unsetLoadedRelations = false): void
+    {
+        $this->memoHasRoleAssignmentHistory = null;
+        $this->memoRoles = null;
+        $this->memoAssignedRoleDetails = null;
+        $this->memoIsDriver = null;
+        $this->memoIsAdmin = null;
+        $this->memoIsSuperAdmin = null;
+        $this->memoAssignedRoles = null;
+        $this->memoAssignedRoleNames = null;
+        $this->memoRoleBadges = null;
+        $this->memoEmployeeCode = null;
+        $this->resolvedRoleStateEpoch = static::$globalRoleStateEpoch + (static::$memberRoleStateEpoch[(int) ($this->id ?? 0)] ?? 0);
+
+        if ($unsetLoadedRelations) {
+            $this->unsetRelation('roleAssignments');
+            $this->unsetRelation('activeRoleAssignments');
+        }
+    }
+
+    protected function syncRoleMemoEpoch(): void
+    {
+        $currentEpoch = static::$globalRoleStateEpoch + (static::$memberRoleStateEpoch[(int) ($this->id ?? 0)] ?? 0);
+        if ($this->resolvedRoleStateEpoch !== $currentEpoch) {
+            $shouldUnsetRelations = $this->resolvedRoleStateEpoch !== -1;
+            $this->flushRoleMemoization($shouldUnsetRelations);
+            $this->resolvedRoleStateEpoch = $currentEpoch;
+        }
+    }
+
+    public function roleAssignments(): HasMany
+    {
+        return $this->hasMany(MemberRoleAssignment::class, 'member_id');
+    }
+
+    public function activeRoleAssignments(): HasMany
+    {
+        return $this->hasMany(MemberRoleAssignment::class, 'member_id')->where('status', 1);
+    }
+
+    /**
+     * Resolve all role assignments using eager-loaded relations when present, firing at most 1 query.
+     */
+    protected function resolveAllRoleAssignments(): Collection
+    {
+        $this->syncRoleMemoEpoch();
+
+        if ($this->relationLoaded('roleAssignments')) {
+            return $this->getRelation('roleAssignments');
+        }
+
+        if (!$this->exists || !$this->id) {
+            return collect();
+        }
+
+        try {
+            $rows = MemberRoleAssignment::where('member_id', $this->id)
+                ->get(['id', 'member_id', 'role_id', 'project_id', 'status']);
+            $this->setRelation('roleAssignments', $rows);
+            return $rows;
+        } catch (\Throwable) {
+            return collect();
+        }
+    }
+
+    /**
+     * Resolve active (status = 1) role assignments without duplicate SQL queries.
+     */
+    protected function resolveActiveRoleAssignments(): Collection
+    {
+        $this->syncRoleMemoEpoch();
+
+        if ($this->relationLoaded('activeRoleAssignments')) {
+            return $this->getRelation('activeRoleAssignments');
+        }
+
+        return $this->resolveAllRoleAssignments()
+            ->filter(fn ($assignment) => (int) ($assignment->status ?? 0) === 1)
+            ->values();
+    }
+
+    /**
+     * Resolve a legacy system `roles.id` for a given slug, preferring cached database records before static fallbacks.
      */
     protected static function resolveSystemRoleIdForSlug(string $slug): ?int
     {
@@ -97,9 +221,11 @@ class Member extends Authenticatable
             return null;
         }
 
-        $dbRoleId = Role::where('slug', $normalized)->value('id');
-        if ($dbRoleId) {
-            return (int) $dbRoleId;
+        $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
+        $idBySlug = $sysRoles['id_by_slug'] ?? [];
+
+        if (isset($idBySlug[$normalized])) {
+            return (int) $idBySlug[$normalized];
         }
 
         $aliasSlugs = match ($normalized) {
@@ -109,10 +235,9 @@ class Member extends Authenticatable
             'draft_person', 'draftsman', 'draft man', 'draft_man' => ['draft_person', 'draftsman', 'draft_man'],
             default => [],
         };
-        if (!empty($aliasSlugs)) {
-            $aliasRoleId = Role::whereIn('slug', $aliasSlugs)->value('id');
-            if ($aliasRoleId) {
-                return (int) $aliasRoleId;
+        foreach ($aliasSlugs as $alias) {
+            if (isset($idBySlug[$alias])) {
+                return (int) $idBySlug[$alias];
             }
         }
 
@@ -144,43 +269,59 @@ class Member extends Authenticatable
         })->filter()->unique()->values()->all();
 
         $this->attributes['roles'] = json_encode($cleanRoles);
+        $this->flushRoleMemoization();
     }
 
     protected function hasRoleAssignmentHistory(): bool
     {
-        if (!$this->exists || !$this->id) {
-            return false;
+        $this->syncRoleMemoEpoch();
+        if ($this->memoHasRoleAssignmentHistory !== null) {
+            return $this->memoHasRoleAssignmentHistory;
         }
 
-        try {
-            return \App\Models\MemberRoleAssignment::where('member_id', $this->id)->exists();
-        } catch (\Throwable) {
-            return false;
+        if (!$this->exists || !$this->id) {
+            return $this->memoHasRoleAssignmentHistory = false;
         }
+
+        if ($this->relationLoaded('roleAssignments')) {
+            return $this->memoHasRoleAssignmentHistory = $this->getRelation('roleAssignments')->isNotEmpty();
+        }
+
+        if ($this->relationLoaded('activeRoleAssignments') && $this->getRelation('activeRoleAssignments')->isNotEmpty()) {
+            return $this->memoHasRoleAssignmentHistory = true;
+        }
+
+        return $this->memoHasRoleAssignmentHistory = $this->resolveAllRoleAssignments()->isNotEmpty();
     }
 
     public function getRolesAttribute($value): array
     {
+        $this->syncRoleMemoEpoch();
+        if ($this->memoRoles !== null && !$this->isDirty(['roles', 'designation'])) {
+            return $this->memoRoles;
+        }
+
         $raw = is_array($value) ? $value : (json_decode($value ?? '', true) ?: []);
 
         $assignmentRoleIds = [];
-        if ($this->exists && $this->id) {
-            try {
-                $assignments = \App\Models\MemberRoleAssignment::where('member_id', $this->id)
-                    ->where('status', 1)
-                    ->with('role')
-                    ->get();
+        $constructionCatalog = ReferenceCatalogCache::instance()->constructionRoles()['by_id'] ?? [];
+        $activeAssignments = $this->resolveActiveRoleAssignments();
 
-                foreach ($assignments as $assignment) {
-                    if ($assignment->role && !empty($assignment->role->slug)) {
-                        $roleId = self::resolveSystemRoleIdForSlug($assignment->role->slug);
-                        if ($roleId) {
-                            $assignmentRoleIds[] = $roleId;
-                        }
-                    }
+        foreach ($activeAssignments as $assignment) {
+            $slug = null;
+            if (isset($constructionCatalog[(int) $assignment->role_id])) {
+                $slug = $constructionCatalog[(int) $assignment->role_id]['slug'] ?? null;
+            } elseif ($assignment->relationLoaded('role') && $assignment->role) {
+                $slug = $assignment->role->slug ?? null;
+            } elseif ($assignment->role) {
+                $slug = $assignment->role->slug ?? null;
+            }
+
+            if (!empty($slug)) {
+                $roleId = self::resolveSystemRoleIdForSlug($slug);
+                if ($roleId) {
+                    $assignmentRoleIds[] = $roleId;
                 }
-            } catch (\Throwable $e) {
-                // Ignore query exceptions
             }
         }
 
@@ -190,16 +331,8 @@ class Member extends Authenticatable
         if ($hasRoleAssignmentHistory) {
             // Active sub-roles are strictly governed by member_role_assignments; only preserve admin roles from raw JSON.
             $adminRoleSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
-            try {
-                $dbAdminRoleIds = Role::whereIn('slug', $adminRoleSlugs)->pluck('id')->map(fn ($id) => (int) $id)->all();
-                $dbNonAdminRoleIds = Role::whereNotIn('slug', $adminRoleSlugs)->pluck('id')->map(fn ($id) => (int) $id)->all();
-                $allowedAdminRoleIds = array_values(array_unique(array_merge(
-                    $dbAdminRoleIds,
-                    array_diff([2, 3, 9], $dbNonAdminRoleIds)
-                )));
-            } catch (\Throwable) {
-                $allowedAdminRoleIds = [2, 3, 9];
-            }
+            $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
+            $allowedAdminRoleIds = !empty($sysRoles['all_admin_ids']) ? $sysRoles['all_admin_ids'] : [2, 3, 9];
 
             $raw = array_values(array_filter($raw, function ($entry) use ($allowedAdminRoleIds, $adminRoleSlugs) {
                 if (is_numeric($entry)) {
@@ -228,10 +361,12 @@ class Member extends Authenticatable
         // If specific roles exist (like 6 for Driver), prefer them over generic fallback 1 (member)
         if (count($allRoleIds) > 1 && in_array(1, $allRoleIds, true)) {
             $specificRoles = array_values(array_diff($allRoleIds, [1]));
-            return !empty($specificRoles) ? $specificRoles : $allRoleIds;
+            $result = !empty($specificRoles) ? $specificRoles : $allRoleIds;
+        } else {
+            $result = !empty($allRoleIds) ? $allRoleIds : [1];
         }
 
-        return !empty($allRoleIds) ? $allRoleIds : [1];
+        return $this->memoRoles = $result;
     }
 
     public function getIsDriverAttribute(): int
@@ -241,64 +376,57 @@ class Member extends Authenticatable
 
     public function isDriver(): bool
     {
-        try {
-            $driverRoleIds = \App\Models\ConstructionRole::where('slug', 'vehicle_driver')
-                ->orWhere('name', 'Driver')
-                ->pluck('id');
-
-            if ($driverRoleIds->isNotEmpty()) {
-                $isAssigned = \App\Models\MemberRoleAssignment::whereIn('role_id', $driverRoleIds)
-                    ->where('member_id', $this->id)
-                    ->where('status', 1)
-                    ->exists();
-
-                if ($isAssigned) {
-                    return true;
-                }
-            }
-        } catch (\Throwable) {
+        $this->syncRoleMemoEpoch();
+        if ($this->memoIsDriver !== null && !$this->isDirty(['roles', 'designation'])) {
+            return $this->memoIsDriver;
         }
 
+        $constructionRoles = ReferenceCatalogCache::instance()->constructionRoles();
+        $driverRoleIds = $constructionRoles['driver_ids'] ?? [];
+
+        if (!empty($driverRoleIds) && $this->exists && $this->id) {
+            $activeAssignments = $this->resolveActiveRoleAssignments();
+            if ($activeAssignments->contains(fn ($a) => in_array((int) $a->role_id, $driverRoleIds, true))) {
+                return $this->memoIsDriver = true;
+            }
+        }
+
+        $sysRolesById = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
         if (!empty($this->roles)) {
             $rolesArr = is_array($this->roles) ? $this->roles : [$this->roles];
             foreach ($rolesArr as $r) {
                 if (is_string($r) && in_array(strtolower(trim($r)), ['vehicle_driver', 'driver', 'vehicle driver'], true)) {
-                    return true;
+                    return $this->memoIsDriver = true;
                 }
                 if (is_numeric($r)) {
-                    try {
-                        $rName = \App\Models\Role::where('id', $r)->value('name');
-                        if ($rName && str_contains(strtolower($rName), 'driver')) {
-                            return true;
-                        }
-                    } catch (\Throwable) {
+                    $rName = $sysRolesById[(int) $r]['name'] ?? null;
+                    if ($rName && str_contains(strtolower($rName), 'driver')) {
+                        return $this->memoIsDriver = true;
                     }
                 }
             }
         }
 
         if (!$this->hasRoleAssignmentHistory() && !empty($this->designation)) {
+            $designationsById = ReferenceCatalogCache::instance()->designationsById();
             if (is_array($this->designation)) {
                 foreach ($this->designation as $d) {
                     if (is_string($d) && str_contains(strtolower($d), 'driver')) {
-                        return true;
+                        return $this->memoIsDriver = true;
                     }
                     if (is_numeric($d)) {
-                        try {
-                            $desigName = \App\Models\Designation::where('id', $d)->value('name');
-                            if ($desigName && str_contains(strtolower($desigName), 'driver')) {
-                                return true;
-                            }
-                        } catch (\Throwable) {
+                        $desigName = $designationsById[(int) $d] ?? null;
+                        if ($desigName && str_contains(strtolower($desigName), 'driver')) {
+                            return $this->memoIsDriver = true;
                         }
                     }
                 }
             } elseif (is_string($this->designation) && str_contains(strtolower($this->designation), 'driver')) {
-                return true;
+                return $this->memoIsDriver = true;
             }
         }
 
-        return false;
+        return $this->memoIsDriver = false;
     }
 
     public const STATUS_PENDING = 0;
@@ -386,6 +514,9 @@ class Member extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'otp',
+        'reset_otp',
+        'reset_password_token',
     ];
 
     public function roles()
@@ -425,30 +556,7 @@ class Member extends Authenticatable
 
     public static function resolvePublicBaseUrl(): string
     {
-        $base = config('app.url');
-
-        if (empty($base) || $base === 'http://localhost' || $base === 'http://localhost/' || $base === 'https://localhost') {
-            $envVal = env('APP_URL');
-            if (!empty($envVal)) {
-                $base = $envVal;
-            }
-        }
-
-        // If still localhost or empty, check if incoming HTTP request has a live host
-        if (empty($base) || str_contains($base, 'localhost') || str_contains($base, '127.0.0.1')) {
-            try {
-                if (function_exists('request') && request() && request()->getHttpHost() && !str_contains(request()->getHttpHost(), 'localhost') && !str_contains(request()->getHttpHost(), '127.0.0.1')) {
-                    $base = request()->getSchemeAndHttpHost();
-                }
-            } catch (\Throwable) {
-            }
-        }
-
-        if (empty($base)) {
-            $base = 'http://localhost';
-        }
-
-        return rtrim($base, '/');
+        return ReferenceCatalogCache::instance()->publicBaseUrl();
     }
 
     public function profilePhotoUrl(): Attribute
@@ -520,14 +628,29 @@ class Member extends Authenticatable
             }
         );
     }
-   public function notify_tokens()
+    public function notify_tokens()
     {
-        return $this->hasMany(FcmToken::class, 'user_id');
+        return $this->hasMany(FcmToken::class, 'user_id')
+            ->where('guard', 'member');
     }
 
     public function fcm_token()
     {
-        return $this->hasOne(FcmToken::class,'user_id')->latestOfMany();
+        return $this->hasOne(FcmToken::class, 'user_id')
+            ->where('guard', 'member')
+            ->latestOfMany();
+    }
+
+    public static function hasFcmTokenColumn(): bool
+    {
+        try {
+            $instance = new static();
+
+            return Schema::connection($instance->getConnectionName())
+                ->hasColumn($instance->getTable(), 'fcm_token');
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     public function currentAge(): Attribute
@@ -545,32 +668,40 @@ class Member extends Authenticatable
             return in_array('admin', $assignedSlugs, true) || in_array('project_admin', $assignedSlugs, true) || in_array('super_admin', $assignedSlugs, true);
         }
 
+        $this->syncRoleMemoEpoch();
+        if ($this->memoIsAdmin !== null && !$this->isDirty(['roles', 'slug'])) {
+            return $this->memoIsAdmin;
+        }
+
         if ($this->slug === 'admin' || $this->slug === 'super-admin' || $this->slug === 'super_admin') {
-            return true;
+            return $this->memoIsAdmin = true;
         }
 
         $assignedSlugs = $this->assigned_role_details['slugs'] ?? [];
         if (is_array($assignedSlugs) && !empty($assignedSlugs)) {
             if (in_array('admin', $assignedSlugs, true) || in_array('project_admin', $assignedSlugs, true) || in_array('super_admin', $assignedSlugs, true)) {
-                return true;
+                return $this->memoIsAdmin = true;
             }
-            return false;
+            return $this->memoIsAdmin = false;
         }
 
         if (is_array($this->roles) && !empty($this->roles)) {
-            try {
-                $adminRoleIds = Role::whereIn('slug', ['admin', 'project_admin', 'super_admin'])->pluck('id')->toArray();
-                if (!empty(array_intersect($this->roles, $adminRoleIds))) {
-                    return true;
-                }
-            } catch (\Throwable) {
+            $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
+            $idBySlug = $sysRoles['id_by_slug'] ?? [];
+            $adminRoleIds = array_values(array_filter([
+                $idBySlug['admin'] ?? null,
+                $idBySlug['project_admin'] ?? null,
+                $idBySlug['super_admin'] ?? null,
+            ]));
+            if (!empty($adminRoleIds) && !empty(array_intersect($this->roles, $adminRoleIds))) {
+                return $this->memoIsAdmin = true;
             }
             if (in_array('admin', $this->roles, true) || in_array('project_admin', $this->roles, true) || in_array('super_admin', $this->roles, true)) {
-                return true;
+                return $this->memoIsAdmin = true;
             }
         }
 
-        return false;
+        return $this->memoIsAdmin = false;
     }
 
     public function isSuperAdmin(): bool
@@ -579,26 +710,31 @@ class Member extends Authenticatable
             return false;
         }
 
+        $this->syncRoleMemoEpoch();
+        if ($this->memoIsSuperAdmin !== null && !$this->isDirty(['roles', 'slug'])) {
+            return $this->memoIsSuperAdmin;
+        }
+
         if ($this->slug === 'super-admin' || $this->slug === 'super_admin') {
-            return true;
+            return $this->memoIsSuperAdmin = true;
         }
 
         $assignedSlugs = $this->assigned_role_details['slugs'] ?? [];
         if (is_array($assignedSlugs) && (in_array('super_admin', $assignedSlugs, true) || in_array('superadmin', $assignedSlugs, true))) {
-            return true;
+            return $this->memoIsSuperAdmin = true;
         }
 
         if (is_array($this->roles) && !empty($this->roles)) {
-            $superAdminRoleIds = Role::whereIn('slug', ['super-admin', 'super_admin', 'superadmin'])->pluck('id')->toArray();
-            if (!empty(array_intersect($this->roles, $superAdminRoleIds))) {
-                return true;
+            $superAdminRoleIds = ReferenceCatalogCache::instance()->systemRoles()['super_admin_ids'] ?? [];
+            if (!empty($superAdminRoleIds) && !empty(array_intersect($this->roles, $superAdminRoleIds))) {
+                return $this->memoIsSuperAdmin = true;
             }
             if (in_array('super_admin', $this->roles, true) || in_array('superadmin', $this->roles, true) || in_array('super-admin', $this->roles, true)) {
-                return true;
+                return $this->memoIsSuperAdmin = true;
             }
         }
 
-        return false;
+        return $this->memoIsSuperAdmin = false;
     }
 
     /**
@@ -690,33 +826,38 @@ class Member extends Authenticatable
             $ids = array_values(array_filter($this->departments, 'is_numeric'));
             $names = array_values(array_filter($this->departments, 'is_string'));
             if (!empty($ids)) {
-                try {
-                    $dbNames = Department::whereIn('id', $ids)->pluck('name')->toArray();
-                    $names = array_merge($names, $dbNames);
-                } catch (\Throwable) {
+                $catalog = ReferenceCatalogCache::instance()->departmentsById();
+                foreach ($ids as $id) {
+                    if (isset($catalog[(int) $id])) {
+                        $names[] = $catalog[(int) $id];
+                    }
                 }
             }
             return implode(', ', array_unique($names));
         }
         return is_string($this->departments) ? $this->departments : '';
     }
+
     public function getAssignedRoleDetailsAttribute(): array
     {
-        try {
-            $assignments = \App\Models\MemberRoleAssignment::where('member_id', $this->id)
-                ->where('status', 1)
-                ->with('role')
-                ->get();
-        } catch (\Throwable) {
-            $assignments = collect();
+        $this->syncRoleMemoEpoch();
+        if ($this->memoAssignedRoleDetails !== null) {
+            return $this->memoAssignedRoleDetails;
         }
+
+        $assignments = $this->resolveActiveRoleAssignments();
+        $constructionCatalog = ReferenceCatalogCache::instance()->constructionRoles()['by_id'] ?? [];
 
         $assignedSlugs = [];
         $assignedNames = [];
 
         foreach ($assignments as $assignment) {
-            if ($assignment->role) {
-                $slug = strtolower(trim($assignment->role->slug ?? ''));
+            $cRole = $constructionCatalog[(int) $assignment->role_id] ?? null;
+            $roleSlugRaw = $cRole['slug'] ?? ($assignment->relationLoaded('role') && $assignment->role ? $assignment->role->slug : null);
+            $roleNameRaw = $cRole['name'] ?? ($assignment->relationLoaded('role') && $assignment->role ? $assignment->role->name : null);
+
+            if ($roleSlugRaw !== null || $roleNameRaw !== null) {
+                $slug = strtolower(trim((string) ($roleSlugRaw ?? '')));
 
                 $formattedName = match ($slug) {
                     'surveyor' => 'Survey Man',
@@ -725,14 +866,18 @@ class Member extends Authenticatable
                     'admin' => 'Admin',
                     'project_admin' => 'Project Admin',
                     'super_admin', 'superadmin' => 'Super Admin',
-                    default => $assignment->role->name,
+                    default => (string) $roleNameRaw,
                 };
-                $assignedSlugs[] = $assignment->role->slug;
-                $assignedNames[] = $formattedName;
+                if ($roleSlugRaw !== null) {
+                    $assignedSlugs[] = $roleSlugRaw;
+                }
+                if ($formattedName !== '') {
+                    $assignedNames[] = $formattedName;
+                }
             }
         }
 
-        return [
+        return $this->memoAssignedRoleDetails = [
             'slugs' => array_values(array_unique($assignedSlugs)),
             'names' => array_values(array_unique($assignedNames)),
         ];
@@ -753,57 +898,71 @@ class Member extends Authenticatable
             return array_values($this->attributes['assigned_roles']);
         }
 
+        $this->syncRoleMemoEpoch();
+        if ($this->memoAssignedRoles !== null && !$this->isDirty(['roles', 'slug'])) {
+            return $this->memoAssignedRoles;
+        }
+
         $slugs = $this->assigned_role_details['slugs'] ?? [];
         if (!empty($slugs)) {
-            return $slugs;
+            return $this->memoAssignedRoles = $slugs;
         }
 
         if ($this->isAdmin() || $this->slug === 'admin') {
-            return ['admin'];
+            return $this->memoAssignedRoles = ['admin'];
         }
 
         if (is_array($this->roles) && !empty($this->roles)) {
-            try {
-                $sysRoleSlugs = Role::whereIn('id', $this->roles)->pluck('slug')->toArray();
-                if (!empty($sysRoleSlugs)) {
-                    return $sysRoleSlugs;
+            $byId = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
+            $sysRoleSlugs = [];
+            foreach ($this->roles as $rId) {
+                if (isset($byId[(int) $rId]) && !empty($byId[(int) $rId]['slug'])) {
+                    $sysRoleSlugs[] = $byId[(int) $rId]['slug'];
                 }
-            } catch (\Throwable) {
+            }
+            if (!empty($sysRoleSlugs)) {
+                return $this->memoAssignedRoles = $sysRoleSlugs;
             }
         }
 
-        return ['member'];
+        return $this->memoAssignedRoles = ['member'];
     }
 
     public function getAssignedRoleNamesAttribute(): array
     {
+        $this->syncRoleMemoEpoch();
+        if ($this->memoAssignedRoleNames !== null && !$this->isDirty(['roles', 'slug'])) {
+            return $this->memoAssignedRoleNames;
+        }
+
         $names = $this->assigned_role_details['names'] ?? [];
         if (!empty($names)) {
-            return $names;
+            return $this->memoAssignedRoleNames = $names;
         }
 
         if (is_array($this->roles) && !empty($this->roles)) {
-            try {
-                $systemRoles = Role::whereIn('id', $this->roles)->get();
-                $mappedNames = [];
-                foreach ($systemRoles as $sr) {
-                    $srSlug = strtolower(trim($sr->slug ?? ''));
-                    if (in_array($srSlug, ['admin', 'project_admin', 'super_admin'], true)) {
-                        $mappedNames[] = $sr->name;
-                    }
+            $byId = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
+            $mappedNames = [];
+            foreach ($this->roles as $rId) {
+                $sr = $byId[(int) $rId] ?? null;
+                if (!$sr) {
+                    continue;
                 }
-                if (!empty($mappedNames)) {
-                    return array_values(array_unique($mappedNames));
+                $srSlug = strtolower(trim($sr['slug'] ?? ''));
+                if (in_array($srSlug, ['admin', 'project_admin', 'super_admin'], true)) {
+                    $mappedNames[] = $sr['name'];
                 }
-            } catch (\Throwable) {
+            }
+            if (!empty($mappedNames)) {
+                return $this->memoAssignedRoleNames = array_values(array_unique($mappedNames));
             }
         }
 
         if ($this->isAdmin() || $this->slug === 'admin') {
-            return ['Admin'];
+            return $this->memoAssignedRoleNames = ['Admin'];
         }
 
-        return ['Member'];
+        return $this->memoAssignedRoleNames = ['Member'];
     }
 
     public function getRoleNamesAttribute()
@@ -818,10 +977,14 @@ class Member extends Authenticatable
         }
 
         if (is_array($this->roles) && !empty($this->roles)) {
-            try {
-                return Role::whereIn('id', $this->roles)->pluck('name')->implode(', ');
-            } catch (\Throwable) {
+            $byId = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
+            $names = [];
+            foreach ($this->roles as $rId) {
+                if (isset($byId[(int) $rId]['name'])) {
+                    $names[] = $byId[(int) $rId]['name'];
+                }
             }
+            return implode(', ', $names);
         }
 
         return 'Member';
@@ -833,10 +996,11 @@ class Member extends Authenticatable
             $ids = array_values(array_filter($this->designation, 'is_numeric'));
             $names = array_values(array_filter($this->designation, 'is_string'));
             if (!empty($ids)) {
-                try {
-                    $dbNames = Designation::whereIn('id', $ids)->pluck('name')->toArray();
-                    $names = array_merge($names, $dbNames);
-                } catch (\Throwable) {
+                $catalog = ReferenceCatalogCache::instance()->designationsById();
+                foreach ($ids as $id) {
+                    if (isset($catalog[(int) $id])) {
+                        $names[] = $catalog[(int) $id];
+                    }
                 }
             }
             return implode(', ', array_unique($names));
@@ -850,55 +1014,57 @@ class Member extends Authenticatable
             return array_values($this->attributes['role_badges']);
         }
 
+        $this->syncRoleMemoEpoch();
+        if ($this->memoRoleBadges !== null && !$this->isDirty(['roles', 'slug', 'designation'])) {
+            return $this->memoRoleBadges;
+        }
+
         $badges = [];
 
-        $adminSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
         $superAdminSlugs = ['super_admin', 'superadmin'];
         $adminOnlySlugs = ['admin', 'project_admin', 'project-admin'];
-        try {
-            $rolesMeta = Role::get(['id', 'slug']);
-            $superIds = $rolesMeta
-                ->filter(fn ($r) => in_array(strtolower(trim((string) $r->slug)), $superAdminSlugs, true))
-                ->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $adminOnlyIds = $rolesMeta
-                ->filter(fn ($r) => in_array(strtolower(trim((string) $r->slug)), $adminOnlySlugs, true))
-                ->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $otherIds = $rolesMeta
-                ->filter(fn ($r) => !in_array(strtolower(trim((string) $r->slug)), $adminSlugs, true))
-                ->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $superAdminRoleIds = array_values(array_unique(array_merge($superIds, array_diff([2], $otherIds, $adminOnlyIds))));
-            $adminOnlyRoleIds = array_values(array_unique(array_merge($adminOnlyIds, array_diff([3, 9], $otherIds, $superIds))));
-        } catch (\Throwable) {
-            $superAdminRoleIds = [2];
-            $adminOnlyRoleIds = [3, 9];
-        }
+        $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
+        $superAdminRoleIds = !empty($sysRoles['super_admin_ids']) ? $sysRoles['super_admin_ids'] : [2];
+        $adminOnlyRoleIds = !empty($sysRoles['admin_only_ids']) ? $sysRoles['admin_only_ids'] : [3, 9];
+        $byId = $sysRoles['by_id'] ?? [];
 
         // 1. Super Admin
         $memberRoles = is_array($this->roles) ? $this->roles : [];
-        $isSuperAdmin = $this->slug === 'super-admin'
-            || collect($memberRoles)->contains(function ($r) use ($superAdminRoleIds, $superAdminSlugs) {
-                if (is_numeric($r)) {
-                    return in_array((int) $r, $superAdminRoleIds, true);
+        $isSuperAdmin = $this->slug === 'super-admin';
+        if (!$isSuperAdmin) {
+            foreach ($memberRoles as $r) {
+                if (is_numeric($r) && in_array((int) $r, $superAdminRoleIds, true)) {
+                    $isSuperAdmin = true;
+                    break;
                 }
-
-                return is_string($r) && in_array(strtolower(trim($r)), $superAdminSlugs, true);
-            });
+                if (is_string($r) && in_array(strtolower(trim($r)), $superAdminSlugs, true)) {
+                    $isSuperAdmin = true;
+                    break;
+                }
+            }
+        }
         if ($isSuperAdmin) {
             $badges[] = 'Super Admin';
         }
 
         // 2. Admin (skip redundant Admin badge for Super Admin accounts)
-        $isAdmin = !$isSuperAdmin && (
-            $this->isAdmin()
-            || $this->slug === 'admin'
-            || collect($memberRoles)->contains(function ($r) use ($adminOnlyRoleIds, $adminOnlySlugs) {
-                if (is_numeric($r)) {
-                    return in_array((int) $r, $adminOnlyRoleIds, true);
+        $isAdmin = false;
+        if (!$isSuperAdmin) {
+            if ($this->isAdmin() || $this->slug === 'admin') {
+                $isAdmin = true;
+            } else {
+                foreach ($memberRoles as $r) {
+                    if (is_numeric($r) && in_array((int) $r, $adminOnlyRoleIds, true)) {
+                        $isAdmin = true;
+                        break;
+                    }
+                    if (is_string($r) && in_array(strtolower(trim($r)), $adminOnlySlugs, true)) {
+                        $isAdmin = true;
+                        break;
+                    }
                 }
-
-                return is_string($r) && in_array(strtolower(trim($r)), $adminOnlySlugs, true);
-            })
-        );
+            }
+        }
         if ($isAdmin) {
             $badges[] = 'Admin';
         }
@@ -914,17 +1080,20 @@ class Member extends Authenticatable
         }
 
         // 4. Mapped from legacy system `roles` column (only admin roles if assignment history exists)
-        if (is_array($this->roles) && !empty($this->roles)) {
-            $numericIds = array_values(array_filter($this->roles, 'is_numeric'));
-            if (!empty($numericIds)) {
-                try {
-                    $roleQuery = Role::whereIn('id', $numericIds);
-                    if ($hasAssignmentHistory) {
-                        $roleQuery->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin']);
-                    }
-                    $systemRoleNames = $roleQuery->pluck('name')->toArray();
-                    $badges = array_merge($badges, $systemRoleNames);
-                } catch (\Throwable) {
+        if (!empty($memberRoles)) {
+            foreach ($memberRoles as $rId) {
+                if (!is_numeric($rId)) {
+                    continue;
+                }
+                $sr = $byId[(int) $rId] ?? null;
+                if (!$sr) {
+                    continue;
+                }
+                if ($hasAssignmentHistory && !in_array(strtolower(trim($sr['slug'])), ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'], true)) {
+                    continue;
+                }
+                if (!empty($sr['name'])) {
+                    $badges[] = $sr['name'];
                 }
             }
         }
@@ -945,8 +1114,14 @@ class Member extends Authenticatable
         }
 
         // Deduplicate aliases
-        $hasBadge = static fn (string $target): bool => collect($unique)
-            ->contains(fn ($u) => strcasecmp((string) $u, $target) === 0);
+        $hasBadge = static function (string $target) use ($unique): bool {
+            foreach ($unique as $u) {
+                if (strcasecmp((string) $u, $target) === 0) {
+                    return true;
+                }
+            }
+            return false;
+        };
 
         if ($hasBadge('Vehicle Driver')) {
             $unique = array_values(array_filter($unique, fn ($u) => strcasecmp($u, 'Driver') !== 0));
@@ -958,7 +1133,7 @@ class Member extends Authenticatable
             $unique = array_values(array_filter($unique, fn ($u) => strcasecmp($u, 'Draft Man') !== 0));
         }
 
-        return $unique;
+        return $this->memoRoleBadges = $unique;
     }
 
     public function getRolesFormattedAttribute(): string
@@ -1004,6 +1179,21 @@ class Member extends Authenticatable
         return true;
     }
 
+    public function markAppNotificationAsUnread(string $uuid, string $model = 'member'): bool
+    {
+        $notification = $this->appNotifications($model)->where('uuid', $uuid)->first();
+        if (!$notification) {
+            return false;
+        }
+
+        $notification->update([
+            'status' => 'unread',
+            'viewed_at' => null,
+        ]);
+
+        return true;
+    }
+
     public function markAllAppNotificationsAsRead(string $model = 'member'): int
     {
         return $this->unreadAppNotifications($model)->update([
@@ -1044,23 +1234,42 @@ class Member extends Authenticatable
         $this->save();
     }
 
-    public function getEmployeeCodeAttribute(): string
+    public function relationsToArray(): array
     {
-        if ($this->relationLoaded('employee') && $this->employee && !empty($this->employee->employee_id)) {
-            return 'Employee ID: ' . $this->employee->employee_id;
+        if ($this->relationLoaded('employee')) {
+            $emp = $this->getRelation('employee');
+            if ($emp instanceof Employee) {
+                $emp->setCachedMemberImage($this->image);
+            }
         }
 
-        try {
-            $emp = Employee::where('member_id', $this->id)->first();
+        return parent::relationsToArray();
+    }
+
+    public function getEmployeeCodeAttribute(): string
+    {
+        if ($this->memoEmployeeCode !== null) {
+            return $this->memoEmployeeCode;
+        }
+
+        if ($this->relationLoaded('employee')) {
+            $emp = $this->getRelation('employee');
             if ($emp && !empty($emp->employee_id)) {
-                return 'Employee ID: ' . $emp->employee_id;
+                return $this->memoEmployeeCode = 'Employee ID: ' . $emp->employee_id;
             }
-        } catch (\Throwable) {
-            // Defensive guard when database is not connected or in test mock mode
+        } elseif ($this->exists && $this->id) {
+            try {
+                $employeeId = Employee::where('member_id', $this->id)->value('employee_id');
+                if (!empty($employeeId)) {
+                    return $this->memoEmployeeCode = 'Employee ID: ' . $employeeId;
+                }
+            } catch (\Throwable) {
+                // Defensive guard when database is not connected or in test mock mode
+            }
         }
 
         // Standardized fallback formatted as shown in screenshot (e.g. EMP00125)
-        $cleanId = sprintf('%05d', abs(crc32($this->id)) % 100000);
-        return 'Employee ID: EMP' . $cleanId;
+        $cleanId = sprintf('%05d', abs(crc32((string) $this->id)) % 100000);
+        return $this->memoEmployeeCode = 'Employee ID: EMP' . $cleanId;
     }
 }

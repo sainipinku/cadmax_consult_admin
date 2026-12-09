@@ -22,6 +22,9 @@ use App\Models\ActivityLog;
 use App\Enums\ActionTypeEnum;
 use App\Models\SuperAdmin;
 use App\Models\SuperAdminPasswordLog;
+use App\Services\LegalPageService;
+use App\Services\Performance\ReferenceCatalogCache;
+use Illuminate\Support\Facades\Cache;
 
 class HomeController extends Controller
 {
@@ -266,57 +269,90 @@ class HomeController extends Controller
      */
     public function showHomepage(Request $request)
     {
-        // Get stats for the homepage
-        $stats = [
-            'activeJobs' => Job::where('status', 'active')->count(),
-            'companies' => Job::distinct('company')->count('company'),
-            'jobSeekers' => Member::where('status', 1)
-                ->hasRoleBySlug('candidate')
-                ->count(),
-            'successRate' => 94,
-        ];
+        $ref = ReferenceCatalogCache::instance();
+        $cacheKey = 'perf:home:homepage:' . $ref->publicJobsVersion() . ':' . $ref->authGlobalVersion();
 
-        // Get featured jobs for homepage (limit to 6)
-        $featuredJobs = Job::with(['creator'])
-            ->where('status', 'active')
-            ->orderBy('created_at', 'desc')
-            ->take(6)
-            ->get();
+        $payload = Cache::remember($cacheKey, 300, function () {
+            $stats = [
+                'activeJobs' => Job::where('status', 'active')->count(),
+                'companies' => Job::distinct('company')->count('company'),
+                'jobSeekers' => Member::where('status', 1)
+                    ->hasRoleBySlug('candidate')
+                    ->count(),
+                'successRate' => 94,
+            ];
 
-        return Inertia::render('Homepage', [
-            'stats' => $stats,
-            'jobs' => $featuredJobs,
-        ]);
+            $featuredJobs = Job::with(['creator'])
+                ->where('status', 'active')
+                ->orderBy('created_at', 'desc')
+                ->take(6)
+                ->get();
+
+            return [
+                'stats' => $stats,
+                'jobs' => $featuredJobs,
+            ];
+        });
+
+        return Inertia::render('Homepage', $payload);
     }
 
     public function jobs(Request $request)
     {
-        $query = Job::with(['creator' => function ($q) {
-                $q->select('id', 'name', 'email');
-            }])
-            ->where('status', 'active')
-            ->orderBy('created_at', 'desc');
+        $hasFilters = $request->filled('search') || $request->filled('job_type') || $request->filled('location');
+        $page = max(1, (int) $request->input('page', 1));
+        $perPage = min(max((int) $request->input('per_page', 24), 1), 100);
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        $buildJobsPayload = function () use ($request, $perPage) {
+            $query = Job::with(['creator' => function ($q) {
+                    $q->select('id', 'name', 'email');
+                }])
+                ->where('status', 'active')
+                ->orderBy('created_at', 'desc');
 
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
-                    ->orWhere('company', 'like', "%{$search}%")
-                    ->orWhere('location', 'like', "%{$search}%");
-            });
-        }
+            if ($request->filled('search')) {
+                $search = $request->search;
 
-        if ($request->filled('job_type')) {
-            $query->where('job_type', $request->job_type);
-        }
+                $query->where(function ($q) use ($search) {
+                    $q->where('title', 'like', "%{$search}%")
+                        ->orWhere('company', 'like', "%{$search}%")
+                        ->orWhere('location', 'like', "%{$search}%");
+                });
+            }
 
-        if ($request->filled('location')) {
-            $query->where('location', 'like', "%{$request->location}%");
+            if ($request->filled('job_type')) {
+                $query->where('job_type', $request->job_type);
+            }
+
+            if ($request->filled('location')) {
+                $query->where('location', 'like', "%{$request->location}%");
+            }
+
+            $paginated = $query->paginate($perPage)->withQueryString();
+
+            return [
+                'jobs' => $paginated->items(),
+                'jobsPagination' => [
+                    'current_page' => $paginated->currentPage(),
+                    'last_page' => $paginated->lastPage(),
+                    'per_page' => $paginated->perPage(),
+                    'total' => $paginated->total(),
+                    'from' => $paginated->firstItem(),
+                    'to' => $paginated->lastItem(),
+                ],
+            ];
+        };
+
+        if (!$hasFilters && $perPage === 24) {
+            $jobsVer = ReferenceCatalogCache::instance()->publicJobsVersion();
+            $payload = Cache::remember("perf:home:jobs:p{$page}:v{$jobsVer}", 300, $buildJobsPayload);
+        } else {
+            $payload = $buildJobsPayload();
         }
 
         return Inertia::render('Public/JobListings', [
-            'jobs' => $query->get(),
+            'jobs' => $payload['jobs'],
+            'jobsPagination' => $payload['jobsPagination'],
             'filters' => [
                 'search' => $request->search ?? '',
                 'job_type' => $request->job_type ?? '',
@@ -327,18 +363,21 @@ class HomeController extends Controller
 
     public function companies(Request $request)
     {
-        $companies = Job::query()
-            ->whereNotNull('company')
-            ->where('company', '!=', '')
-            ->where('status', 'active')
-            ->select([
-                'company',
-                DB::raw('COUNT(*) as jobs_count'),
-                DB::raw('MAX(company_image) as company_image'),
-            ])
-            ->groupBy('company')
-            ->orderBy('company')
-            ->get();
+        $compVer = ReferenceCatalogCache::instance()->publicJobsVersion();
+        $companies = Cache::remember("perf:home:companies:v{$compVer}", 300, function () {
+            return Job::query()
+                ->whereNotNull('company')
+                ->where('company', '!=', '')
+                ->where('status', 'active')
+                ->select([
+                    'company',
+                    DB::raw('COUNT(*) as jobs_count'),
+                    DB::raw('MAX(company_image) as company_image'),
+                ])
+                ->groupBy('company')
+                ->orderBy('company')
+                ->get();
+        });
 
         return Inertia::render('Public/Companies', [
             'companies' => $companies,
@@ -353,6 +392,32 @@ class HomeController extends Controller
     public function contact(Request $request)
     {
         return Inertia::render('Public/Contact');
+    }
+
+    /**
+     * Display the public database-backed Privacy Policy page.
+     */
+    public function privacyPolicy(LegalPageService $legalPageService)
+    {
+        return $this->renderLegalPage(LegalPageService::PRIVACY_POLICY, $legalPageService);
+    }
+
+    /**
+     * Display the public database-backed Terms & Conditions page.
+     */
+    public function termsAndConditions(LegalPageService $legalPageService)
+    {
+        return $this->renderLegalPage(LegalPageService::TERMS_AND_CONDITIONS, $legalPageService);
+    }
+
+    /**
+     * Render a public legal page using shared database-backed metadata and content.
+     */
+    private function renderLegalPage(string $settingKey, LegalPageService $legalPageService)
+    {
+        return Inertia::render('Public/LegalPage', [
+            'page' => $legalPageService->getPage($settingKey),
+        ]);
     }
 
     public function submitContact(Request $request)
@@ -425,7 +490,7 @@ class HomeController extends Controller
         $resetUrl = route('password.reset', [
             'token' => $token,
         ]);
-        SendPasswordResetEmail::dispatchSync($member, $resetUrl);
+        SendPasswordResetEmail::dispatch($member, $resetUrl);
         EmailLog::create([
             'user_id' => $member->id,
             'subject' => 'Password Reset Request',
@@ -469,7 +534,7 @@ class HomeController extends Controller
             $resetUrl = route('password.reset', [
                 'token' => $token,
             ]);
-            SendPasswordResetEmail::dispatchSync($member, $resetUrl);
+            SendPasswordResetEmail::dispatch($member, $resetUrl);
             EmailLog::create([
                 'user_id' => $member->id,
                 'subject' => 'Password Reset Request',

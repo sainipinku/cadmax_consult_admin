@@ -9,15 +9,18 @@ import { IoMoon } from "react-icons/io5";
 import {
     FaSun,
     FaBell,
+    FaCity,
     FaProjectDiagram,
-    FaClipboardList,
-    FaHardHat,
     FaFileInvoiceDollar,
 } from "react-icons/fa";
 import { IoSettings } from "react-icons/io5";
 import { GiHamburgerMenu } from "react-icons/gi";
 import Sidebar from "./Sidebar";
 import EmulationBanner from "@/Components/EmulationBanner";
+import NewProjectModal, {
+    openNewProjectModal,
+    useNewProjectModalTrigger,
+} from "@/Pages/Construction/Components/NewProjectModal";
 import { route } from "ziggy-js";
 import {
     DropdownMenu,
@@ -28,24 +31,43 @@ import {
     DropdownMenuTrigger,
 } from "@/Components/ui/dropdown-menu";
 
+const safeRoute = (routeName, fallback = null) => {
+    try {
+        return route(routeName);
+    } catch {
+        return fallback;
+    }
+};
+
+const safeRouteCurrent = (pattern) => {
+    try {
+        return route().current(pattern);
+    } catch {
+        return false;
+    }
+};
+
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props;
     const authUser = user.auth?.user;
     const guard = user.auth?.guard;
+    const activeRole = user.auth?.active_role;
+    const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const isProjectAdmin = activeRoleSlug === "project_admin";
     const isImpersonating = Boolean(user.is_impersonating || user.auth?.is_impersonating);
     const isSuperAdmin = !isImpersonating && (
         guard === "superadmin" ||
         authUser?.email === "superadmin@gmail.com" ||
-        Boolean(authUser?.is_super_admin) || 
-        authUser?.slug === "super-admin" || 
+        Boolean(authUser?.is_super_admin) ||
+        authUser?.slug === "super-admin" ||
         authUser?.slug === "super_admin" ||
         (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("super_admin") || authUser.assigned_roles.includes("superadmin"))) ||
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("super_admin") || authUser.roles.includes("superadmin")))
     );
-    const isAdminUser = 
+    const isAdminUser =
         isSuperAdmin ||
-        Boolean(authUser?.is_admin) || 
-        authUser?.slug === "admin" || 
+        Boolean(authUser?.is_admin) ||
+        authUser?.slug === "admin" ||
         (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("admin") || authUser.assigned_roles.includes("project_admin"))) ||
         (Array.isArray(authUser?.roles) && (authUser.roles.includes("admin") || authUser.roles.includes("project_admin") || authUser.roles.includes(9) || authUser.roles.includes("9") || authUser.roles.includes(3) || authUser.roles.includes("3")));
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
@@ -65,34 +87,27 @@ export default function AuthenticatedLayout({ header, children }) {
 
     const quickPills = [
         {
-            href: route("admin.construction.projects.index"),
-            active: route().current("admin.construction.projects.*"),
+            href: safeRoute("admin.construction.projects.index"),
+            active: safeRouteCurrent("admin.construction.projects.*"),
             icon: <FaProjectDiagram size={14} />,
             label: "Projects",
             permissions: ["project.manage", "project.view"],
         },
         {
-            href: route("admin.construction.clients.index"),
-            active: route().current("admin.construction.clients.*"),
+            href: safeRoute("admin.construction.clients.index", safeRoute("super.construction.clients.index")),
+            active: safeRouteCurrent("admin.construction.clients.*") || safeRouteCurrent("super.construction.clients.*"),
             icon: <FaCity size={14} />,
             label: "Clients",
             permissions: ["client.manage", "client.view"],
         },
         {
-            href: route("admin.construction.execution.index"),
-            active: route().current("admin.construction.execution.*"),
-            icon: <FaHardHat size={14} />,
-            label: "Execution",
-            permissions: ["execution.manage", "execution.view", "execution_task.manage", "execution.task.view", "dpr.review", "attendance.review"],
-        },
-        {
-            href: route("admin.construction.billing.index"),
-            active: route().current("admin.construction.billing.*"),
+            href: safeRoute("admin.construction.billing.index"),
+            active: safeRouteCurrent("admin.construction.billing.*"),
             icon: <FaFileInvoiceDollar size={14} />,
             label: "Billing",
             permissions: ["billing.manage", "billing.view", "billing_invoice.manage", "billing_payment.manage"],
         },
-    ].filter((item) => hasPerm(item.permissions));
+    ].filter((item) => Boolean(item.href) && hasPerm(item.permissions));
 
     const { successAlert, errorAlert, warningAlert, infoAlert } = useAlerts();
     const { flash, errors, messages } = usePage().props;
@@ -112,6 +127,8 @@ export default function AuthenticatedLayout({ header, children }) {
     const [notificationsLoading, setNotificationsLoading] = useState(false);
     const [unreadCount, setUnreadCount] = useState(0);
     const [notifications, setNotifications] = useState([]);
+    const canCreateProject = !isEmployeeView && (isProjectAdmin || hasPerm("project.create"));
+    const [newProjectModalOpen, setNewProjectModalOpen] = useNewProjectModalTrigger(canCreateProject);
     const [mustChangePassword, setMustChangePassword] = useState(Boolean(authUser?.must_change_password));
     const [forcePasswordForm, setForcePasswordForm] = useState({
         password: "",
@@ -208,6 +225,7 @@ export default function AuthenticatedLayout({ header, children }) {
                 credentials: "same-origin",
                 headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
             });
+            if (!res.ok) return;
             const payload = await res.json();
             if (payload?.success) setUnreadCount(Number(payload.unread ?? 0));
         } catch { }
@@ -221,6 +239,10 @@ export default function AuthenticatedLayout({ header, children }) {
                 credentials: "same-origin",
                 headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
             });
+            if (!res.ok) {
+                setNotifications([]);
+                return;
+            }
             const payload = await res.json();
             if (payload?.success) {
                 const page = payload.data;
@@ -316,8 +338,25 @@ export default function AuthenticatedLayout({ header, children }) {
 
     useEffect(() => {
         fetchUnreadCount();
-        const id = setInterval(() => fetchUnreadCount(), 30000);
-        return () => clearInterval(id);
+
+        const pollIfVisible = () => {
+            if (typeof document === "undefined" || document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === "visible") {
+                fetchUnreadCount();
+            }
+        };
+
+        const id = setInterval(pollIfVisible, 30000);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        return () => {
+            clearInterval(id);
+            document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
     }, []);
 
     useEffect(() => {
@@ -356,8 +395,8 @@ export default function AuthenticatedLayout({ header, children }) {
             >
                 <nav
                     className={`headerbg fixed top-0 z-50 py-[10px] px-[12px] print:hidden transition-[left,right] duration-300 ease-in-out ${sidebarOpen
-                            ? "left-0 right-0 xl:left-[288px] xl:right-0"
-                            : "left-0 right-0"
+                        ? "left-0 right-0 xl:left-[288px] xl:right-0"
+                        : "left-0 right-0"
                         }`}
                 >
                     <div className="navbg rounded-[12px] border border-[1px] borderbx shadow-sm">
@@ -399,7 +438,19 @@ export default function AuthenticatedLayout({ header, children }) {
                                 {/* RIGHT SECTION: Actions + EmulationBanner + Avatar */}
                                 <div className="flex items-center gap-2 shrink-0">
                                     <EmulationBanner />
-                                    {!isEmployeeView && hasPerm(["approval_request.manage", "approval_request.view", "project.manage"]) && (
+                                    {canCreateProject && (
+                                        <div className="hidden sm:flex items-center gap-2 mr-1">
+                                            <button
+                                                type="button"
+                                                onClick={openNewProjectModal}
+                                                className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 transition"
+                                            >
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                                                New Project
+                                            </button>
+                                        </div>
+                                    )}
+                                    {!isEmployeeView && hasPerm(["project.manage"]) && (
                                         <div className="hidden sm:flex items-center gap-2 mr-2">
                                             <Link
                                                 href={route("admin.construction.projects.index")}
@@ -642,6 +693,18 @@ export default function AuthenticatedLayout({ header, children }) {
                     </div>
                 </Modal>
 
+                {canCreateProject && (
+                    <NewProjectModal
+                        show={newProjectModalOpen}
+                        onClose={() => setNewProjectModalOpen(false)}
+                        routePrefix="admin.construction"
+                        initialCompanies={user.companies ?? null}
+                        initialClients={user.clients ?? null}
+                        initialUserCompanyId={user.user_company_id}
+                        initialNextCode={user.next_project_code ?? null}
+                    />
+                )}
+
                 <Toaster position="top-right" reverseOrder={false} gutter={8} />
             </div>
         </>
@@ -658,12 +721,6 @@ function MobileNav() {
                 <ResponsiveNavLink href={route("admin.construction.projects.index")} active={route().current("admin.construction.projects.*")}>
                     Assigned Projects
                 </ResponsiveNavLink>
-                {/* <ResponsiveNavLink href={route("admin.construction.execution.index")} active={route().current("admin.construction.execution.*")}>
-                    Construction Execution
-                </ResponsiveNavLink> */}
-                {/* <ResponsiveNavLink href={route("admin.construction.materials.index")} active={route().current("admin.construction.materials.*")}>
-                    Material Management
-                </ResponsiveNavLink> */}
                 <ResponsiveNavLink href={route("admin.construction.vehicles.index")} active={route().current("admin.construction.vehicles.*")}>
                     Vehicle Tracking
                 </ResponsiveNavLink>
@@ -689,8 +746,8 @@ function QuickPill({ href, active, icon, children }) {
         <Link
             href={href}
             className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all duration-200 ${active
-                    ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 ring-1 ring-violet-200 dark:ring-violet-800"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 ring-1 ring-violet-200 dark:ring-violet-800"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                 }`}
         >
             {icon}
