@@ -24,6 +24,7 @@ use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionExecutionService;
 use App\Services\Construction\ConstructionMaterialService;
 use App\Services\Construction\ConstructionMemberContextService;
+use App\Services\Construction\MemberDashboardOverviewService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -591,35 +592,35 @@ class ConstructionController extends Controller
 
     private function dashboardData(Member $member, array $context): array
     {
+        $overview = app(MemberDashboardOverviewService::class)->buildOverview($member, $context);
         $activeRole = $context['active_role'];
         $activeProject = $context['active_project'];
         $permissions = $context['permissions'];
 
         if ($activeRole === null || $activeProject === null) {
-            return [];
+            return [
+                'overview' => $overview,
+            ];
         }
 
         $projectId = $activeProject->getKey();
         $assignedTaskIds = $this->assignedTaskIdsForActor($member);
 
         $canonicalSlug = app(MemberRoleRedirectResolver::class)->normalizeRoleToken($activeRole->slug) ?? $activeRole->slug;
+        $roleMetrics = [];
 
         if ($canonicalSlug === 'surveyor' && array_intersect(['survey.view', 'survey_plan.manage'], $permissions)) {
-            return [
+            $roleMetrics = [
                 'assigned_surveys' => SurveyPlan::where('project_id', $projectId)
                     ->whereHas('planMembers', fn ($q) => $q->where('member_id', $member->getKey()))
                     ->count(),
             ];
-        }
-
-        if ($canonicalSlug === 'vehicle_driver' && in_array('vehicle_tracking.manage', $permissions)) {
+        } elseif ($canonicalSlug === 'vehicle_driver' && in_array('vehicle_tracking.manage', $permissions)) {
             // Separate assigned vehicles section removed per driver home page requirements
-            return [];
-        }
-
-        if ($canonicalSlug === 'site_employee'
+            $roleMetrics = [];
+        } elseif ($canonicalSlug === 'site_employee'
             && array_intersect(['execution.task.view', 'execution_task.manage'], $permissions)) {
-            return [
+            $roleMetrics = [
                 'active_tasks' => ExecutionTask::whereIn('id', $assignedTaskIds)
                     ->where('project_id', $projectId)
                     ->whereIn('status', ['planned', 'in_progress', 'blocked'])
@@ -636,24 +637,23 @@ class ConstructionController extends Controller
                         ->count()
                     : 0,
             ];
-        }
-
-        if ($canonicalSlug === 'draft_person' && in_array('drafting.manage', $permissions)) {
-            return [
+        } elseif ($canonicalSlug === 'draft_person' && in_array('drafting.manage', $permissions)) {
+            $roleMetrics = [
                 'drafting_jobs' => DraftingJob::where('project_id', $projectId)
                     ->where('assigned_to_member_id', $member->getKey())
                     ->count(),
             ];
-        }
-
-        if ($canonicalSlug === 'review_approver' && in_array('drawing_approval.manage', $permissions)) {
-            return [
+        } elseif ($canonicalSlug === 'review_approver' && in_array('drawing_approval.manage', $permissions)) {
+            $roleMetrics = [
                 'pending_approvals' => DrawingApproval::where('project_id', $projectId)
                     ->where('decision', 'pending')
                     ->count(),
             ];
         }
 
-        return [];
+        return [
+            'overview' => $overview,
+            ...$roleMetrics,
+        ];
     }
 }
