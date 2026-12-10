@@ -18,7 +18,9 @@ import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/Pendi
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
 import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySubmissionQueueCard";
-import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar } from "@/Pages/Construction/Components/AssignedTeamCard";
+import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, TeamMemberAvatar } from "@/Pages/Construction/Components/AssignedTeamCard";
+import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
+import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -708,15 +710,19 @@ export default function ProjectShow({
                     projectName={project.name}
                     renderMember={(teamMember, _idx, { inModal }) => {
                         const attendanceStats = computeMemberAttendanceStats(teamMember.member_id, project);
+                        const memberName = teamMember.member?.name || "Unknown member";
                         return (
                             <div
                                 key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
-                                className="rounded-2xl border border-slate-200/60 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-900"
+                                className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-indigo-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/30"
                             >
-                                <div className="flex items-center justify-between gap-3">
-                                    <div>
-                                        <p className="font-medium text-slate-900 dark:text-white">{teamMember.member?.name || "Unknown member"}</p>
-                                        <p className="text-sm text-slate-500">{teamMember.role?.name || "No role assigned"}</p>
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="flex min-w-0 items-start gap-3">
+                                        <TeamMemberAvatar name={memberName} isPrimary={Boolean(teamMember.is_primary)} size="sm" />
+                                        <div className="min-w-0">
+                                            <p className="truncate font-semibold text-slate-900 dark:text-white" title={memberName}>{memberName}</p>
+                                            <p className="truncate text-xs font-medium text-indigo-600 dark:text-indigo-400">{teamMember.role?.name || "No role assigned"}</p>
+                                        </div>
                                     </div>
                                     <StatusBadge value={teamMember.status} />
                                 </div>
@@ -1060,24 +1066,26 @@ function PhotoGrid({ photos = [], className = "" }) {
 
 function SurveyVisitCard({ visit }) {
     const hasSubmitted = Boolean(visit.submission) || String(visit.status || "").toLowerCase() === "submitted";
+    const gpsStatus = resolveGpsLocationStatus(visit);
+    const visitorName = visit.checked_in_by?.name || visit.checkedInBy?.name || "Unknown";
+
     return (
         <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-950">
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                     <p className="font-semibold text-slate-900 dark:text-white">Visit #{visit.id}</p>
                     <p className="mt-1 text-xs text-slate-500">
-                        Check-in by <span className="font-medium text-slate-700 dark:text-slate-200">{visit.checked_in_by?.name || visit.checkedInBy?.name || "Unknown"}</span>
+                        Check-in by <span className="font-medium text-slate-700 dark:text-slate-200">{visitorName}</span>
                         {" • "}
                         {formatDateTime(visit.check_in_at) || "No timestamp"}
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                     <StatusBadge value={visit.status_key || visit.status || (hasSubmitted ? "submitted" : "planned")} />
-                    {visit.gps_verified ? (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            GPS Verified
-                        </span>
-                    ) : null}
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${gpsStatus.badgeClass}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                        {gpsStatus.label}
+                    </span>
                     {visit.day_number ? (
                         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             Day {visit.day_number}
@@ -1105,10 +1113,22 @@ function SurveyVisitCard({ visit }) {
                 <Metric label="Distance (m)" value={formatNumber(visit.distance_covered_m)} />
                 <Metric label="Elevation (m)" value={formatNumber(visit.elevation_m)} />
                 <Metric label="Entries / Meas." value={`${visit.entries?.length || 0} / ${visit.measurements?.length || 0}`} />
-                <Metric label="GPS Latitude" value={visit.check_in_latitude ? Number(visit.check_in_latitude).toFixed(6) : undefined} />
-                <Metric label="GPS Longitude" value={visit.check_in_longitude ? Number(visit.check_in_longitude).toFixed(6) : undefined} />
                 <FileAttachment path={visit.file_path} span="sm:col-span-2" />
             </div>
+
+            {(visit.check_in_latitude || visit.check_in_longitude) ? (
+                <ExpandableLocationMapCard
+                    className="mt-3"
+                    latitude={visit.check_in_latitude}
+                    longitude={visit.check_in_longitude}
+                    gpsDistanceMeters={visit.gps_distance_meters}
+                    gpsVerified={visit.gps_verified}
+                    title={`Visit #${visit.id} Check-in Location`}
+                    submittedBy={visitorName}
+                    timestamp={formatDateTime(visit.check_in_at) || ""}
+                    compactHeight={150}
+                />
+            ) : null}
 
             {visit.remarks || visit.notes ? (
                 <div className="mt-3 space-y-2">

@@ -6,6 +6,9 @@ use App\Models\Company;
 use App\Models\ConstructionRole;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Services\Performance\ReferenceCatalogCache;
+use App\Support\ConstructionDefaultRolePermissions;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -18,6 +21,8 @@ class CompanyRoleProvisioningService
      */
     protected array $defaultTemplateRoles = [
         'project_admin' => 'Project Admin',
+        'manager' => 'Manager',
+        'account' => 'Account',
         'surveyor' => 'Surveyor',
         'draft_person' => 'Draft Person',
         'vehicle_driver' => 'Vehicle Driver',
@@ -28,16 +33,10 @@ class CompanyRoleProvisioningService
     ];
 
     /**
-     * Provision and clone all system template roles and their permissions for a specific company.
-     *
-     * @param int $companyId
-     * @return array<string, ConstructionRole>
+     * Ensure all global template construction roles (company_id = null) and core default roles exist.
      */
-    public function provisionCompanyRoles(int $companyId): array
+    protected function ensureGlobalTemplateRolesExist(): Collection
     {
-        $provisionedRoles = [];
-
-        // 1. Ensure global template roles exist (company_id is null)
         $templateRoles = ConstructionRole::whereNull('company_id')->get()->keyBy('slug');
 
         foreach ($this->defaultTemplateRoles as $slug => $name) {
@@ -74,7 +73,91 @@ class CompanyRoleProvisioningService
             }
         }
 
-        // 2. Clone each template role for the target company
+        return $templateRoles;
+    }
+
+    /**
+     * Resolve expected permission IDs for a role from the canonical matrix / DB permissions.
+     *
+     * @param array<string, int> $permIdBySlug
+     * @return array<int, int>
+     */
+    protected function resolveMatrixPermissionIdsForRole(string $slug, array $permIdBySlug = []): array
+    {
+        if (in_array($slug, ['super_admin', 'superadmin'], true)) {
+            return Permission::pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        $lookup = $permIdBySlug ?: Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+        $matrixPermIds = [];
+        foreach (ConstructionDefaultRolePermissions::permissionSlugsForRole($slug) as $permSlug) {
+            if (isset($lookup[$permSlug])) {
+                $matrixPermIds[] = (int) $lookup[$permSlug];
+            }
+        }
+
+        if (in_array($slug, ['project_admin', 'admin'], true)) {
+            $corePermIds = $this->coreAdminPermissionsQuery()->pluck('id')->map(fn ($id) => (int) $id)->all();
+            return array_values(array_unique(array_merge($corePermIds, $matrixPermIds)));
+        }
+
+        return array_values(array_unique($matrixPermIds));
+    }
+
+    /**
+     * Insert missing permission rows cleanly into construction_role_permissions.
+     *
+     * @param array<int, int> $permissionIds
+     */
+    protected function attachRolePermissions(int $roleId, array $permissionIds, bool $replaceAll = false): void
+    {
+        $normalizedIds = array_values(array_unique(array_map('intval', $permissionIds)));
+        $existingIds = DB::table('construction_role_permissions')
+            ->where('role_id', $roleId)
+            ->pluck('permission_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($replaceAll) {
+            $toRemove = array_diff($existingIds, $normalizedIds);
+            if (!empty($toRemove)) {
+                DB::table('construction_role_permissions')
+                    ->where('role_id', $roleId)
+                    ->whereIn('permission_id', $toRemove)
+                    ->delete();
+            }
+        }
+
+        $toInsert = array_diff($normalizedIds, $existingIds);
+        if (!empty($toInsert)) {
+            $rows = [];
+            $now = now();
+            foreach ($toInsert as $permId) {
+                $rows[] = [
+                    'role_id' => $roleId,
+                    'permission_id' => $permId,
+                    'surface' => 'both',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+            DB::table('construction_role_permissions')->insert($rows);
+        }
+    }
+
+    /**
+     * Provision and clone all system template roles and their permissions for a specific company.
+     *
+     * @param int $companyId
+     * @return array<string, ConstructionRole>
+     */
+    public function provisionCompanyRoles(int $companyId, bool $overwriteExisting = false): array
+    {
+        $provisionedRoles = [];
+        $templateRoles = $this->ensureGlobalTemplateRolesExist();
+        $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+
+        // Clone each template role for the target company
         foreach ($templateRoles as $slug => $templateRole) {
             $companyRole = ConstructionRole::firstOrCreate(
                 [
@@ -89,53 +172,104 @@ class CompanyRoleProvisioningService
                 ]
             );
 
-            // 3. Duplicate permissions from template role to company role
-            $templatePermissionIds = DB::table('construction_role_permissions')
-                ->where('role_id', $templateRole->id)
-                ->pluck('permission_id')
-                ->toArray();
-
-            // Super Admin of a company must ALWAYS receive ALL permissions
-            if (in_array($slug, ['super_admin', 'superadmin'], true)) {
-                $templatePermissionIds = Permission::pluck('id')->toArray();
-            }
-
-            // Project Admin and Admin of a company must receive all non-tenant permissions (plus fuel, attendance, execution, role management)
-            if (in_array($slug, ['project_admin', 'admin'], true)) {
-                $corePermIds = $this->coreAdminPermissionsQuery()->pluck('id')->toArray();
-                $templatePermissionIds = array_values(array_unique(array_merge($templatePermissionIds, $corePermIds)));
-            }
-
             $existingPermissionIds = DB::table('construction_role_permissions')
                 ->where('role_id', $companyRole->id)
                 ->pluck('permission_id')
-                ->toArray();
+                ->all();
 
-            $permissionsToInsert = array_diff($templatePermissionIds, $existingPermissionIds);
+            $isElevatedRole = in_array($slug, ['super_admin', 'superadmin', 'project_admin', 'admin'], true);
 
-            if (!empty($permissionsToInsert)) {
-                $rows = [];
-                $now = now();
-                foreach ($permissionsToInsert as $permId) {
-                    $rows[] = [
-                        'role_id' => $companyRole->id,
-                        'permission_id' => $permId,
-                        'surface' => 'both',
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ];
+            // Preserve custom permission adjustments made on already-existing company roles unless overwrite requested
+            $shouldPopulate = $overwriteExisting
+                || $companyRole->wasRecentlyCreated
+                || $existingPermissionIds === []
+                || $isElevatedRole;
+
+            if ($shouldPopulate) {
+                if (ConstructionDefaultRolePermissions::hasDefaultMatrixForRole($slug)) {
+                    $targetPermissionIds = $this->resolveMatrixPermissionIdsForRole($slug, $permIdBySlug);
+                } else {
+                    $targetPermissionIds = DB::table('construction_role_permissions')
+                        ->where('role_id', $templateRole->id)
+                        ->pluck('permission_id')
+                        ->all();
                 }
-                DB::table('construction_role_permissions')->insert($rows);
+
+                if ($isElevatedRole && !$overwriteExisting) {
+                    $templateFallbackIds = DB::table('construction_role_permissions')
+                        ->where('role_id', $templateRole->id)
+                        ->pluck('permission_id')
+                        ->all();
+                    $targetPermissionIds = array_values(array_unique(array_merge($targetPermissionIds, $templateFallbackIds)));
+                }
+
+                $this->attachRolePermissions(
+                    $companyRole->id,
+                    $targetPermissionIds,
+                    $overwriteExisting && !$isElevatedRole
+                );
             }
 
             $provisionedRoles[$slug] = $companyRole;
         }
 
         Log::info("[CompanyRoleProvisioningService] Successfully provisioned " . count($provisionedRoles) . " roles for company ID {$companyId}");
-        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        ReferenceCatalogCache::forgetConstructionRoles();
         ConstructionAuthorizationService::clearInMemoryCaches();
 
         return $provisionedRoles;
+    }
+
+    /**
+     * Synchronize global template roles (company_id = null) and system default role rows
+     * to match the canonical default matrix, optionally overwriting existing company defaults.
+     */
+    public function syncGlobalTemplateRolePermissions(bool $syncExistingCompanies = false): void
+    {
+        $templateRoles = $this->ensureGlobalTemplateRolesExist();
+        $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+
+        foreach ($templateRoles as $slug => $templateRole) {
+            if (!ConstructionDefaultRolePermissions::hasDefaultMatrixForRole($slug)) {
+                continue;
+            }
+
+            $targetIds = $this->resolveMatrixPermissionIdsForRole($slug, $permIdBySlug);
+            $this->attachRolePermissions($templateRole->id, $targetIds, true);
+        }
+
+        // Ensure default roles exist cleanly in `roles` table for Role Management visibility
+        foreach (['account' => 'Account', 'manager' => 'Manager'] as $slug => $name) {
+            Role::firstOrCreate(
+                ['slug' => $slug],
+                [
+                    'name' => $name,
+                    'status' => 1,
+                    'is_default' => 1,
+                    'super_admin_id' => null,
+                    'created_by' => 1,
+                ]
+            );
+        }
+
+        if ($syncExistingCompanies) {
+            foreach (Company::pluck('id') as $companyId) {
+                $this->syncCompanyDefaultRoles((int) $companyId, true);
+            }
+        }
+
+        ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
+    }
+
+    /**
+     * Synchronize default role permissions for one company against the canonical matrix.
+     *
+     * @return array<string, ConstructionRole>
+     */
+    public function syncCompanyDefaultRoles(int $companyId, bool $overwriteExisting = true): array
+    {
+        return $this->provisionCompanyRoles($companyId, $overwriteExisting);
     }
 
     /**

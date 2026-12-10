@@ -35,7 +35,7 @@ export default function ProjectSwitcher({ projects, activeProject }) {
                 onChange={handleChange}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
-                <option value="">Select project</option>
+                <option value="">All Projects (Overview)</option>
                 {projects.map((project) => (
                     <option key={project.id} value={project.id}>
                         {project.name}

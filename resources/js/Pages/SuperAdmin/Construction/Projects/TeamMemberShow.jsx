@@ -3,6 +3,8 @@ import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
+import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
+import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
 
 export default function TeamMemberShow({
     project,
@@ -213,6 +215,7 @@ export default function TeamMemberShow({
                                 {surveyVisits.map((visit) => {
                                     const isCheckedInActive = visit.check_in_at && !visit.check_out_at;
                                     const durationText = getVisitDurationStr(visit);
+                                    const gpsStatus = resolveGpsLocationStatus(visit);
                                     return (
                                         <div
                                             key={visit.id}
@@ -234,12 +237,9 @@ export default function TeamMemberShow({
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     <StatusBadge value={visit.status_key || visit.status} />
-                                                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                                        visit.gps_verified
-                                                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                                                            : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
-                                                    }`}>
-                                                        {visit.gps_verified ? "GPS Verified" : "GPS Pending"}
+                                                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${gpsStatus.badgeClass}`}>
+                                                        <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                                                        {gpsStatus.label}
                                                     </span>
                                                 </div>
                                             </div>
@@ -293,6 +293,22 @@ export default function TeamMemberShow({
                                                 <div className="mt-2 text-xs text-amber-900 bg-amber-50/80 p-2.5 rounded-xl dark:bg-amber-950/30 dark:text-amber-200">
                                                     <span className="font-semibold">Remarks:</span> {visit.remarks}
                                                 </div>
+                                            )}
+
+                                            {gpsStatus.hasCoords && (
+                                                <ExpandableLocationMapCard
+                                                    className="mt-3"
+                                                    latitude={visit.check_in_latitude}
+                                                    longitude={visit.check_in_longitude}
+                                                    gpsDistanceMeters={visit.gps_distance_meters}
+                                                    gpsVerified={visit.gps_verified}
+                                                    title={`Visit #${visit.id} Check-in Location`}
+                                                    subtitle={visit.survey_plan?.title || ""}
+                                                    submittedBy={member?.name || ""}
+                                                    timestamp={visit.check_in_at ? formatDateTime(visit.check_in_at) : ""}
+                                                    defaultMinimized={true}
+                                                    compactHeight={145}
+                                                />
                                             )}
                                         </div>
                                     );

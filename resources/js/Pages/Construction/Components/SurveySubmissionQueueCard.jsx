@@ -4,7 +4,9 @@ import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import FieldNotesDisplay from "@/Pages/Construction/Components/FieldNotesDisplay";
+import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
 import { toSafePublicUrl } from "@/lib/constructionDocuments";
+import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
 
 function formatSubmissionDateTime(value) {
     if (!value) return "";
@@ -112,6 +114,7 @@ function SurveySubmissionItem({ submission, compact = false }) {
     const [showInlineNotes, setShowInlineNotes] = useState(false);
 
     const visit = submission.survey_visit;
+    const gpsStatus = visit ? resolveGpsLocationStatus(visit) : null;
     const submitterName = submission.submitted_by?.name || submission.submittedBy?.name || "Unknown";
     const reviewerLabel = submission.reviewed_by?.name
         ? submission.reviewed_by.name
@@ -135,7 +138,15 @@ function SurveySubmissionItem({ submission, compact = false }) {
                         {formatSubmissionDateTime(submission.submitted_at) || "No timestamp"}
                     </p>
                 </div>
-                <StatusBadge value={submission.status_key || submission.status} />
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <StatusBadge value={submission.status_key || submission.status} />
+                    {gpsStatus?.hasCoords ? (
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${gpsStatus.badgeClass}`}>
+                            <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                            {gpsStatus.label}
+                        </span>
+                    ) : null}
+                </div>
             </div>
 
             <p className="mt-2 text-sm text-slate-500">Reviewed by {reviewerLabel}</p>
@@ -149,22 +160,25 @@ function SurveySubmissionItem({ submission, compact = false }) {
                     <SubmissionMetric label="Distance (m)" value={formatMetricNumber(visit.distance_covered_m)} />
                     <SubmissionMetric label="Elevation (m)" value={formatMetricNumber(visit.elevation_m)} />
                     <SubmissionMetric label="Day" value={visit.day_number} />
-                    {visit.check_in_latitude || visit.check_in_longitude ? (
-                        <>
-                            <SubmissionMetric
-                                label="Latitude"
-                                value={visit.check_in_latitude ? Number(visit.check_in_latitude).toFixed(6) : undefined}
-                            />
-                            <SubmissionMetric
-                                label="Longitude"
-                                value={visit.check_in_longitude ? Number(visit.check_in_longitude).toFixed(6) : undefined}
-                            />
-                        </>
-                    ) : visit.check_in_at ? (
+                    {!gpsStatus?.hasCoords && visit.check_in_at ? (
                         <SubmissionMetric label="Checked in" value={formatSubmissionDateTime(visit.check_in_at)} span="sm:col-span-2" />
                     ) : null}
                     <SubmissionFileLink path={visit.file_path} span="sm:col-span-2" />
                 </div>
+            ) : null}
+
+            {gpsStatus?.hasCoords ? (
+                <ExpandableLocationMapCard
+                    className="mt-3"
+                    latitude={visit.check_in_latitude}
+                    longitude={visit.check_in_longitude}
+                    gpsDistanceMeters={visit.gps_distance_meters}
+                    gpsVerified={visit.gps_verified}
+                    title={`Visit #${submission.survey_visit_id} Field Pin`}
+                    submittedBy={submitterName}
+                    timestamp={formatSubmissionDateTime(submission.submitted_at) || ""}
+                    compactHeight={compact ? 140 : 165}
+                />
             ) : null}
 
             {visit?.photos?.length ? (

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Services\Construction\CompanyRoleProvisioningService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -98,6 +99,8 @@ class CompanyApiController extends Controller
             'created_by_type' => $actor ? $actor::class : null,
             'created_by_id' => $actor?->getKey(),
         ]);
+
+        app(CompanyRoleProvisioningService::class)->provisionCompanyRoles($company->id);
 
         return response()->json([
             'success' => true,

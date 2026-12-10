@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useForm } from "@inertiajs/react";
 import { toast } from "react-hot-toast";
 import Modal from "@/Components/Modal";
+import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
+import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
 
 const latestVisit = (task) => {
     const visits = [...(task.survey_visits || task.surveyVisits || [])];
@@ -11,6 +13,7 @@ const latestVisit = (task) => {
 export default function SurveyTaskReviewModal({ project, task, draftsmen, routeName, taskSource = "execution" }) {
     const [open, setOpen] = useState(false);
     const visit = latestVisit(task);
+    const gpsStatus = resolveGpsLocationStatus(visit || {});
     const submission = visit?.submission || {};
     const details = submission.submission_details || {};
     const reviewForm = useForm({
@@ -79,12 +82,14 @@ export default function SurveyTaskReviewModal({ project, task, draftsmen, routeN
                                 <strong>{submission.submitted_at || visit?.submitted_at || "Not recorded"}</strong>
                             </div>
                             <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
-                                <span className="block text-xs text-slate-500">GPS Coordinates</span>
-                                <strong>
-                                    {visit?.check_in_latitude && visit?.check_in_longitude
-                                        ? `${visit.check_in_latitude}, ${visit.check_in_longitude}`
-                                        : "Not available"}
-                                </strong>
+                                <span className="block text-xs text-slate-500">Location Status</span>
+                                <span className={`mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold ${gpsStatus.badgeClass}`}>
+                                    <span className={`h-1.5 w-1.5 rounded-full ${gpsStatus.dotClass}`} />
+                                    {gpsStatus.label}
+                                </span>
+                                {gpsStatus.distanceLabel ? (
+                                    <span className="mt-1 block text-[11px] text-slate-500">{gpsStatus.distanceLabel}</span>
+                                ) : null}
                             </div>
                             <div className="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800">
                                 <span className="block text-xs text-slate-500">Execution</span>
@@ -93,6 +98,20 @@ export default function SurveyTaskReviewModal({ project, task, draftsmen, routeN
                                 </strong>
                             </div>
                         </div>
+
+                        {gpsStatus.hasCoords && (
+                            <ExpandableLocationMapCard
+                                latitude={visit.check_in_latitude}
+                                longitude={visit.check_in_longitude}
+                                gpsDistanceMeters={visit.gps_distance_meters}
+                                gpsVerified={visit.gps_verified}
+                                title={`Survey Check-in Location`}
+                                subtitle={`${task.task_code || `Task #${task.id}`} • ${task.title}`}
+                                submittedBy={visit?.checked_in_by?.name || ""}
+                                timestamp={submission.submitted_at || visit?.submitted_at || ""}
+                                compactHeight={155}
+                            />
+                        )}
 
                         <div className="max-h-72 space-y-3 overflow-y-auto rounded-lg border border-slate-200 p-4 text-sm dark:border-slate-700">
                             <div>

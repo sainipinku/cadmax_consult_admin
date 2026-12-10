@@ -294,7 +294,7 @@ class EmulationService
                     'surveyor', 'survey_man' => route('member.construction.dashboard', ['role' => 'surveyor']),
                     'site_employee', 'execution' => route('member.construction.execution.index'),
                     'vehicle_driver', 'driver' => route('member.construction.vehicles.index'),
-                    'draft_person', 'draft_man' => route('member.construction.dashboard', ['role' => 'draft_person']),
+                    'draft_person', 'draft_man' => route('member.construction.projects.index'),
                     'admin', 'project_admin', 'super_admin' => route('admin.dashboard'),
                     default => route('member.construction.dashboard', ['role' => $activeRole]),
                 };

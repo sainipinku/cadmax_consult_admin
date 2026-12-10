@@ -110,15 +110,77 @@ export function computeMemberAttendanceStats(memberId, project = {}) {
 }
 
 /**
+ * Extract 1-2 uppercase initials for a project team member avatar badge.
+ */
+export function getMemberInitials(name = "") {
+    const parts = String(name || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!parts.length) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0] || ""}${parts[parts.length - 1][0] || ""}`.toUpperCase();
+}
+
+/**
+ * Shared initials avatar badge for inline and modal project team member cards.
+ */
+export function TeamMemberAvatar({ name = "", isPrimary = false, size = "md" }) {
+    const dimensions = size === "sm" ? "h-9 w-9 text-xs rounded-xl" : "h-10 w-10 text-xs rounded-xl";
+    const tone = isPrimary
+        ? "border-indigo-200 bg-indigo-100 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-950/70 dark:text-indigo-200"
+        : "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200";
+
+    return (
+        <div
+            aria-hidden="true"
+            className={`flex shrink-0 items-center justify-center border font-bold tracking-wide shadow-2xs ${dimensions} ${tone}`}
+        >
+            {getMemberInitials(name)}
+        </div>
+    );
+}
+
+/**
  * Shared Check-In / Check-Out / Working Hours strip rendered on inline & popup team cards.
  */
-export function MemberAttendanceBar({ stats }) {
+export function MemberAttendanceBar({ stats, compact = false }) {
     const safeStats = stats || {
         checkInTimeStr: "-",
         checkOutTimeStr: "-",
         isCheckedIn: false,
         workingHoursStr: "0h 0m",
     };
+
+    if (compact) {
+        return (
+            <div className="mt-3 grid grid-cols-3 divide-x divide-slate-200/80 rounded-xl border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-950">
+                <div className="px-2.5 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Check-In</p>
+                    <p className="mt-0.5 truncate text-xs font-bold text-slate-800 dark:text-slate-200" title={safeStats.checkInTimeStr}>
+                        {safeStats.checkInTimeStr}
+                    </p>
+                </div>
+                <div className="px-2.5 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Check-Out</p>
+                    <p
+                        className={`mt-0.5 truncate text-xs font-bold ${
+                            safeStats.isCheckedIn ? "text-emerald-600 animate-pulse" : "text-slate-800 dark:text-slate-200"
+                        }`}
+                        title={safeStats.checkOutTimeStr}
+                    >
+                        {safeStats.checkOutTimeStr}
+                    </p>
+                </div>
+                <div className="px-2.5 py-2 text-right">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Hours</p>
+                    <span className="mt-0.5 inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[11px] font-bold text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
+                        {safeStats.workingHoursStr}
+                    </span>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="mt-3 grid gap-2 rounded-xl border border-slate-200/80 bg-white p-3 sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-950">
@@ -231,6 +293,10 @@ export default function AssignedTeamCard({
     projectCode = "",
     projectName = "",
     isLoading = false,
+    maxInline = 2,
+    gridClassName = "space-y-3",
+    modalGridClassName = "space-y-3",
+    headerSummary = null,
     renderMember,
 }) {
     const [showAllModal, setShowAllModal] = useState(false);
@@ -238,9 +304,10 @@ export default function AssignedTeamCard({
     const modalListRef = useRef(null);
 
     const memberList = Array.isArray(teamMembers) ? teamMembers : [];
-    const visibleMembers = memberList.slice(0, 2);
-    const hasMoreMembers = memberList.length > 2;
-    const extraCount = Math.max(0, memberList.length - 2);
+    const resolvedMaxInline = Number.isInteger(maxInline) && maxInline > 0 ? maxInline : 2;
+    const visibleMembers = resolvedMaxInline === 2 ? memberList.slice(0, 2) : memberList.slice(0, resolvedMaxInline);
+    const hasMoreMembers = resolvedMaxInline === 2 ? memberList.length > 2 : memberList.length > resolvedMaxInline;
+    const extraCount = Math.max(0, memberList.length - visibleMembers.length);
 
     // Subtle GSAP card entrance whenever the visible inline team updates
     useEffect(() => {
@@ -318,18 +385,22 @@ export default function AssignedTeamCard({
                     </div>
                 ) : null}
 
+                {headerSummary ? <div className="mb-4">{headerSummary}</div> : null}
+
                 {visibleMembers.length ? (
-                    <div ref={inlineContainerRef} className="space-y-3">
-                        {visibleMembers.map((member, idx) => (
-                            <div key={member.id ?? idx} className="team-member-card">
-                                {renderMember ? renderMember(member, idx, { inModal: false }) : null}
-                            </div>
-                        ))}
+                    <>
+                        <div ref={inlineContainerRef} className={gridClassName}>
+                            {visibleMembers.map((member, idx) => (
+                                <div key={member.id ?? idx} className="team-member-card h-full">
+                                    {renderMember ? renderMember(member, idx, { inModal: false }) : null}
+                                </div>
+                            ))}
+                        </div>
 
                         {hasMoreMembers ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-900/70">
                                 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                                    Showing 2 of {memberList.length} members • +{extraCount} more in popup
+                                    Showing {visibleMembers.length} of {memberList.length} members • +{extraCount} more in popup
                                 </span>
                                 <button
                                     type="button"
@@ -345,7 +416,7 @@ export default function AssignedTeamCard({
                                 </button>
                             </div>
                         ) : null}
-                    </div>
+                    </>
                 ) : (
                     <EmptyState title={emptyTitle} description={emptyDescription} />
                 )}
@@ -380,9 +451,9 @@ export default function AssignedTeamCard({
                         </button>
                     </div>
 
-                    <div ref={modalListRef} className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+                    <div ref={modalListRef} className={`flex-1 overflow-y-auto px-6 py-4 ${modalGridClassName}`.trim()}>
                         {memberList.map((member, idx) => (
-                            <div key={member.id ?? idx} className="team-modal-member-card">
+                            <div key={member.id ?? idx} className="team-modal-member-card h-full">
                                 {renderMember ? renderMember(member, idx, { inModal: true }) : null}
                             </div>
                         ))}
