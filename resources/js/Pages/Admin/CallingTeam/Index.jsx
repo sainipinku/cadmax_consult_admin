@@ -146,7 +146,7 @@ export default function Index({ members, filters }) {
                         </button>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4 dark:border-slate-700 dark:bg-[#080626]">
+                    <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-4 dark:border-slate-700 dark:bg-slate-900">
                         <input
                             type="text"
                             value={search}
@@ -198,7 +198,7 @@ export default function Index({ members, filters }) {
                         </button>
                     </div>
 
-                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-[#080626]">
+                    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
                         <div className="overflow-x-auto">
                             <table className="min-w-full text-sm">
                                 <thead className="bg-slate-50 text-left text-slate-600 dark:bg-slate-900 dark:text-slate-300">
@@ -269,7 +269,7 @@ export default function Index({ members, filters }) {
                     </div>
 
                     {members.last_page > 1 && (
-                        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-[#080626] dark:text-slate-300">
+                        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                             <p>
                                 Page {members.current_page} of {members.last_page}
                             </p>
@@ -303,7 +303,7 @@ export default function Index({ members, filters }) {
                 topCloseButton
                 handleTopClose={handleCreateModalClose}
             >
-                <div className="p-6 dark:bg-[#080626]">
+                <div className="p-6 dark:bg-slate-900">
                     <h2 className="text-2xl font-bold text-slate-800 mb-6 dark:text-white">
                         Create Calling Team Member
                     </h2>

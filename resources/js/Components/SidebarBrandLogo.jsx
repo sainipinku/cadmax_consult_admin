@@ -20,7 +20,7 @@ export default function SidebarBrandLogo({
         : INNER_PROJECT_LOGO_SRC;
 
     return (
-        <div className="relative shrink-0 border-b border-gray-200/80 px-5 py-4 dark:border-[#5146e64a]">
+        <div className="relative shrink-0 border-b border-gray-200/80 px-5 py-4 dark:border-emerald-500/20">
             <div className="flex items-center justify-between gap-2.5">
                 <div className="flex min-w-0 flex-1 items-center justify-center rounded-xl border border-slate-200/80 bg-white px-2.5 py-1 shadow-sm dark:border-white/10">
                     <img
@@ -64,7 +64,7 @@ export default function SidebarBrandLogo({
             {(subtitle || companyName) && (
                 <div className="mt-2.5 min-w-0 px-0.5 text-center">
                     {subtitle && (
-                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-300">
+                        <p className="truncate text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
                             {subtitle}
                         </p>
                     )}

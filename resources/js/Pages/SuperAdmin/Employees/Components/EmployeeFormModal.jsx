@@ -81,7 +81,7 @@ export default function EmployeeFormModal({
 
     return (
         <Modal show={isOpen} onClose={onClose} maxWidth="4xl" topCloseButton={true} handleTopClose={onClose}>
-            <div className="p-2 md:p-4 dark:bg-[#080626]">
+            <div className="p-2 md:p-4 dark:bg-slate-900">
                 <h2 className="text-xl font-bold mb-6 dark:text-white">
                     {currentEmployee ? "Edit Employee" : "Add Employee"}
                 </h2>

@@ -207,15 +207,15 @@ export default function MaterialsWorkspace({
             description="Vendors, purchase requests, purchase orders, receipts, issues, and live stock for the project lifecycle."
             variant={variant}
         >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Vendors" value={stats.vendors} />
-                <StatCard label="Materials" value={stats.materials} />
-                <StatCard label="Purchase Requests" value={stats.purchaseRequests} />
-                <StatCard label="Purchase Orders" value={stats.purchaseOrders} />
-                <StatCard label="Receipts" value={stats.receipts} />
-                <StatCard label="Issues" value={stats.issues} />
-                <StatCard label="Stock Rows" value={stats.stockRows} />
-                <StatCard label="Projects" value={stats.projects} />
+            <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Vendors" value={stats.vendors} color="emerald" />
+                <StatCard label="Materials" value={stats.materials} color="teal" />
+                <StatCard label="Purchase Requests" value={stats.purchaseRequests} color="amber" />
+                <StatCard label="Purchase Orders" value={stats.purchaseOrders} color="sky" />
+                <StatCard label="Receipts" value={stats.receipts} color="emerald" />
+                <StatCard label="Issues" value={stats.issues} color="teal" />
+                <StatCard label="Stock Rows" value={stats.stockRows} color="slate" />
+                <StatCard label="Projects" value={stats.projects} color="emerald" />
             </div>
 
             {projects.length === 0 ? (
@@ -678,7 +678,7 @@ export default function MaterialsWorkspace({
                                                 </a>
                                                 <a
                                                     href={route(`${documentRouteBase}.download`, po.invoice_document.id)}
-                                                    className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                                                    className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
                                                 >
                                                     Download
                                                 </a>
@@ -724,7 +724,7 @@ export default function MaterialsWorkspace({
                                                 </a>
                                                 <a
                                                     href={route(`${documentRouteBase}.download`, receipt.receipt_document.id)}
-                                                    className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                                                    className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
                                                 >
                                                     Download
                                                 </a>
@@ -750,7 +750,7 @@ function PrimaryButton({ children, disabled = false }) {
         <button
             type="submit"
             disabled={disabled}
-            className="rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
             {children}
         </button>
@@ -764,7 +764,7 @@ function TextInput({ label, error, onChange, ...props }) {
             <input
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -778,7 +778,7 @@ function TextAreaInput({ label, error, onChange, ...props }) {
             <textarea
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -806,7 +806,7 @@ function SelectInput({ label, error, value, onChange, options }) {
             <select
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.map((option) => (
                     <option key={`${option.value}-${option.label}`} value={option.value}>

@@ -6,10 +6,9 @@ export function ThemeProvider({ children }) {
     const [theme, setTheme] = useState(() => {
         if (typeof window !== 'undefined') {
             const stored = localStorage.getItem('theme');
-            if (stored) return stored;
-            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            if (stored === 'dark' || stored === 'light') return stored;
         }
-        return 'dark';
+        return 'light';
     });
 
     useEffect(() => {

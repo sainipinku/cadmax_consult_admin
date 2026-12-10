@@ -139,7 +139,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
 
     return (
         <ConstructionShell title="Clients" description="Register every client under a company before project creation begins." variant={variant}>
-            <div className="grid gap-4 md:grid-cols-4">
+            <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Clients" value={clients.length} />
                 <StatCard label="Active" value={clients.filter((client) => client.status === "active").length} />
                 <StatCard label="Company Clients" value={clients.filter((client) => client.client_type === "company").length} />
@@ -156,7 +156,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
                             companyBadge={!isProjectOwner && effectiveCompanyId ? "(Locked)" : null}
                             isEdit={false}
                         />
-                        <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-500 disabled:opacity-60 cursor-pointer">
+                        <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-500 disabled:opacity-60 cursor-pointer">
                             {form.processing ? "Saving..." : "Create Client"}
                         </button>
                     </form>
@@ -301,7 +301,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
                         <button
                             type="submit"
                             disabled={editForm.processing}
-                            className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60 cursor-pointer"
+                            className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
                         >
                             {editForm.processing ? "Updating..." : "Update Client"}
                         </button>
@@ -530,7 +530,7 @@ function InputField({ form, name, label, type = "text", maxLength, isNumeric = f
                 className={`w-full rounded-xl border px-4 py-2.5 text-sm dark:bg-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                     hasError
                         ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100 dark:border-rose-600 dark:focus:ring-rose-900/40"
-                        : "border-slate-300 dark:border-slate-700 focus:border-indigo-400 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                        : "border-slate-300 dark:border-slate-700 focus:border-emerald-500 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
                 }`}
             />
             {form.errors[name] ? <p className="mt-1 text-xs font-medium text-rose-600">{form.errors[name]}</p> : null}
@@ -552,7 +552,7 @@ function TextAreaField({ form, name, label, rows = 4, required = false, optional
                         form.clearErrors(name);
                     }
                 }}
-                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
             />
             {form.errors[name] ? <p className="mt-1 text-xs font-medium text-rose-600">{form.errors[name]}</p> : null}
         </div>
@@ -571,7 +571,7 @@ function SelectField({ form, name, label, options, required = false, optional = 
                         form.clearErrors(name);
                     }
                 }}
-                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
             >
                 {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>

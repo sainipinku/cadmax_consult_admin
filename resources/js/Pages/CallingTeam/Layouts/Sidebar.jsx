@@ -12,7 +12,7 @@ const linkClass = (active) =>
 export default function Sidebar({ isOpen, onClose }) {
     return (
         <div
-            className={`fixed top-0 left-0 h-full w-[288px] bg-white dark:bg-[#03011C] text-white transition-transform duration-300 z-[99] shadow-md ${
+            className={`fixed top-0 left-0 h-full w-[288px] bg-white dark:bg-slate-950 text-slate-900 dark:text-white transition-transform duration-300 z-[99] shadow-md ${
                 isOpen ? "translate-x-0" : "-translate-x-full"
             }`}
         >

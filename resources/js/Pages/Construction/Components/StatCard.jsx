@@ -16,6 +16,13 @@ const colorPresets = {
         ring: "ring-emerald-100 dark:ring-emerald-900",
         accent: "text-emerald-600 dark:text-emerald-400",
     },
+    teal: {
+        bg: "bg-teal-50 dark:bg-teal-950/40",
+        iconBg: "bg-teal-600",
+        iconText: "text-white",
+        ring: "ring-teal-100 dark:ring-teal-900",
+        accent: "text-teal-600 dark:text-teal-400",
+    },
     amber: {
         bg: "bg-amber-50 dark:bg-amber-950/40",
         iconBg: "bg-amber-500",
@@ -65,14 +72,14 @@ export default function StatCard({
     value,
     hint,
     icon,
-    color = "indigo",
+    color = "emerald",
     iconPosition = "right",
     trend,
     trendLabel,
     onClick,
     compact = false,
 }) {
-    const preset = colorPresets[color] || colorPresets.indigo;
+    const preset = colorPresets[color] || colorPresets.emerald;
     const IconComp = icon;
     const Wrapper = onClick ? "button" : "div";
     const cardRef = useRef(null);
@@ -127,7 +134,7 @@ export default function StatCard({
             onClick={onClick}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
-            className={`stat-card-item group relative w-full text-left border border-slate-200/90 bg-white shadow-2xs transition-colors duration-200 hover:border-indigo-300/80 hover:shadow-md dark:border-slate-800 dark:bg-slate-950 dark:hover:border-indigo-500/40 ${
+            className={`stat-card-item group relative flex h-full w-full flex-col justify-center text-left border border-slate-200/90 bg-white shadow-2xs transition-colors duration-200 hover:border-emerald-300/80 hover:shadow-md dark:border-slate-800 dark:bg-slate-950 dark:hover:border-emerald-500/40 ${
                 compact ? "rounded-xl px-3 py-2.5" : "rounded-2xl p-4"
             } ${onClick ? "cursor-pointer" : ""}`}
         >

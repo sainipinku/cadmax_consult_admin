@@ -54,7 +54,7 @@ export default function CompaniesIndex({ companies }) {
 
     return (
         <ConstructionShell title="Companies" description="Company master data comes first in Phase 1 and anchors clients, projects, and permissions." variant="super">
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid items-stretch gap-4 md:grid-cols-3">
                 <StatCard label="Companies" value={companies.length} />
                 <StatCard label="Active" value={companies.filter((company) => company.status === "active").length} />
                 <StatCard label="Inactive" value={companies.filter((company) => company.status === "inactive").length} />
@@ -86,7 +86,7 @@ export default function CompaniesIndex({ companies }) {
                             { value: "active", label: "Active" },
                             { value: "inactive", label: "Inactive" },
                         ]} />
-                        <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500 disabled:opacity-60">
+                        <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:opacity-60">
                             {form.processing ? "Saving..." : "Create Company"}
                         </button>
                     </form>
@@ -173,7 +173,7 @@ export default function CompaniesIndex({ companies }) {
                         <button
                             type="submit"
                             disabled={editForm.processing}
-                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editForm.processing ? "Updating..." : "Update Company"}
                         </button>
@@ -208,7 +208,7 @@ function InputField({ form, name, label, type = "text", maxLength, isNumeric = f
                 placeholder={placeholder}
                 value={form.data[name] ?? ""}
                 onChange={handleChange}
-                className="w-full rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                className="w-full rounded-xl border border-slate-300 px-4 py-3 dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
             />
             {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
         </div>

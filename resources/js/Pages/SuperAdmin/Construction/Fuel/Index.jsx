@@ -178,7 +178,7 @@ export default function Index({
             );
         }
         return (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-700/50">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-700/50">
                 <FaGasPump className="w-2.5 h-2.5" /> {fuelType}
             </span>
         );
@@ -193,7 +193,7 @@ export default function Index({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-3">
-                            <span className="p-2.5 rounded-xl bg-purple-50 text-purple-600 border border-purple-200 dark:bg-purple-600/20 dark:border-purple-500/30 dark:text-purple-400">
+                            <span className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-600/20 dark:border-emerald-500/30 dark:text-emerald-400">
                                 <FaGasPump className="w-5 h-5" />
                             </span>
                             <div>
@@ -213,7 +213,7 @@ export default function Index({
                                 onClick={handleExport}
                                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300/80 shadow-xs transition dark:bg-[#1e293b] dark:hover:bg-[#28374f] dark:text-slate-200 dark:border-slate-700/80"
                             >
-                                <FaFileDownload className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                                <FaFileDownload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Export CSV
                             </button>
                         )}
@@ -228,7 +228,7 @@ export default function Index({
                 </div>
 
                 {/* KPI Cards Row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="grid grid-cols-2 items-stretch sm:grid-cols-4 gap-4">
                     <StatCard
                         label="Total Fuel Entries"
                         value={kpis.total ?? fuelEntries.length}
@@ -266,7 +266,7 @@ export default function Index({
                                 <select
                                     value={activeCompanyId}
                                     onChange={handleCompanySelect}
-                                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                    className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                                 >
                                     <option value="">-- All Companies --</option>
                                     {companies.map((c) => (
@@ -286,7 +286,7 @@ export default function Index({
                             <select
                                 value={activeProjectId}
                                 onChange={handleProjectSelect}
-                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                             >
                                 <option value="">
                                     {isProjectOwner
@@ -310,7 +310,7 @@ export default function Index({
                             <select
                                 value={statusFilter}
                                 onChange={(e) => handleStatusSelect(e.target.value)}
-                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                             >
                                 <option value="all">All Statuses</option>
                                 <option value="pending">Pending Verification</option>
@@ -327,7 +327,7 @@ export default function Index({
                             <select
                                 value={fuelTypeFilter}
                                 onChange={(e) => handleFuelTypeSelect(e.target.value)}
-                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                className="w-full px-3 py-2 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                             >
                                 <option value="all">All Fuel Types</option>
                                 <option value="Diesel">Diesel</option>
@@ -356,7 +356,7 @@ export default function Index({
                                     onClick={() => handleDateQuickSelect(tab.key)}
                                     className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
                                         dateFilter === tab.key
-                                            ? "bg-purple-600 text-white shadow-xs"
+                                            ? "bg-emerald-600 text-white shadow-xs"
                                             : "bg-slate-100 dark:bg-[#0e1322] text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                                     }`}
                                 >
@@ -373,7 +373,7 @@ export default function Index({
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 placeholder="Search driver, vehicle, project..."
-                                className="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                className="w-full pl-9 pr-4 py-1.5 text-xs rounded-xl bg-slate-50 dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                             />
                         </form>
                     </div>
@@ -423,10 +423,10 @@ export default function Index({
                                                         <img
                                                             src={entry.driver.avatar}
                                                             alt={entry.driver.name}
-                                                            className="w-8 h-8 rounded-full object-cover ring-1 ring-purple-500/20"
+                                                            className="w-8 h-8 rounded-full object-cover ring-1 ring-emerald-500/20"
                                                         />
                                                     ) : (
-                                                        <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 font-bold flex items-center justify-center text-xs">
+                                                        <div className="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 font-bold flex items-center justify-center text-xs">
                                                             {entry.driver?.name?.charAt(0) || "D"}
                                                         </div>
                                                     )}
@@ -446,7 +446,7 @@ export default function Index({
                                                 <div className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[150px]">
                                                     {entry.project?.name || "Unassigned"}
                                                 </div>
-                                                <div className="text-[11px] font-mono text-purple-600 dark:text-purple-400">
+                                                <div className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
                                                     {entry.project?.project_code || "PRJ-GENERAL"}
                                                 </div>
                                             </td>
@@ -502,7 +502,7 @@ export default function Index({
                                                     <button
                                                         type="button"
                                                         onClick={() => openDetailModal(entry)}
-                                                        className="relative group block w-10 h-10 rounded-lg overflow-hidden border border-purple-300 dark:border-purple-800"
+                                                        className="relative group block w-10 h-10 rounded-lg overflow-hidden border border-emerald-300 dark:border-emerald-800"
                                                         title="Click to view full receipt"
                                                     >
                                                         <img
@@ -532,7 +532,7 @@ export default function Index({
                                                     <button
                                                         type="button"
                                                         onClick={() => openDetailModal(entry)}
-                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 transition dark:bg-purple-900/30 dark:hover:bg-purple-900/50 dark:text-purple-300 dark:border-purple-800/60"
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 transition dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800/60"
                                                     >
                                                         <FaEye className="w-3 h-3" />
                                                         <span>View Details</span>

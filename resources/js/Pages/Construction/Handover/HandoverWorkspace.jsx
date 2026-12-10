@@ -65,11 +65,11 @@ export default function HandoverWorkspace({ variant = "super", projects = [], ha
             description="Checklist-driven handover, final sign-off, and project closure workflow."
             variant={variant}
         >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Projects" value={stats.projects} />
-                <StatCard label="Handovers" value={stats.handovers} />
-                <StatCard label="Handed Over" value={stats.handedOver} />
-                <StatCard label="Closed" value={stats.closed} />
+            <div className="grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Projects" value={stats.projects} color="emerald" />
+                <StatCard label="Handovers" value={stats.handovers} color="teal" />
+                <StatCard label="Handed Over" value={stats.handedOver} color="sky" />
+                <StatCard label="Closed" value={stats.closed} color="emerald" />
             </div>
 
             {projects.length === 0 ? (
@@ -150,7 +150,7 @@ export default function HandoverWorkspace({ variant = "super", projects = [], ha
                                                 </a>
                                                 <a
                                                     href={route(`${documentRouteBase}.download`, handover.final_document.id)}
-                                                    className="rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500"
+                                                    className="rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500"
                                                 >
                                                     Download
                                                 </a>
@@ -218,7 +218,7 @@ function ChecklistRow({ routeBase, item }) {
                     error={form.errors.status}
                 />
                 <TextAreaInput label="Notes" value={form.data.notes} onChange={(value) => form.setData("notes", value)} error={form.errors.notes} />
-                <button type="submit" className="rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-500">
+                <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-500">
                     Update
                 </button>
             </div>
@@ -366,7 +366,7 @@ function TextInput({ label, error, value, onChange, type = "text" }) {
                 type={type}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -381,7 +381,7 @@ function TextAreaInput({ label, error, value, onChange }) {
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -409,7 +409,7 @@ function SelectInput({ label, error, value, onChange, options }) {
             <select
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.map((option) => (
                     <option key={`${option.value}-${option.label}`} value={option.value}>
@@ -427,7 +427,7 @@ function PrimaryButton({ processing, label }) {
         <button
             type="submit"
             disabled={processing}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-400"
+            className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-400"
         >
             {processing ? "Saving..." : label}
         </button>

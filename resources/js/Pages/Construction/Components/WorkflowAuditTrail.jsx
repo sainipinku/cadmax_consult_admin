@@ -22,7 +22,7 @@ export default function WorkflowAuditTrail({ logs = [] }) {
     return (
         <div className="space-y-4">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FaClock className="text-indigo-500" />
+                <FaClock className="text-emerald-500" />
                 Workflow Audit Trail & History
             </h3>
             <div className="relative border-l-2 border-slate-200 dark:border-slate-800 ml-3 space-y-6 pl-5">
@@ -39,7 +39,7 @@ export default function WorkflowAuditTrail({ logs = [] }) {
                                         ? "bg-emerald-500"
                                         : isSupervisorSendBack
                                           ? "bg-rose-500"
-                                          : "bg-indigo-600"
+                                          : "bg-emerald-600"
                                 }`}
                             >
                                 {isApproved ? (
@@ -67,7 +67,7 @@ export default function WorkflowAuditTrail({ logs = [] }) {
 
                                 <div className="mt-3 flex flex-col gap-2 text-xs">
                                     <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                                        <FaUser size={11} className="text-indigo-500" />
+                                        <FaUser size={11} className="text-emerald-500" />
                                         <span className="font-semibold">Action By:</span>
                                         <span className="font-medium text-slate-800 dark:text-slate-200">
                                             {log.action_by?.name || "System Admin"}

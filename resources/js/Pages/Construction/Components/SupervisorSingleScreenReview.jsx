@@ -70,12 +70,12 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
     };
 
     return (
-        <div className="space-y-6 rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50 p-6 shadow-sm dark:border-indigo-900/50 dark:from-slate-900 dark:to-slate-950">
+        <div className="space-y-6 rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/40 via-white to-slate-50 p-6 shadow-sm dark:border-emerald-900/50 dark:from-slate-900 dark:to-slate-950">
             {/* Header */}
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b border-indigo-100 dark:border-indigo-950 pb-4">
+            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between border-b border-emerald-100 dark:border-emerald-950 pb-4">
                 <div>
                     <div className="flex items-center gap-2">
-                        <span className="p-2 rounded-lg bg-indigo-600 text-white shadow-sm">
+                        <span className="p-2 rounded-lg bg-emerald-600 text-white shadow-sm">
                             <FaUserCheck size={18} />
                         </span>
                         <h2 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -170,18 +170,18 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                 </div>
 
                 {/* Column 2: Draft Drawing */}
-                <div className="rounded-xl border border-indigo-200/80 bg-white p-4 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900 flex flex-col justify-between">
+                <div className="rounded-xl border border-emerald-200/80 bg-white p-4 shadow-sm dark:border-emerald-900/60 dark:bg-slate-900 flex flex-col justify-between">
                     <div>
-                        <div className="flex items-center justify-between border-b border-indigo-100 dark:border-indigo-950 pb-3">
+                        <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-950 pb-3">
                             <div className="flex items-center gap-2">
-                                <span className="p-1.5 rounded-md bg-indigo-600 text-white">
+                                <span className="p-1.5 rounded-md bg-emerald-600 text-white">
                                     <FaCompassDrafting size={13} />
                                 </span>
                                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                                     2. Draft Drawing & Verification
                                 </h3>
                             </div>
-                            <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-full">
+                            <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full">
                                 Stage 2
                             </span>
                         </div>
@@ -196,7 +196,7 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                                 </div>
                                 <div>
                                     <p className="text-[11px] text-slate-400 font-medium">Drawing No / Rev</p>
-                                    <p className="font-semibold text-indigo-600 dark:text-indigo-400">
+                                    <p className="font-semibold text-emerald-600 dark:text-emerald-400">
                                         {latestRevision.drawing_no || `DWG-${project.project_code}`} (Rev {latestRevision.revision_no || 1})
                                     </p>
                                 </div>
@@ -213,7 +213,7 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                                                 href={dwgUrl}
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                                className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300"
                                             >
                                                 {dwgImg ? <FaImage /> : <FaFileCode />} {dwgImg ? "CAD Image" : "DWG File"}
                                             </a>
@@ -263,7 +263,7 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                             type="button"
                             onClick={() => openReturnModal("send_back_to_draft", "Draft Team")}
                             disabled={project.is_locked}
-                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/60 disabled:opacity-50"
+                            className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60 disabled:opacity-50"
                         >
                             <FaRotateLeft size={11} /> Send Back to Draft Team
                         </button>
@@ -401,7 +401,7 @@ export default function SupervisorSingleScreenReview({ project, submitRoute }) {
                                     value={data.remarks}
                                     onChange={(e) => setData("remarks", e.target.value)}
                                     placeholder={`Specify clearly why this project is being sent back to ${returnModal.targetTitle}...`}
-                                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                                 {errors.remarks && (
                                     <p className="mt-1 text-xs text-rose-500">{errors.remarks}</p>

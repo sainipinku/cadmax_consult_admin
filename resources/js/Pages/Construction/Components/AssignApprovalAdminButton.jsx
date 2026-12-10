@@ -131,7 +131,7 @@ export default function AssignApprovalAdminButton({
                             <select
                                 value={form.data.assignee_key}
                                 onChange={(e) => form.setData("assignee_key", e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-indigo-900"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-emerald-900"
                                 required
                             >
                                 <option value="">-- Choose Admin --</option>
@@ -166,7 +166,7 @@ export default function AssignApprovalAdminButton({
                         <button
                             type="submit"
                             disabled={form.processing || !form.data.assignee_key || adminsList.length === 0}
-                            className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             {form.processing ? "Assigning..." : assignedName ? "Re-assign Admin" : "Assign"}
                         </button>

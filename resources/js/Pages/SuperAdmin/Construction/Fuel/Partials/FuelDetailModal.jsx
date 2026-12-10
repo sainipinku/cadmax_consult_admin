@@ -87,7 +87,7 @@ export default function FuelDetailModal({
                 {/* Modal Header */}
                 <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-[#1e293b] bg-slate-50/70 dark:bg-[#151c33]/70">
                     <div className="flex items-center gap-3">
-                        <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 border border-purple-200 dark:bg-purple-600/20 dark:border-purple-500/30 dark:text-purple-400">
+                        <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-600/20 dark:border-emerald-500/30 dark:text-emerald-400">
                             <FaGasPump className="w-5 h-5" />
                         </div>
                         <div>
@@ -116,7 +116,7 @@ export default function FuelDetailModal({
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* Driver Card */}
                         <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151c33] border border-slate-200 dark:border-[#1e293b]">
-                            <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
+                            <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
                                 <FaUser className="w-3.5 h-3.5" /> Driver / Employee
                             </div>
                             <div className="flex items-center gap-3">
@@ -124,10 +124,10 @@ export default function FuelDetailModal({
                                     <img
                                         src={entry.driver.avatar}
                                         alt={entry.driver.name}
-                                        className="w-10 h-10 rounded-full object-cover ring-2 ring-purple-500/30"
+                                        className="w-10 h-10 rounded-full object-cover ring-2 ring-emerald-500/30"
                                     />
                                 ) : (
-                                    <div className="w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-600 dark:text-purple-300 font-bold flex items-center justify-center text-sm">
+                                    <div className="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-300 font-bold flex items-center justify-center text-sm">
                                         {entry.driver?.name?.charAt(0) || "D"}
                                     </div>
                                 )}
@@ -174,7 +174,7 @@ export default function FuelDetailModal({
                                 <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
                                     {entry.project?.name || "Unassigned"}
                                 </div>
-                                <div className="text-xs font-mono text-purple-600 dark:text-purple-400 font-semibold">
+                                <div className="text-xs font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
                                     {entry.project?.project_code || "PRJ-GENERAL"}
                                 </div>
                                 <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
@@ -185,10 +185,10 @@ export default function FuelDetailModal({
                     </div>
 
                     {/* Fuel & Expense Metrics Row */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-purple-50/50 dark:bg-purple-950/20 border border-purple-200/60 dark:border-purple-800/40">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40">
                         <div>
                             <span className="text-xs text-slate-500 dark:text-slate-400">Fuel Type</span>
-                            <div className="text-base font-bold text-purple-700 dark:text-purple-300">
+                            <div className="text-base font-bold text-emerald-700 dark:text-emerald-300">
                                 {entry.fuel_type}
                             </div>
                         </div>
@@ -255,7 +255,7 @@ export default function FuelDetailModal({
                     <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151c33] border border-slate-200 dark:border-[#1e293b]">
                         <div className="flex items-center justify-between mb-3">
                             <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                                <FaReceipt className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400" />
+                                <FaReceipt className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Fuel Station Receipt Photo
                             </div>
                             {entry.receipt_photo_url && (
@@ -263,7 +263,7 @@ export default function FuelDetailModal({
                                     href={entry.receipt_photo_url}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-xs text-purple-600 hover:text-purple-700 dark:text-purple-400 font-semibold transition"
+                                    className="inline-flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 font-semibold transition"
                                 >
                                     Open Full Size <FaExternalLinkAlt className="w-2.5 h-2.5" />
                                 </a>
@@ -293,10 +293,10 @@ export default function FuelDetailModal({
                     {canVerify && (
                         <form
                             onSubmit={handleVerifySubmit}
-                            className="p-5 rounded-xl bg-purple-50/60 dark:bg-purple-950/20 border border-purple-200/80 dark:border-purple-800/60 space-y-4"
+                            className="p-5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-800/60 space-y-4"
                         >
                             <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                                <FaShieldAlt className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                                <FaShieldAlt className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                                 Review & Verify Fuel Consumption
                             </div>
 
@@ -334,7 +334,7 @@ export default function FuelDetailModal({
                                     onChange={(e) => setAdminRemarks(e.target.value)}
                                     rows={2}
                                     placeholder="Add any validation remarks, pump discrepancy notes, or reason for approval/rejection..."
-                                    className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-white dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-purple-500"
+                                    className="w-full px-3.5 py-2.5 text-xs rounded-xl bg-white dark:bg-[#0e1322] border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
                                 />
                             </div>
 
@@ -349,7 +349,7 @@ export default function FuelDetailModal({
                                 <button
                                     type="submit"
                                     disabled={isSubmitting}
-                                    className="px-5 py-2 text-xs font-bold rounded-xl bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition disabled:opacity-50"
+                                    className="px-5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition disabled:opacity-50"
                                 >
                                     {isSubmitting ? "Saving Verification..." : "Save Verification Status"}
                                 </button>

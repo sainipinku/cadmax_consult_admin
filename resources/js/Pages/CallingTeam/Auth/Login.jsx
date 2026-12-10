@@ -25,7 +25,7 @@ export default function Login() {
 
             <form
                 onSubmit={submit}
-                className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-md dark:bg-[#080626] rounded-lg p-[15px] md:p-6"
+                className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-md dark:bg-slate-900 rounded-lg p-[15px] md:p-6"
             >
                 <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-gray-100 mb-2">
                     Calling Team Portal

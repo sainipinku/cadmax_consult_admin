@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Link, usePage } from "@inertiajs/react";
+import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
@@ -30,9 +32,12 @@ export default function ProjectsIndex({ projects }) {
         ? props.pending_assigned_cad_approvals
         : [];
     const pendingProjectIds = new Set(pendingCadApprovals.map((item) => Number(item.project_id)));
+    const pageRootRef = useRef(null);
+    useDashboardEntranceGsap(pageRootRef, [projects?.length]);
 
     return (
         <ConstructionShell title="My Projects" description="Assigned projects with their current Phase 1 and Phase 2 workflow status." variant="admin">
+            <div ref={pageRootRef} className="space-y-6">
             <PendingCadApprovalAlertBanner
                 approvals={pendingCadApprovals}
                 className="cad-action-blink-border"
@@ -48,21 +53,21 @@ export default function ProjectsIndex({ projects }) {
                     <button
                         type="button"
                         onClick={openNewProjectModal}
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
                     >
                         <FaPlus size={13} />
                         New Project
                     </button>
                 </div>
             )}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Assigned Projects" value={projects.length} />
-                <StatCard label="Budget Approved" value={projects.filter((project) => project.current_stage === "budget_approved").length} />
-                <StatCard label="Survey In Flow" value={projects.filter((project) => ["survey_planned", "survey_in_progress"].includes(project.current_stage)).length} />
-                <StatCard label="Drafting / Approval" value={projects.filter((project) => ["drafting_in_progress", "drawing_approval_pending"].includes(project.current_stage)).length} />
+            <div className="erp-stagger-item grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Assigned Projects" value={projects.length} color="emerald" />
+                <StatCard label="Budget Approved" value={projects.filter((project) => project.current_stage === "budget_approved").length} color="teal" />
+                <StatCard label="Survey In Flow" value={projects.filter((project) => ["survey_planned", "survey_in_progress"].includes(project.current_stage)).length} color="sky" />
+                <StatCard label="Drafting / Approval" value={projects.filter((project) => ["drafting_in_progress", "drawing_approval_pending"].includes(project.current_stage)).length} color="amber" />
             </div>
 
-            <SectionCard title="Assigned Project Register" description="Open a project to see budgets, team, survey, drafting, and approval details.">
+            <SectionCard title="Assigned Project Register" description="Open a project to see budgets, team, survey, drafting, and approval details." className="erp-stagger-item">
                 {projects.length ? (
                     <div className="overflow-x-auto">
                         <table className="min-w-full text-left text-sm">
@@ -96,7 +101,7 @@ export default function ProjectsIndex({ projects }) {
                                         <td className="py-3 text-slate-600 dark:text-slate-300">{project.client?.name || "-"}</td>
                                         <td className="py-3"><StatusBadge value={project.current_stage} /></td>
                                         <td className="py-3">
-                                            <Link href={route("admin.construction.projects.show", project.id)} className="text-sm font-medium text-indigo-600">Open workflow</Link>
+                                            <Link href={route("admin.construction.projects.show", project.id)} className="text-sm font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400">Open workflow</Link>
                                         </td>
                                     </tr>
                                     );
@@ -108,6 +113,7 @@ export default function ProjectsIndex({ projects }) {
                     <EmptyState title="No assigned projects." description="Project assignments will appear here once Phase 1 team assignment is done." />
                 )}
             </SectionCard>
+            </div>
         </ConstructionShell>
     );
 }

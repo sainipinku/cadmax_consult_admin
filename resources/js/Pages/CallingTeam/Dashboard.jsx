@@ -62,7 +62,7 @@ function StatusBadge({ status }) {
 
 function CandidateCard({ application, onOpen }) {
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-[#080626]">
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <div className="space-y-4 p-5">
                 <div className="flex items-start justify-between gap-4">
                     <div>
@@ -326,7 +326,7 @@ export default function Dashboard({
                                 className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium ${
                                     selectedStatus === filter.key
                                         ? "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200"
-                                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#080626] dark:text-slate-300 dark:hover:bg-slate-900"
+                                        : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                                 }`}
                             >
                                 <span>{filter.label}</span>
@@ -337,7 +337,7 @@ export default function Dashboard({
                         ))}
                     </div>
 
-                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-[#080626]">
+                    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
                         <input
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
@@ -347,11 +347,11 @@ export default function Dashboard({
                     </div>
 
                     {loading ? (
-                        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 dark:border-slate-700 dark:bg-[#080626]">
+                        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 dark:border-slate-700 dark:bg-slate-900">
                             <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-blue-600" />
                         </div>
                     ) : applications.length === 0 ? (
-                        <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-[#080626]">
+                        <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-900">
                             <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
                                 No assigned candidates found
                             </h3>
@@ -372,7 +372,7 @@ export default function Dashboard({
                     )}
 
                     {!loading && pagination.last_page > 1 && (
-                        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-[#080626]">
+                        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900">
                             <p className="text-sm text-slate-600 dark:text-slate-300">
                                 Page {pagination.current_page} of {pagination.last_page}
                             </p>
@@ -399,7 +399,7 @@ export default function Dashboard({
 
             {showModal && selectedApplication && (
                 <div className="fixed inset-0 z-50 overflow-y-auto bg-black/50 px-4 py-10">
-                    <div className="mx-auto max-w-5xl rounded-3xl bg-white shadow-xl dark:bg-[#080626]">
+                    <div className="mx-auto max-w-5xl rounded-3xl bg-white shadow-xl dark:bg-slate-900">
                         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5 dark:border-slate-700">
                             <div>
                                 <h2 className="text-xl font-semibold text-slate-900 dark:text-white">

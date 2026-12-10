@@ -14,7 +14,7 @@ export default function ProjectShow({ project, activityLog }) {
         >
             <WorkflowTracker currentStage={project.current_stage} />
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-5">
                 <StatCard label="Team Members" value={project.team_members?.length || 0} />
                 <StatCard label="Execution Tasks" value={project.execution_tasks?.length || 0} />
                 <StatCard label="DPR Records" value={project.daily_progress_reports?.length || 0} />

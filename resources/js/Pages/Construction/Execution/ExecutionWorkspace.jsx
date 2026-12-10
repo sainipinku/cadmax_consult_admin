@@ -269,12 +269,12 @@ export default function ExecutionWorkspace({
             description="Batch 1 execution planning, task allocation, DPR capture, and attendance review in one project-linked workspace."
             variant={variant}
         >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <StatCard label="Execution Plans" value={stats.plans} />
-                <StatCard label="Execution Tasks" value={stats.tasks} />
-                <StatCard label="Active Tasks" value={stats.activeTasks} hint="Planned, in progress, or blocked" />
-                <StatCard label="Pending DPR Reviews" value={stats.pendingReports} />
-                <StatCard label="Pending Attendance" value={stats.pendingAttendance} />
+            <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <StatCard label="Execution Plans" value={stats.plans} color="emerald" />
+                <StatCard label="Execution Tasks" value={stats.tasks} color="teal" />
+                <StatCard label="Active Tasks" value={stats.activeTasks} hint="Planned, in progress, or blocked" color="sky" />
+                <StatCard label="Pending DPR Reviews" value={stats.pendingReports} color="amber" />
+                <StatCard label="Pending Attendance" value={stats.pendingAttendance} color="emerald" />
             </div>
 
             <div className="grid gap-6 xl:grid-cols-2">
@@ -755,7 +755,7 @@ export default function ExecutionWorkspace({
                                             </a>
                                             <a
                                                 href={route(`${documentRouteBase}.download`, report.supporting_document.id)}
-                                                className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                                                className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
                                             >
                                                 Download
                                             </a>
@@ -905,7 +905,7 @@ export default function ExecutionWorkspace({
                         <button
                             type="submit"
                             disabled={editTaskForm.processing}
-                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editTaskForm.processing ? "Updating..." : "Update Execution Task"}
                         </button>
@@ -937,7 +937,7 @@ export default function ExecutionWorkspace({
                         <button
                             type="submit"
                             disabled={editPlanForm.processing}
-                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editPlanForm.processing ? "Updating..." : "Update Execution Plan"}
                         </button>
@@ -1030,7 +1030,7 @@ function PrimaryButton({ children, disabled = false }) {
         <button
             type="submit"
             disabled={disabled}
-            className="rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
             {children}
         </button>
@@ -1067,7 +1067,7 @@ function TextInput({ label, error, onChange, ...props }) {
             <input
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1081,7 +1081,7 @@ function TextAreaInput({ label, error, onChange, ...props }) {
             <textarea
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1101,7 +1101,7 @@ function SelectInput({ label, error, value, onChange, options }) {
                         {selectedBadges.map((badge, idx) => (
                             <span
                                 key={idx}
-                                className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-700/10 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-400/30"
+                                className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30"
                             >
                                 {badge}
                             </span>
@@ -1112,7 +1112,7 @@ function SelectInput({ label, error, value, onChange, options }) {
             <select
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.length ? null : <option value="">No options available</option>}
                 {options.map((option) => (

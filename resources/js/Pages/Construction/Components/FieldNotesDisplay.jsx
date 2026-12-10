@@ -85,7 +85,7 @@ export default function FieldNotesDisplay({ notes, compact = false, hideRemarks 
             key: "sketch_markup",
             label: "Sketches & Markups",
             badge: "Sketch / Markup",
-            badgeColor: "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800",
+            badgeColor: "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:border-teal-800",
             files: Array.isArray(categorized_files?.sketch_markup) ? categorized_files.sketch_markup : [],
         },
         {
@@ -147,7 +147,7 @@ export default function FieldNotesDisplay({ notes, compact = false, hideRemarks 
 
                     {/* Checklist Counter */}
                     {checklist_summary && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                             <span>☑</span>
                             <span>
                                 Checklists: {checklist_summary.completed}/{checklist_summary.total}
@@ -313,7 +313,7 @@ export default function FieldNotesDisplay({ notes, compact = false, hideRemarks 
                                 return (
                                     <div
                                         key={`${group.key}-${fIdx}`}
-                                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 shadow-2xs hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-950"
+                                        className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2 shadow-2xs hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-950"
                                     >
                                         <div className="flex items-center gap-2 min-w-0">
                                             <span className="text-base select-none">{getFileIcon(ext)}</span>
@@ -337,7 +337,7 @@ export default function FieldNotesDisplay({ notes, compact = false, hideRemarks 
                                             href={safeHref}
                                             target="_blank"
                                             rel="noreferrer noopener"
-                                            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                                            className="shrink-0 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                                             title="View / Download File"
                                         >
                                             <span>Open</span>

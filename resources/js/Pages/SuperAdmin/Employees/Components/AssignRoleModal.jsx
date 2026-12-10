@@ -112,7 +112,7 @@ export default function AssignRoleModal({
     return (
         <>
             <Modal show={isOpen} onClose={onClose} maxWidth="lg" topCloseButton={true} handleTopClose={onClose}>
-                <div className="p-4 md:p-6 dark:bg-[#080626]">
+                <div className="p-4 md:p-6 dark:bg-slate-900">
                     <div className="mb-4">
                         <h2 className="text-xl font-bold dark:text-white text-gray-900">
                             Assign Roles & Update Photo

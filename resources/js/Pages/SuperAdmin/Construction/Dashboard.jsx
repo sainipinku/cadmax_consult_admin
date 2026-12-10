@@ -32,10 +32,11 @@ import {
     FaHandshake,
     FaFlagCheckered,
 } from "react-icons/fa";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useRef } from "react";
+import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 
 const projectStatusFlow = [
-    { value: "planning", label: "Planning", color: "indigo", icon: FaLayerGroup, description: "Project setup, budgeting, team assignment" },
+    { value: "planning", label: "Planning", color: "teal", icon: FaLayerGroup, description: "Project setup, budgeting, team assignment" },
     { value: "survey", label: "Survey", color: "sky", icon: FaSearch, description: "Site survey, measurement & GPS verification" },
     { value: "finishing", label: "Finishing", color: "fuchsia", icon: FaRulerCombined, description: "Plaster, paint, flooring, fixtures" },
     { value: "handover", label: "Handover", color: "rose", icon: FaHandshake, description: "Final inspection, documents & handover" },
@@ -115,6 +116,9 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
             ? Math.min(100, Math.round((attendance.presentToday / Math.max(employees.active, 1)) * 100))
             : 0;
 
+    const pageRootRef = useRef(null);
+    useDashboardEntranceGsap(pageRootRef, [selected_company_id, recentProjects?.length]);
+
     return (
         <ConstructionShell
             title="ERP Dashboard"
@@ -142,7 +146,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                     { preserveState: true, preserveScroll: true }
                                 );
                             }}
-                            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 shadow-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                            className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 shadow-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
                         >
                             <option value="">All Companies</option>
                             {companies.map((c) => (
@@ -165,7 +169,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                         <button
                             type="button"
                             onClick={openNewProjectModal}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
                         >
                             <FaPlus size={13} />
                             Create Project
@@ -174,19 +178,19 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                 </div>
             </div>
 
-            <div className="space-y-8">
+            <div ref={pageRootRef} className="space-y-8">
                 <PendingCadApprovalAlertBanner
                     approvals={pendingCadApprovals}
                     className="cad-action-blink-border"
                 />
                 <SectionGroupHeader title="Projects" subtitle="Live portfolio health across every construction stage" href={route("super.construction.projects.index")} hrefLabel="View Projects" />
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="erp-stagger-item grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <StatCard
                         label="Total Projects"
                         value={projects.total}
                         hint="All-time registered projects"
                         icon={FaProjectDiagram}
-                        color="indigo"
+                        color="teal"
                         onClick={() => (window.location.href = route("super.construction.projects.index"))}
                     />
                     <StatCard
@@ -213,13 +217,13 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                 </div>
 
                 <SectionGroupHeader title="Workforce & Field Team" subtitle="Employees and on-ground manpower" />
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-2">
+                <div className="erp-stagger-item grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-2">
                     <StatCard
                         label="Total Employees"
                         value={employees.total}
                         hint="Registered in employee master"
                         icon={FaUsers}
-                        color="violet"
+                        color="teal"
                     />
                     <StatCard
                         label="Active Employees"
@@ -233,7 +237,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                 </div>
 
                 <SectionGroupHeader title="Fleet, Equipment & Clients" subtitle="Physical assets and customer base overview" />
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <div className="erp-stagger-item grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <StatCard
                         label="Vehicles"
                         value={vehicles.total}
@@ -264,14 +268,14 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                     />
                 </div>
 
-                <div className="grid gap-6 xl:grid-cols-2">
+                <div className="erp-stagger-item grid gap-6 xl:grid-cols-2">
                     <SectionCard
                         title="Attendance Summary"
                         description="Field workforce presence and GPS-verified attendance."
                         actions={
                             <Link
                                 href={route("super.construction.execution.index")}
-                                className="text-[13px] font-medium text-indigo-600 hover:text-indigo-500"
+                                className="text-[13px] font-medium text-emerald-600 hover:text-emerald-500"
                             >
                                 Review Attendance →
                             </Link>
@@ -334,7 +338,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                 />
                                 <MiniRow
                                     icon={FaCalendarCheck}
-                                    color="indigo"
+                                    color="teal"
                                     label="This Month"
                                     value={attendance.thisMonth}
                                     subtitle="Total attendance entries"
@@ -349,7 +353,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                         actions={
                             <Link
                                 href={route("super.construction.vehicles.index")}
-                                className="text-[13px] font-medium text-indigo-600 hover:text-indigo-500"
+                                className="text-[13px] font-medium text-emerald-600 hover:text-emerald-500"
                             >
                                 Open Fleet →
                             </Link>
@@ -399,7 +403,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                         <p className="text-[10px] text-slate-500 dark:text-slate-400">In Use</p>
                                     </div>
                                     <div className="rounded-xl bg-white/80 dark:bg-slate-900/60 p-3 text-center">
-                                        <FaCogs className="mx-auto text-violet-600 dark:text-violet-400 mb-1" size={16} />
+                                        <FaCogs className="mx-auto text-teal-600 dark:text-teal-400 mb-1" size={16} />
                                         <p className="text-base font-bold text-slate-900 dark:text-white">{equipment.allocated}</p>
                                         <p className="text-[10px] text-slate-500 dark:text-slate-400">Equip. Alloc</p>
                                     </div>
@@ -454,13 +458,13 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                     value={statusQuery}
                                     onChange={(e) => setStatusQuery(e.target.value)}
                                     placeholder="Search projects…"
-                                    className="rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-indigo-700 dark:focus:ring-indigo-900 w-56"
+                                    className="rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-emerald-700 dark:focus:ring-emerald-900 w-56"
                                 />
                             </div>
                             <select
                                 value={projectFilter}
                                 onChange={(e) => setProjectFilter(e.target.value)}
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-indigo-700 dark:focus:ring-indigo-900"
+                                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[13px] text-slate-700 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-emerald-700 dark:focus:ring-emerald-900"
                             >
                                 <option value="all">All Stages</option>
                                 {projectStatusFlow.map((st) => (
@@ -473,7 +477,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                 <button
                                     type="button"
                                     onClick={openNewProjectModal}
-                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-indigo-500"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-3 py-2 text-[13px] font-medium text-white hover:bg-emerald-500"
                                 >
                                     <FaPlus size={12} />
                                     New Project
@@ -494,21 +498,20 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                     key={st.value}
                                     onClick={() => setProjectFilter(projectFilter === st.value ? "all" : st.value)}
                                     className={`text-left rounded-2xl border p-4 transition-all duration-200 ${projectFilter === st.value
-                                            ? "border-indigo-500 bg-indigo-50 shadow-md shadow-indigo-100 dark:border-indigo-500 dark:bg-indigo-950/60 dark:shadow-none"
+                                            ? "border-emerald-500 bg-emerald-50 shadow-md shadow-emerald-100 dark:border-emerald-500 dark:bg-emerald-950/60 dark:shadow-none"
                                             : "border-slate-200 bg-white hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                                         }`}
                                 >
                                     <div className="flex items-start justify-between gap-2">
                                         <div
                                             className={`w-9 h-9 rounded-lg flex items-center justify-center text-white ${{
-                                                    indigo: "bg-indigo-600",
+                                                    teal: "bg-teal-600",
                                                     sky: "bg-sky-600",
                                                     amber: "bg-amber-500",
-                                                    violet: "bg-violet-600",
                                                     fuchsia: "bg-fuchsia-600",
                                                     rose: "bg-rose-600",
                                                     emerald: "bg-emerald-600",
-                                                }[st.color] || "bg-indigo-600"
+                                                }[st.color] || "bg-emerald-600"
                                                 }`}
                                         >
                                             <Icon size={16} />
@@ -548,7 +551,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                                 <td className="px-4 py-3">
                                                     <Link
                                                         href={route("super.construction.projects.show", project.id)}
-                                                        className="font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400"
+                                                        className="font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400"
                                                     >
                                                         {project.name}
                                                     </Link>
@@ -575,7 +578,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                                             label="View"
                                                             icon={FaEye}
                                                             href={route("super.construction.projects.show", project.id)}
-                                                            color="indigo"
+                                                            color="emerald"
                                                         />
                                                         <ActionButton
                                                             label="Edit"
@@ -629,26 +632,24 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                     const st = projectStatusFlow.find((s) => s.value === project.current_stage);
                                     const StageIcon = st ? st.icon : FaProjectDiagram;
                                     const colorMap = {
-                                        indigo: "#4f46e5",
+                                        teal: "#0d9488",
                                         sky: "#0284c7",
                                         amber: "#d97706",
-                                        violet: "#7c3aed",
                                         fuchsia: "#c026d3",
                                         rose: "#e11d48",
                                         emerald: "#059669",
                                     };
-                                    const dotColor = st ? colorMap[st.color] : colorMap.indigo;
+                                    const dotColor = st ? colorMap[st.color] : colorMap.emerald;
                                     const pillClass = st
                                         ? {
-                                            indigo: "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300",
+                                            teal: "bg-teal-100 text-teal-700 dark:bg-teal-950 dark:text-teal-300",
                                             sky: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
                                             amber: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-                                            violet: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
                                             fuchsia: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-950 dark:text-fuchsia-300",
                                             rose: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
                                             emerald: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
                                         }[st.color]
-                                        : "bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300";
+                                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300";
                                     return (
                                         <div
                                             key={project.id}
@@ -664,7 +665,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                                                 <div className="flex items-center gap-2 flex-wrap">
                                                     <Link
                                                         href={route("super.construction.projects.show", project.id)}
-                                                        className="font-semibold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400 truncate"
+                                                        className="font-semibold text-slate-900 hover:text-emerald-600 dark:text-white dark:hover:text-emerald-400 truncate"
                                                     >
                                                         {project.name}
                                                     </Link>
@@ -751,7 +752,7 @@ function SectionGroupHeader({ title, subtitle, href, hrefLabel }) {
                 ) : null}
             </div>
             {href && hrefLabel ? (
-                <Link href={href} className="text-[12px] font-semibold text-indigo-600 hover:text-indigo-500 whitespace-nowrap">
+                <Link href={href} className="text-[12px] font-semibold text-emerald-600 hover:text-emerald-500 whitespace-nowrap">
                     {hrefLabel} →
                 </Link>
             ) : null}
@@ -765,14 +766,13 @@ function MiniRow({ icon, color, label, value, subtitle }) {
         <div className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 dark:border-slate-800">
             <div
                 className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 text-white ${{
-                        indigo: "bg-indigo-600",
+                        teal: "bg-teal-600",
                         sky: "bg-sky-600",
                         amber: "bg-amber-500",
-                        violet: "bg-violet-600",
                         fuchsia: "bg-fuchsia-600",
                         rose: "bg-rose-600",
                         emerald: "bg-emerald-600",
-                    }[color] || "bg-indigo-600"
+                    }[color] || "bg-emerald-600"
                     }`}
             >
                 <Icon size={15} />
@@ -788,16 +788,15 @@ function MiniRow({ icon, color, label, value, subtitle }) {
     );
 }
 
-function ActionButton({ label, icon, color = "indigo", href, onClick }) {
+function ActionButton({ label, icon, color = "emerald", href, onClick }) {
     const Icon = icon;
     const colors = {
-        indigo: "text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/60",
+        emerald: "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/60",
         sky: "text-sky-600 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/60",
         rose: "text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/60",
-        emerald: "text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/60",
         amber: "text-amber-600 hover:bg-amber-50 dark:text-amber-400 dark:hover:bg-amber-950/60",
     };
-    const cls = `inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${colors[color] || colors.indigo}`;
+    const cls = `inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${colors[color] || colors.emerald}`;
     if (href) {
         return (
             <Link href={href} title={label} className={cls}>

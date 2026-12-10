@@ -100,7 +100,7 @@ export default function SurveySubmissionPanel({
                         </div>
 
                         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/50">
-                            <FaRulerCombined className="mx-auto text-indigo-500 mb-1" size={20} />
+                            <FaRulerCombined className="mx-auto text-emerald-500 mb-1" size={20} />
                             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Sketches & Reference</span>
                             <span className="text-[10px] text-slate-400">Hand markups & notes</span>
                         </div>

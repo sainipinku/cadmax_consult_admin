@@ -4,7 +4,7 @@ export default function UserDropdown({ open }) {
     if (!open) return null;
 
     return (
-        <div className="absolute right-0 z-50 mt-2 w-52 rounded border border-slate-200 bg-white shadow dark:border-slate-700 dark:bg-[#080626]">
+        <div className="absolute right-0 z-50 mt-2 w-52 rounded border border-slate-200 bg-white shadow dark:border-slate-700 dark:bg-slate-900">
             <ul className="py-1">
                 <li>
                     <NavLink

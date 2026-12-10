@@ -4,6 +4,7 @@ import NavLink from "@/Components/NavLink";
 import { useAlerts } from "@/Components/Alerts";
 import { Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
+import { useInitialDarkMode } from "@/lib/useInitialDarkMode";
 import { Toaster } from "react-hot-toast";
 import { FaBell, FaSun } from "react-icons/fa";
 import Sidebar from "./Sidebar";
@@ -24,12 +25,7 @@ export default function AuthenticatedLayout({ children }) {
     const { flash, errors, messages } = page;
     const { successAlert, errorAlert, warningAlert, infoAlert } = useAlerts();
 
-    const [darkMode, setDarkMode] = useState(
-        () =>
-            localStorage.theme === "dark" ||
-            (!("theme" in localStorage) &&
-                window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
+    const [darkMode, setDarkMode] = useInitialDarkMode();
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [bellOpen, setBellOpen] = useState(false);
@@ -65,17 +61,6 @@ export default function AuthenticatedLayout({ children }) {
             });
         }
     }, [errors, flash, messages]);
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
 
     useEffect(() => {
         const handleClickOutside = (event) => {

@@ -635,7 +635,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
             <section className="space-y-4">
                 <div className="flex items-center justify-end">
                     <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                        <CalendarDays className="h-4 w-4 text-indigo-500" />
+                        <CalendarDays className="h-4 w-4 text-emerald-500" />
                         <select
                             aria-label="Chart date range"
                             value={periodMonths}
@@ -649,8 +649,8 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                     </label>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                    <BillingMetricCard label="Total Projects" value={stats.projects} icon={FolderKanban} color="violet" />
+                <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+                    <BillingMetricCard label="Total Projects" value={stats.projects} icon={FolderKanban} color="emerald" />
                     <BillingMetricCard label="Registered Clients" value={stats.clients} icon={UsersRound} color="sky" />
                     <BillingMetricCard label="Execution Tasks" value={`${stats.completedTasks} / ${stats.totalTasks}`} icon={CheckCircle2} color="emerald" />
                     <BillingMetricCard
@@ -664,10 +664,10 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                     <BillingMetricCard label="Outstanding Rate" value={formatPercentage(stats.outstanding, stats.totalBilled)} hint="of billed value" icon={Scale} color="blue" />
                 </div>
 
-                <div className="grid gap-3 xl:grid-cols-3">
-                    <ChartCard title="Monthly Billing Share" icon={Percent} accent="violet">
+                <div className="grid items-stretch gap-3 xl:grid-cols-3">
+                    <ChartCard title="Monthly Billing Share" icon={Percent} accent="emerald">
                         <BillingBarChart data={billingChartData} />
-                        <ChartLegend items={[{ label: "Billed share", color: "#6d36e8" }, { label: "Received share", color: "#3b82f6" }]} />
+                        <ChartLegend items={[{ label: "Billed share", color: "#059669" }, { label: "Received share", color: "#0d9488" }]} />
                     </ChartCard>
 
                     <ChartCard title="Project-wise Billing" icon={FolderKanban} accent="blue">
@@ -676,7 +676,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                 data={projectBillingChartData.map((project, index) => ({
                                     name: project.name,
                                     value: project.sharePercent,
-                                    color: ["#6d36e8", "#3b82f6", "#14b8a6", "#f59e0b", "#a78bfa"][index % 5],
+                                    color: ["#059669", "#0d9488", "#3b82f6", "#f59e0b", "#10b981"][index % 5],
                                 }))}
                                 centerValue={projectBillingChartData.some((project) => project.billed > 0) ? "100%" : "—"}
                                 centerLabel="of billed value"
@@ -684,7 +684,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                             <div className="min-w-0 flex-1 space-y-2">
                                 {projectBillingChartData.slice(0, 4).map((project, index) => (
                                     <div key={`${project.name}-${index}`} className="flex items-center gap-2 text-[10px]">
-                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ["#6d36e8", "#3b82f6", "#14b8a6", "#f59e0b", "#a78bfa"][index % 5] }} />
+                                        <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: ["#059669", "#0d9488", "#3b82f6", "#f59e0b", "#10b981"][index % 5] }} />
                                         <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{project.name}</span>
                                         <span className="shrink-0 font-semibold text-slate-700 dark:text-slate-200">{formatPercentage(project.sharePercent, 100)}</span>
                                     </div>
@@ -723,15 +723,15 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                         onClick={() => setActiveTab("directory")}
                         className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                             activeTab === "directory"
-                                ? "bg-indigo-600 text-white shadow-sm"
-                                : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                                ? "bg-emerald-600 text-white shadow-sm"
+                                : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                         }`}
                     >
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                         </svg>
                         Projects & Clients Directory
-                        <span className={`ml-1.5 rounded-full px-2 py-0.5 text-xs ${activeTab === "directory" ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"}`}>
+                        <span className={`ml-1.5 rounded-full px-2 py-0.5 text-xs ${activeTab === "directory" ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"}`}>
                             {projects.length}
                         </span>
                     </button>
@@ -740,13 +740,13 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                         onClick={() => setActiveTab("invoices")}
                         className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                             activeTab === "invoices"
-                                ? "bg-indigo-600 text-white shadow-sm"
-                                : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                                ? "bg-emerald-600 text-white shadow-sm"
+                                : "bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                         }`}
                     >
                         <FileText className="h-4 w-4" />
                         Invoices & Payments Manager
-                        <span className={`ml-1.5 rounded-full px-2 py-0.5 text-xs ${activeTab === "invoices" ? "bg-indigo-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"}`}>
+                        <span className={`ml-1.5 rounded-full px-2 py-0.5 text-xs ${activeTab === "invoices" ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"}`}>
                             {invoices.length}
                         </span>
                     </button>
@@ -782,18 +782,18 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                     setCurrentPage(1);
                                 }}
                                 placeholder="Search by project, client, khasra no, phone..."
-                                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                         </label>
-                        <select aria-label="Filter by project" value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                        <select aria-label="Filter by project" value={projectFilter} onChange={(event) => setProjectFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                             <option value="all">All Projects</option>
                             {projects.map((project) => <option key={project.id} value={String(project.id)}>{project.project_code} • {project.name}</option>)}
                         </select>
-                        <select aria-label="Filter by client" value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                        <select aria-label="Filter by client" value={clientFilter} onChange={(event) => setClientFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                             <option value="all">All Clients</option>
                             {clientOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
                         </select>
-                        <select aria-label="Filter by payment status" value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
+                        <select aria-label="Filter by payment status" value={paymentStatusFilter} onChange={(event) => setPaymentStatusFilter(event.target.value)} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-700 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200">
                             <option value="all">All Status</option>
                             <option value="paid">Paid</option>
                             <option value="pending">Pending</option>
@@ -804,7 +804,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                 setAppliedFilters({ project: projectFilter, client: clientFilter, paymentStatus: paymentStatusFilter });
                                 setCurrentPage(1);
                             }}
-                            className="rounded-lg bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                            className="rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
                         >
                             Apply Filter
                         </button>
@@ -837,7 +837,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-                                    <thead className="bg-indigo-50/70 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+                                    <thead className="bg-emerald-50/70 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-950 dark:text-slate-400">
                                         <tr>
                                             <th className="px-3 py-3">#</th>
                                             <th className="px-3 py-3">Project Details</th>
@@ -867,7 +867,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                                             <div className="min-w-0">
                                                                 <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">{project.name}</p>
                                                                 <p className="mt-0.5 text-[10px] text-slate-500">{project.location_name || project.project_address || project.project_code}</p>
-                                                                <span className="mt-1 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[9px] font-semibold capitalize text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">{project.current_stage || "Planning"}</span>
+                                                                <span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-semibold capitalize text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">{project.current_stage || "Planning"}</span>
                                                             </div>
                                                         </div>
                                                     </td>
@@ -904,7 +904,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                                         <button
                                                             type="button"
                                                             onClick={() => setSelectedProject(project)}
-                                                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+                                                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
                                                         >
                                                             <Eye className="h-3 w-3" />
                                                             View Details
@@ -921,7 +921,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                             <span>Showing {filteredProjects.length ? (currentPage - 1) * pageSize + 1 : 0} to {Math.min(currentPage * pageSize, filteredProjects.length)} of {filteredProjects.length} projects</span>
                             <div className="flex items-center gap-2">
                                 <button type="button" aria-label="Previous page" disabled={currentPage <= 1} onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} className="rounded-md border border-slate-200 p-1 disabled:opacity-40 dark:border-slate-700"><ChevronLeft className="h-3.5 w-3.5" /></button>
-                                <span className="rounded-md bg-indigo-600 px-2 py-1 font-semibold text-white">{currentPage}</span>
+                                <span className="rounded-md bg-emerald-600 px-2 py-1 font-semibold text-white">{currentPage}</span>
                                 <button type="button" aria-label="Next page" disabled={currentPage >= pageCount} onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))} className="rounded-md border border-slate-200 p-1 disabled:opacity-40 dark:border-slate-700"><ChevronRight className="h-3.5 w-3.5" /></button>
                                 <label className="ml-1 inline-flex items-center gap-1.5">
                                     Show:
@@ -1236,7 +1236,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                         {/* Modal Header */}
                         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-800">
                             <div className="flex items-center gap-3">
-                                <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-sm font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                                <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-sm font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                     {selectedProject.project_code}
                                 </span>
                                 <div>
@@ -1278,7 +1278,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                 {/* Client Info Card */}
                                 <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-900/40">
                                     <div className="flex items-center gap-2 border-b border-slate-200/60 pb-2.5 dark:border-slate-800">
-                                        <svg className="h-4 w-4 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <svg className="h-4 w-4 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                         </svg>
                                         <h4 className="text-sm font-bold text-slate-900 dark:text-white">Client Information</h4>
@@ -1413,7 +1413,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                     <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
                                         <h4 className="text-sm font-bold text-slate-900 dark:text-white">Checklist Execution Status</h4>
                                         <span className="sr-only">Checklist Progress</span>
-                                        <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                             {selectedProject.checklist_counts?.progress_percent || 0}% Done
                                         </span>
                                     </div>
@@ -1422,9 +1422,9 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                             <p className="text-xs text-slate-500">Checklists</p>
                                             <p className="text-base font-bold text-slate-900 dark:text-white">{selectedProject.checklist_counts?.total ?? 0}</p>
                                         </div>
-                                        <div className="rounded-xl bg-indigo-50 p-2.5 dark:bg-indigo-950/40">
-                                            <p className="text-xs text-indigo-700 dark:text-indigo-300">Completed</p>
-                                            <p className="text-base font-bold text-indigo-600 dark:text-indigo-400">{selectedProject.checklist_counts?.completed ?? 0}</p>
+                                        <div className="rounded-xl bg-emerald-50 p-2.5 dark:bg-emerald-950/40">
+                                            <p className="text-xs text-emerald-700 dark:text-emerald-300">Completed</p>
+                                            <p className="text-base font-bold text-emerald-600 dark:text-emerald-400">{selectedProject.checklist_counts?.completed ?? 0}</p>
                                         </div>
                                         <div className="rounded-xl bg-slate-100 p-2.5 dark:bg-slate-800">
                                             <p className="text-xs text-slate-600 dark:text-slate-400">Remaining</p>
@@ -1434,7 +1434,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                                     <div className="mt-3">
                                         <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                             <div
-                                                className="h-full bg-indigo-500 transition-all duration-300"
+                                                className="h-full bg-emerald-500 transition-all duration-300"
                                                 style={{ width: `${selectedProject.checklist_counts?.progress_percent || 0}%` }}
                                             />
                                         </div>
@@ -1567,7 +1567,7 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
                         <button
                             type="submit"
                             disabled={editInvoiceForm.processing}
-                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editInvoiceForm.processing ? "Updating..." : "Update Draft Invoice"}
                         </button>
@@ -1768,7 +1768,6 @@ export default function BillingWorkspace({ variant = "super", projects = [], raw
 
 function BillingMetricCard({ label, value, icon: Icon, color, hint }) {
     const colorClasses = {
-        violet: "bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300",
         sky: "bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-300",
         emerald: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300",
         orange: "bg-orange-50 text-orange-600 dark:bg-orange-950/40 dark:text-orange-300",
@@ -1777,7 +1776,7 @@ function BillingMetricCard({ label, value, icon: Icon, color, hint }) {
     };
 
     return (
-        <div className="relative min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="relative flex h-full flex-col justify-center min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div className="flex items-start gap-2.5">
                 <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${colorClasses[color]}`}><Icon className="h-4 w-4" /></span>
                 <div className="min-w-0">
@@ -1786,14 +1785,14 @@ function BillingMetricCard({ label, value, icon: Icon, color, hint }) {
                     <p className="mt-1 text-[9px] text-slate-400">{hint || "Current total"}</p>
                 </div>
             </div>
-            <div className="absolute -bottom-2 right-0 h-7 w-16 rounded-tl-full bg-gradient-to-t from-indigo-100/70 to-transparent dark:from-indigo-950/50" />
+            <div className="absolute -bottom-2 right-0 h-7 w-16 rounded-tl-full bg-gradient-to-t from-emerald-100/70 to-transparent dark:from-emerald-950/50" />
         </div>
     );
 }
 
 function ChartCard({ title, icon: Icon, accent, children }) {
     const accentClasses = {
-        violet: "bg-violet-100 text-violet-600 dark:bg-violet-950/50 dark:text-violet-300",
+        teal: "bg-teal-100 text-teal-600 dark:bg-teal-950/50 dark:text-teal-300",
         blue: "bg-blue-100 text-blue-600 dark:bg-blue-950/50 dark:text-blue-300",
         emerald: "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300",
     };
@@ -1952,7 +1951,7 @@ function TextInput({ label, error, value, onChange, type = "text" }) {
                 type={type}
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1967,7 +1966,7 @@ function TextAreaInput({ label, error, value, onChange }) {
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 rows={3}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1981,7 +1980,7 @@ function SelectInput({ label, error, value, onChange, options }) {
             <select
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.map((option) => (
                     <option key={`${option.value}-${option.label}`} value={option.value}>
@@ -2086,7 +2085,7 @@ function PrimaryButton({ processing, label }) {
         <button
             type="submit"
             disabled={processing}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-400"
+            className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-400"
         >
             {processing ? "Saving..." : label}
         </button>

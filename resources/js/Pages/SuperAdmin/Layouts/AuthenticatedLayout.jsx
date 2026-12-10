@@ -4,11 +4,13 @@ import NavLink from "@/Components/NavLink";
 import ResponsiveNavLink from "@/Components/ResponsiveNavLink";
 import { Link, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
+import { useInitialDarkMode } from "@/lib/useInitialDarkMode";
 import { Toaster } from "react-hot-toast";
 import { IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa6";
 import { FaBell, FaProjectDiagram, FaCity, FaFileInvoiceDollar } from "react-icons/fa";
 import { IoSettings } from "react-icons/io5";
+import { GiHamburgerMenu } from "react-icons/gi";
 import { SettingsProvider } from "@/Components/SettingsProvider";
 import Sidebar from "./Sidebar";
 import EmulationBanner from "@/Components/EmulationBanner";
@@ -138,23 +140,7 @@ export default function AuthenticatedLayout({ header, children }) {
         }
     }, [messages, flash, errors]);
 
-    const [darkMode, setDarkMode] = useState(
-        () =>
-            localStorage.theme == "dark" ||
-            (!("theme" in localStorage) &&
-                window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
+    const [darkMode, setDarkMode] = useInitialDarkMode();
 
     // Dropdown
     const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -410,69 +396,36 @@ export default function AuthenticatedLayout({ header, children }) {
                                     <div className="flex items-center gap-4 min-w-0 flex-1">
                                         <button
                                             onClick={toggleSidebar}
-                                            className="flex items-center justify-center bg-white dark:bg-[#61CC681A] w-[40px] h-[40px] border-[1px] border-[#0000001A] dark:border-[#61CC681A] rounded-[8px] transition text-[currentColor] dark:text-[currentColor] focus:outline-none hover:bg-gray-100 dark:hover:bg-[#61CC6820]"
+                                            className="flex shrink-0 items-center justify-center bg-white dark:bg-[#61CC681A] w-[40px] h-[40px] border-[1px] border-[#0000001A] dark:border-[#61CC681A] rounded-[10px] transition text-[currentColor] dark:text-[currentColor] focus:outline-none hover:bg-gray-50 dark:hover:bg-[#61CC6820]"
                                             aria-label="Toggle sidebar"
                                         >
-                                            {sidebarOpen ? (
-                                                <svg
-                                                    className="w-6 h-6"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    viewBox="0 0 24 24"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                >
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        strokeWidth={2}
-                                                        d="M6 18L18 6M6 6l12 12"
-                                                    />
-                                                </svg>
-                                            ) : (
-                                                <svg
-                                                    className="w-6 h-6"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    viewBox="0 0 24 24"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                >
-                                                    <path
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        strokeWidth={2}
-                                                        d="M4 6h16M4 12h16M4 18h16"
-                                                    />
-                                                </svg>
-                                            )}
+                                            <GiHamburgerMenu size={20} />
                                         </button>
 
-                                        {!sidebarOpen && (
-                                            <div className="shrink-0 items-center hidden sm:flex">
-                                                <Link href={route("super.dashboard")}>
-                                                    <ApplicationLogo
-                                                        props={settings}
-                                                        className="block w-auto"
-                                                    />
-                                                </Link>
+                                        <div className="shrink-0 items-center hidden sm:flex">
+                                            <Link href={route("super.dashboard")}>
+                                                <ApplicationLogo
+                                                    props={settings}
+                                                    className="block w-auto h-8 fill-current"
+                                                />
+                                            </Link>
+                                        </div>
+
+                                        {quickPills.length > 0 && (
+                                            <div className="hidden lg:flex items-center gap-2 ml-2 border-l border-gray-200 dark:border-slate-700 pl-4 min-w-0">
+                                                {quickPills.map((pill, idx) => (
+                                                    <QuickPill
+                                                        key={idx}
+                                                        href={pill.href}
+                                                        active={pill.active}
+                                                        icon={pill.icon}
+                                                    >
+                                                        {pill.label}
+                                                    </QuickPill>
+                                                ))}
                                             </div>
                                         )}
                                     </div>
-
-                                    {/* MIDDLE SECTION: QuickPills */}
-                                    {quickPills.length > 0 && (
-                                        <div className="hidden lg:flex items-center gap-2 mx-2 border-l border-gray-200 dark:border-gray-700 pl-4 min-w-0">
-                                            {quickPills.map((pill, idx) => (
-                                                <QuickPill
-                                                    key={idx}
-                                                    href={pill.href}
-                                                    active={pill.active}
-                                                    icon={pill.icon}
-                                                >
-                                                    {pill.label}
-                                                </QuickPill>
-                                            ))}
-                                        </div>
-                                    )}
 
                                     {/* RIGHT SECTION: Actions + EmulationBanner + Avatar */}
                                     <div className="flex items-center gap-2 shrink-0">
@@ -482,7 +435,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                 <button
                                                     type="button"
                                                     onClick={openNewProjectModal}
-                                                    className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 transition"
+                                                    className="inline-flex items-center gap-2 rounded-[10px] bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 transition"
                                                 >
                                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
                                                     New Project
@@ -514,7 +467,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                             e.stopPropagation();
                                                             markAllRead();
                                                         }}
-                                                        className="text-xs text-blue-600 hover:underline"
+                                                        className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline"
                                                     >
                                                         Mark all read
                                                     </button>
@@ -577,7 +530,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                         {notificationText(n)}
                                                                     </div>
                                                                     {n.status === "unread" && !n.viewed_at && (
-                                                                        <span className="mt-[6px] w-2 h-2 rounded-full bg-blue-600" />
+                                                                        <span className="mt-[6px] w-2 h-2 rounded-full bg-emerald-600" />
                                                                     )}
                                                                 </div>
                                                                 <div className="text-xs text-gray-500">
@@ -626,7 +579,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                         !dropdownOpen
                                                     );
                                                 }}
-                                                className="w-[40px] h-[40px] rounded-full bg-none p-0 focus:outline-none overflow-hidden border-2 border-indigo-100 dark:border-indigo-900 hover:border-indigo-300 dark:hover:border-indigo-700 transition shrink-0"
+                                                className="w-[40px] h-[40px] rounded-full bg-none p-0 focus:outline-none overflow-hidden border-2 border-emerald-100 dark:border-emerald-900 hover:border-emerald-300 dark:hover:border-emerald-700 transition shrink-0"
                                             >
                                                 <img
                                                     src={
@@ -646,12 +599,12 @@ export default function AuthenticatedLayout({ header, children }) {
 
                                             {dropdownOpen && (
                                                 <div
-                                                    className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 overflow-hidden"
+                                                    className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
                                                     onClick={(e) =>
                                                         e.stopPropagation()
                                                     }
                                                 >
-                                                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-slate-800 dark:to-slate-800">
+                                                    <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-slate-800 dark:to-slate-800">
                                                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
                                                             {user?.auth?.user?.name || "Super Admin"}
                                                         </p>
@@ -745,7 +698,7 @@ export default function AuthenticatedLayout({ header, children }) {
                         className={
                             route().current("super.location_tracking")
                                 ? "h-[100dvh] overflow-hidden pt-[72px]"
-                                : "pt-[72px] px-1 pb-8 sm:px-2 lg:px-3"
+                                : "pt-[72px] px-3 sm:px-6 lg:px-8 pb-8"
                         }
                     >
                         {children}
@@ -778,7 +731,7 @@ function FlowNavLink({ href, active, children }) {
     return (
         <NavLink
             className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${active
-                    ? "bg-blue-600 text-white shadow-md"
+                    ? "bg-emerald-600 text-white shadow-md"
                     : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                 }`}
             href={href}
@@ -794,7 +747,7 @@ function QuickPill({ href, active, icon, children }) {
         <Link
             href={href}
             className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-medium transition-all duration-200 ${active
-                    ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 ring-1 ring-indigo-200 dark:ring-indigo-800"
+                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 ring-1 ring-emerald-200 dark:ring-emerald-800"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
                 }`}
         >

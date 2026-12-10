@@ -226,7 +226,7 @@ export default function Register() {
             <div className="w-full max-w-lg mx-auto">
                 <form
                     onSubmit={submit}
-                    className="bg-white dark:bg-[#080626] shadow-xl dark:shadow-2xl rounded-2xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700"
+                    className="bg-white dark:bg-slate-900 shadow-xl dark:shadow-2xl rounded-2xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700"
                 >
                     <div className="text-center mb-8">
                         <h1 className="text-3xl font-extrabold text-[#1e3a8a] dark:text-blue-400 mb-2 tracking-tight">
@@ -592,7 +592,7 @@ function PendingStatusScreen({ successData, form, phoneDigits, onCheckAnother, o
         <GuestLayout>
             <Head title="Registration Submitted | TrackMySurvey" />
             <div className="w-full max-w-lg mx-auto">
-                <div className="bg-white dark:bg-[#080626] shadow-xl rounded-2xl p-8 sm:p-10 border border-gray-100 dark:border-gray-700 text-center">
+                <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-8 sm:p-10 border border-gray-100 dark:border-gray-700 text-center">
                     <div className="mx-auto w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-amber-100 to-yellow-200 dark:from-amber-900/40 dark:to-yellow-900/30 flex items-center justify-center mb-6 shadow-lg">
                         <FaClock className="text-amber-500" size={42} />
                     </div>
@@ -659,7 +659,7 @@ function StatusCheckScreen({ phone, setPhone, onCheck, isChecking, result, onBac
         <GuestLayout>
             <Head title="Check Approval Status | TrackMySurvey" />
             <div className="w-full max-w-lg mx-auto">
-                <div className="bg-white dark:bg-[#080626] shadow-xl rounded-2xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700">
+                <div className="bg-white dark:bg-slate-900 shadow-xl rounded-2xl p-6 sm:p-8 border border-gray-100 dark:border-gray-700">
                     <button
                         onClick={onBack}
                         className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 mb-5 transition-colors"

@@ -313,7 +313,7 @@ export default function UserProfile() {
 
                     {isImageEditorOpen && (
                         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-                            <div className="relative w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#080626]">
+                            <div className="relative w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-slate-900">
                                 <button
                                     type="button"
                                     onClick={() => setIsImageEditorOpen(false)}
@@ -415,7 +415,7 @@ export default function UserProfile() {
                         </div>
                     )}
 
-                    <div className="mt-6 overflow-hidden rounded-[15px] bg-white shadow-md dark:bg-[#080626]">
+                    <div className="mt-6 overflow-hidden rounded-[15px] bg-white shadow-md dark:bg-slate-900">
                         <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
                             <h3 className="text-lg font-semibold text-gray-800 dark:text-white">
                                 Account Information
@@ -522,7 +522,7 @@ export default function UserProfile() {
 
                 {isModalOpen && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-                        <div className="relative w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#080626]">
+                        <div className="relative w-full max-w-md overflow-hidden rounded-xl bg-white shadow-xl dark:bg-slate-900">
                             <button
                                 type="button"
                                 onClick={() => setIsModalOpen(false)}

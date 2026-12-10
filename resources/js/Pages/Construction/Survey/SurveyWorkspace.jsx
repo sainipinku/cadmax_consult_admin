@@ -338,35 +338,41 @@ export default function SurveyWorkspace({
             description="Plan assigned survey work, manage documents, monitor field execution, and complete submission reviews."
             variant={variant}
         >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
+            <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <StatCard
                     label="Survey Plans"
                     value={stats.totalPlans}
+                    color="emerald"
                 />
 
                 <StatCard
                     label="Planned"
                     value={stats.planned}
+                    color="sky"
                 />
 
                 <StatCard
                     label="In Progress"
                     value={stats.inProgress}
+                    color="teal"
                 />
 
                 <StatCard
                     label="Pending Review"
                     value={stats.pendingReview}
+                    color="amber"
                 />
 
                 <StatCard
                     label="Revision Asked"
                     value={stats.revisionRequested}
+                    color="rose"
                 />
 
                 <StatCard
                     label="Approved"
                     value={stats.approved}
+                    color="emerald"
                 />
             </div>
 
@@ -476,7 +482,7 @@ export default function SurveyWorkspace({
                                     || !planForm.data
                                         .project_id
                                 }
-                                className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="w-full rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {planForm.processing
                                     ? "Creating..."
@@ -1034,7 +1040,7 @@ export default function SurveyWorkspace({
                                     ),
                                 )
                             }
-                            className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:font-medium file:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:file:bg-indigo-950 dark:file:text-indigo-200"
+                            className="block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-2 file:font-medium file:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:file:bg-emerald-950 dark:file:text-emerald-200"
                         />
 
                         <p className="mt-2 text-xs text-slate-500">
@@ -1151,7 +1157,7 @@ function PlanDocuments({
                 >
                     <div className="flex min-w-0 items-center gap-3">
                         <FileText
-                            className="h-4 w-4 shrink-0 text-indigo-500"
+                            className="h-4 w-4 shrink-0 text-emerald-500"
                             aria-hidden="true"
                         />
 
@@ -1192,7 +1198,7 @@ function PlanDocuments({
                                         `${documentRouteBase}.download`,
                                         document.id,
                                     )}
-                                    className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-indigo-500"
+                                    className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500"
                                 >
                                     Download
                                 </a>
@@ -1299,7 +1305,7 @@ function SubmissionReviewCard({
                         <p className="text-base font-semibold text-slate-900 dark:text-white">
                             {submission.project?.name || "Survey Task Submission"}
                         </p>
-                        <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                        <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                             Day {visit?.day_number || 1}
                         </span>
                     </div>
@@ -1488,7 +1494,7 @@ function SubmissionReviewCard({
                                         href={file.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-indigo-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-indigo-400"
+                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-emerald-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-emerald-400"
                                     >
                                         <span className="truncate max-w-[130px]">{file.name}</span>
                                         <span className="text-[10px] text-slate-400">{file.size}</span>
@@ -1512,7 +1518,7 @@ function SubmissionReviewCard({
                                         href={file.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-indigo-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-indigo-400"
+                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-emerald-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-emerald-400"
                                     >
                                         <span className="truncate max-w-[130px]">{file.name}</span>
                                         <span className="text-[10px] text-slate-400">{file.size}</span>
@@ -1536,7 +1542,7 @@ function SubmissionReviewCard({
                                         href={file.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-indigo-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-indigo-400"
+                                        className="flex items-center justify-between rounded-lg bg-white p-2 text-xs font-medium text-emerald-600 shadow-xs hover:underline dark:bg-slate-950 dark:text-emerald-400"
                                     >
                                         <span className="truncate max-w-[130px]">{file.name}</span>
                                         <span className="text-[10px] text-slate-400">{file.size}</span>
@@ -1553,8 +1559,8 @@ function SubmissionReviewCard({
 
             {/* Plan Documents (existing) */}
             {planDocuments.length ? (
-                <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 dark:border-indigo-900 dark:bg-indigo-950/20">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
                         Survey Plan Attached Documents
                     </p>
 
@@ -1868,7 +1874,7 @@ function DocumentLinks({
                     `${documentRouteBase}.download`,
                     document.id,
                 )}
-                className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
             >
                 Download
             </a>
@@ -2080,7 +2086,7 @@ function ActionButton({
             onClick={onClick}
             className={
                 primary
-                    ? "inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-indigo-500"
+                    ? "inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-500"
                     : "inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             }
         >
@@ -2117,7 +2123,7 @@ function ModalActions({
                 disabled={
                     processing || disabled
                 }
-                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
                 {processing
                     ? processingLabel

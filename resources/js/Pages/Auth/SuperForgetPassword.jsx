@@ -91,7 +91,7 @@ export default function SuperForgetPassword({ status }) {
             )}
 
             {submitted ? (
-                <div className="w-full max-w-md mx-auto bg-white shadow-md dark:bg-[#080626] rounded-lg p-6 text-center">
+                <div className="w-full max-w-md mx-auto bg-white shadow-md dark:bg-slate-900 rounded-lg p-6 text-center">
                     <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">
                         Check Your Email
                     </h2>
@@ -108,7 +108,7 @@ export default function SuperForgetPassword({ status }) {
             ) : (
                 <form
                     onSubmit={submit}
-                    className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-md dark:bg-[#080626] rounded-lg p-[15px] md:p-6"
+                    className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-md dark:bg-slate-900 rounded-lg p-[15px] md:p-6"
                 >
                     <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-gray-100 mb-6">
                         Forgot Your Password?

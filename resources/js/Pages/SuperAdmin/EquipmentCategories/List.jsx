@@ -350,7 +350,7 @@ export default function List({ categories, filters }) {
 
             {/* View Modal */}
             <Modal show={isViewOpen} onClose={handleCloseView} maxWidth="lg" topCloseButton={true} handleTopClose={handleCloseView}>
-                <div className="p-2 md:p-4 dark:bg-[#080626]">
+                <div className="p-2 md:p-4 dark:bg-slate-900">
                     <h2 className="text-xl font-bold mb-6 dark:text-white">Category Details</h2>
                     {viewCategory && (
                         <div className="space-y-4">
@@ -387,7 +387,7 @@ export default function List({ categories, filters }) {
 
             {/* Add/Edit Modal */}
             <Modal show={isOpen} onClose={handleClose} maxWidth="lg" topCloseButton={true} handleTopClose={handleClose}>
-                <div className="p-2 md:p-4 dark:bg-[#080626]">
+                <div className="p-2 md:p-4 dark:bg-slate-900">
                     <h2 className="text-xl font-bold mb-6 dark:text-white">
                         {currentCategory ? "Edit Equipment Category" : "Add Equipment Category"}
                     </h2>
