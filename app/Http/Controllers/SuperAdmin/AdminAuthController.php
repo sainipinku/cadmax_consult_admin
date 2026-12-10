@@ -176,7 +176,7 @@ class AdminAuthController extends Controller
 
         return match ((int) $roleId) {
             9, 3 => redirect()->route('admin.dashboard'),
-            5 => redirect()->route('member.construction.dashboard', ['role' => 'draft_person']),
+            5 => redirect()->route('member.construction.projects.index'),
             1 => redirect()->route('super.construction.dashboard'),
             default => redirect()->intended('/'),
         };

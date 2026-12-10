@@ -125,14 +125,14 @@ class DraftPersonLoginRedirectFeatureTest extends TestCase
             'password' => 'secret123',
         ]);
 
-        $response->assertRedirect(route('member.construction.dashboard', ['role' => 'draft_person']));
+        $response->assertRedirect(route('member.construction.projects.index'));
         $this->followRedirects($response)->assertOk();
 
-        // Revisiting /super/login or /login while authenticated stays on the role dashboard
+        // Revisiting /super/login or /login while authenticated stays on the assigned projects page
         $this->get(route('super.login'))
-            ->assertRedirect(route('member.construction.dashboard', ['role' => 'draft_person']));
+            ->assertRedirect(route('member.construction.projects.index'));
         $this->get(route('login'))
-            ->assertRedirect(route('member.construction.dashboard', ['role' => 'draft_person']));
+            ->assertRedirect(route('member.construction.projects.index'));
     }
 
     public function test_dual_admin_and_draft_person_login_prioritizes_admin_dashboard(): void
@@ -156,7 +156,7 @@ class DraftPersonLoginRedirectFeatureTest extends TestCase
             'password' => 'secret123',
         ]);
 
-        $response->assertRedirect(route('member.construction.dashboard', ['role' => 'draft_person']));
+        $response->assertRedirect(route('member.construction.projects.index'));
         Auth::guard('admin')->user()->refresh();
         $this->followRedirects($response)->assertOk();
     }

@@ -15,7 +15,7 @@ class DraftPersonLoginDashboardRedirectUnitTest extends TestCase
 
         $resolver = app(MemberRoleRedirectResolver::class);
 
-        // 1. Draft Man (slug: draft_person) goes to member construction dashboard with role=draft_person
+        // 1. Draft Man (slug: draft_person) goes directly to member assigned projects page
         $draftMember = new Member([
             'name' => 'Draft User',
             'slug' => 'draft-user',
@@ -26,12 +26,13 @@ class DraftPersonLoginDashboardRedirectUnitTest extends TestCase
         $draftResult = $resolver->resolveForMember($draftMember, 5);
         $this->assertSame('draft_person', $draftResult['active_role']);
         $this->assertSame(
-            route('member.construction.dashboard', ['role' => 'draft_person']),
+            route('member.construction.projects.index'),
             $draftResult['url']
         );
         $this->assertStringNotContainsString('/super/construction/drafting', $draftResult['url']);
+        $this->assertStringNotContainsString('/member/construction/dashboard', $draftResult['url']);
 
-        // 2. Alias 'draft_man' also maps cleanly to role=draft_person dashboard
+        // 2. Alias 'draft_man' also maps cleanly to member assigned projects page
         $draftAliasMember = new Member([
             'name' => 'Draft Alias',
             'slug' => 'draft-alias',
@@ -42,7 +43,7 @@ class DraftPersonLoginDashboardRedirectUnitTest extends TestCase
         $aliasResult = $resolver->resolveForMember($draftAliasMember, 5);
         $this->assertSame('draft_person', $aliasResult['active_role']);
         $this->assertSame(
-            route('member.construction.dashboard', ['role' => 'draft_person']),
+            route('member.construction.projects.index'),
             $aliasResult['url']
         );
 
@@ -79,11 +80,19 @@ class DraftPersonLoginDashboardRedirectUnitTest extends TestCase
         $homeCtrl = file_get_contents(app_path('Http/Controllers/HomeController.php'));
         $redirectMiddleware = file_get_contents(app_path('Http/Middleware/RedirectIfAuthenticated.php'));
 
+        $emulationCtrl = file_get_contents(app_path('Http/Controllers/EmulationController.php'));
+        $emulationSvc = file_get_contents(app_path('Services/EmulationService.php'));
+        $memberCtrl = file_get_contents(app_path('Http/Controllers/Member/ConstructionController.php'));
+
         $this->assertStringNotContainsString(
             "route('super.construction.drafting.index')",
             $adminAuth,
             'AdminAuthController must never redirect Draft Person logins directly to /super/construction/drafting.'
         );
+        $this->assertStringContainsString("route('member.construction.projects.index')", $adminAuth);
+        $this->assertStringContainsString("route('member.construction.projects.index')", $emulationCtrl);
+        $this->assertStringContainsString("route('member.construction.projects.index')", $emulationSvc);
+        $this->assertStringContainsString('resolveSafeWebContext', $memberCtrl);
         $this->assertStringContainsString('MemberRoleRedirectResolver', $adminAuth);
         $this->assertStringContainsString('MemberRoleRedirectResolver', $homeCtrl);
         $this->assertStringContainsString('MemberRoleRedirectResolver', $redirectMiddleware);

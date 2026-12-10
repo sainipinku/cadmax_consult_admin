@@ -163,7 +163,7 @@ class MemberRoleRedirectResolver
             'surveyor' => route('member.construction.dashboard', ['role' => 'surveyor']),
             'site_employee' => route('member.construction.execution.index'),
             'vehicle_driver' => route('member.construction.vehicles.index'),
-            'draft_person' => route('member.construction.dashboard', ['role' => 'draft_person']),
+            'draft_person' => route('member.construction.projects.index'),
             'admin', 'project_admin', 'super_admin' => route('admin.dashboard'),
             'member' => $defaultRouteName ? route($defaultRouteName) : route('member.construction.dashboard', ['role' => 'member']),
             default => route('member.construction.dashboard', ['role' => $normalizedSlug]),

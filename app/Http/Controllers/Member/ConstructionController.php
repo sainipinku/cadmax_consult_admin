@@ -40,11 +40,43 @@ class ConstructionController extends Controller
         $actor = $this->constructionActor();
         abort_unless($actor, 403);
 
+        $context = $this->resolveSafeWebContext($actor, $request, $contextService);
+
+        return Inertia::render('Member/Construction/Dashboard', [
+            ...$this->serializeContext($context),
+            'dashboard' => $this->dashboardData($actor, $context),
+        ]);
+    }
+
+    public function projects(Request $request, ConstructionMemberContextService $contextService): Response
+    {
+        /** @var Member|null $actor */
+        $actor = $this->constructionActor();
+        abort_unless($actor, 403);
+
+        $context = $this->resolveSafeWebContext($actor, $request, $contextService);
+
+        return Inertia::render('Member/Construction/Projects/Index', [
+            ...$this->serializeContext($context),
+            'projects' => $context['projects']->load(['company', 'client', 'latestBudget']),
+        ]);
+    }
+
+    /**
+     * Resolve web role/project context safely for both global and project-scoped members.
+     *
+     * @return array<string, mixed>
+     */
+    private function resolveSafeWebContext(
+        Member $actor,
+        Request $request,
+        ConstructionMemberContextService $contextService
+    ): array {
         $requestedRole = $this->requestedRole($request);
         $requestedProjectId = $request->integer('project') ?: null;
 
         try {
-            $context = $contextService->getWebContext(
+            return $contextService->getWebContext(
                 $actor,
                 $requestedRole,
                 $requestedProjectId
@@ -65,51 +97,28 @@ class ConstructionController extends Controller
                 ->first();
 
             if ($matchingProjectAssignment?->role) {
-                $context = $contextService->getWebContext(
+                return $contextService->getWebContext(
                     $actor,
                     $matchingProjectAssignment->role->slug,
                     (int) $matchingProjectAssignment->project_id
                 );
-            } else {
-                $canonicalRequested = $resolver->normalizeRoleToken($requestedRole);
-                $heldAliases = array_filter(array_map(
-                    fn ($item) => $resolver->normalizeRoleToken($item),
-                    array_merge(
-                        is_array($actor->assigned_roles ?? null) ? $actor->assigned_roles : [],
-                        is_array($actor->roles ?? null) ? $actor->roles : []
-                    )
-                ));
-
-                if ($canonicalRequested !== null && in_array($canonicalRequested, $heldAliases, true)) {
-                    $context = $contextService->getWebContext($actor, null, null);
-                } else {
-                    throw $e;
-                }
             }
+
+            $canonicalRequested = $resolver->normalizeRoleToken($requestedRole);
+            $heldAliases = array_filter(array_map(
+                fn ($item) => $resolver->normalizeRoleToken($item),
+                array_merge(
+                    is_array($actor->assigned_roles ?? null) ? $actor->assigned_roles : [],
+                    is_array($actor->roles ?? null) ? $actor->roles : []
+                )
+            ));
+
+            if ($canonicalRequested !== null && in_array($canonicalRequested, $heldAliases, true)) {
+                return $contextService->getWebContext($actor, null, null);
+            }
+
+            throw $e;
         }
-
-        return Inertia::render('Member/Construction/Dashboard', [
-            ...$this->serializeContext($context),
-            'dashboard' => $this->dashboardData($actor, $context),
-        ]);
-    }
-
-    public function projects(Request $request, ConstructionMemberContextService $contextService): Response
-    {
-        /** @var Member|null $actor */
-        $actor = $this->constructionActor();
-        abort_unless($actor, 403);
-
-        $context = $contextService->getWebContext(
-            $actor,
-            $this->requestedRole($request),
-            $request->integer('project') ?: null
-        );
-
-        return Inertia::render('Member/Construction/Projects/Index', [
-            ...$this->serializeContext($context),
-            'projects' => $context['projects']->load(['company', 'client', 'latestBudget']),
-        ]);
     }
 
     public function showProject(
