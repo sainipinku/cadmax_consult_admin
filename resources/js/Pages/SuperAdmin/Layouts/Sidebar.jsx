@@ -15,7 +15,6 @@ import {
     FaRoute,
     FaTools,
     FaMoneyBillWave,
-    FaChevronRight,
     FaShieldAlt,
     FaMapMarkerAlt,
     FaHistory,
@@ -343,27 +342,77 @@ export default function Sidebar({ isOpen, onClose }) {
             )}
 
             <aside
-                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-2xl shadow-slate-900/10 transition-transform duration-300 ease-in-out dark:bg-[#03011C] dark:text-white dark:shadow-black/40 ${
+                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${
                     isOpen ? "translate-x-0" : "-translate-x-full"
                 }`}
             >
                 {/* ── Brand Header ─────────────────────────────── */}
-                <SidebarBrandLogo
-                    subtitle={
-                        isProjectOwner
-                            ? "Project Owner"
-                            : (isSuperAdmin
-                                ? "Super Admin"
-                                : (roleDisplayName || (isAdminUser ? "Admin ERP" : "Employee Workspace")))
-                    }
-                    companyName={companyName && !isEmployeeView ? companyName : null}
-                />
+                <SidebarBrandLogo onClose={onClose} />
+
+                {/* ── Workspace & User Profile Header (Draft Person parity) ── */}
+                <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
+                            {isProjectOwner
+                                ? "Project Owner Workspace"
+                                : isSuperAdmin
+                                  ? "Super Admin Workspace"
+                                  : roleDisplayName
+                                    ? `${roleDisplayName} Workspace`
+                                    : isAdminUser
+                                      ? "Admin ERP Workspace"
+                                      : "Employee Workspace"}
+                        </p>
+                        {companyName && !isEmployeeView ? (
+                            <span
+                                className="max-w-[110px] truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                title={companyName}
+                            >
+                                {companyName}
+                            </span>
+                        ) : null}
+                    </div>
+                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+                        Portfolio operations, team governance, projects and field tracking.
+                    </p>
+                    {user?.name ? (
+                        <div className="mt-3 flex items-center gap-2.5">
+                            <div className="relative shrink-0">
+                                <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-emerald-200 bg-emerald-100 text-sm font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                    {user.profile_photo_url ? (
+                                        <img
+                                            src={user.profile_photo_url}
+                                            alt={user.name}
+                                            className="h-full w-full object-cover"
+                                            onError={(e) => {
+                                                e.currentTarget.src = "/images/profileimg.png";
+                                            }}
+                                        />
+                                    ) : (
+                                        (user.name || "U").charAt(0).toUpperCase()
+                                    )}
+                                </span>
+                                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                    {user.name}
+                                </p>
+                                {user.email ? (
+                                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                        {user.email}
+                                    </p>
+                                ) : null}
+                            </div>
+                        </div>
+                    ) : null}
+                </div>
 
                 {/* ── Current Project ──────────────────────────── */}
                 {currentProject && (
-                    <div className="border-b border-gray-200/80 px-5 py-3 dark:border-[#5146e64a]">
-                        <div className="rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 p-3 dark:from-[#5146E61A] dark:to-[#5146E60D]">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-300">
+                    <div className="shrink-0 border-b border-gray-200/80 px-4 py-3 dark:border-emerald-500/20">
+                        <div className="rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 p-3 dark:from-emerald-500/15 dark:to-teal-500/10">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-300">
                                 Active Project
                             </p>
                             <p className="mt-1 truncate text-[13px] font-semibold text-slate-900 dark:text-white">
@@ -374,7 +423,7 @@ export default function Sidebar({ isOpen, onClose }) {
                                     {currentProject.project_code}
                                 </span>
                                 {currentProject.current_stage ? (
-                                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                                         {stageLabels[currentProject.current_stage] || currentProject.current_stage}
                                     </span>
                                 ) : null}
@@ -391,10 +440,10 @@ export default function Sidebar({ isOpen, onClose }) {
                 )}
 
                 {/* ── Scrollable Navigation ────────────────────── */}
-                <nav className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sidebar-scroll">
+                <nav className="flex-1 overflow-y-auto overflow-x-hidden px-[10px] py-[12px] sidebar-scroll">
                     {visibleNavigation.map((group) => (
-                        <div key={group.section} className="mb-5 last:mb-0">
-                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
+                        <div key={group.section} className="mb-4 last:mb-0">
+                            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500">
                                 {group.section}
                             </p>
                             <div className="space-y-1">
@@ -408,39 +457,15 @@ export default function Sidebar({ isOpen, onClose }) {
                                         <Link
                                             key={item.label}
                                             href={item.href}
-                                            className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-medium transition-all duration-200 ${
+                                            className={`flex items-center gap-3 rounded-xl px-[12px] py-[11px] text-[14px] font-medium transition-all duration-200 ${
                                                 isActive
-                                                    ? "bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-600/25"
-                                                    : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-300 dark:hover:bg-[#5146E61A] dark:hover:text-indigo-300"
+                                                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                                                    : "text-[#52525B] hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-emerald-300"
                                             }`}
                                         >
-                                            {/* Active indicator bar */}
-                                            {isActive && (
-                                                <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-white/90" />
-                                            )}
-
-                                            <span
-                                                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
-                                                    isActive
-                                                        ? "bg-white/15 text-white"
-                                                        : "bg-slate-100 text-slate-500 group-hover:bg-indigo-100 group-hover:text-indigo-600 dark:bg-[#5146E61A] dark:text-slate-400 dark:group-hover:bg-[#5146E633] dark:group-hover:text-indigo-300"
-                                                }`}
-                                            >
-                                                <Icon size={14} />
-                                            </span>
-
-                                            <span className="flex-1 truncate">
-                                                {item.label}
-                                            </span>
-
-                                            <FaChevronRight
-                                                size={10}
-                                                className={`shrink-0 transition-all duration-200 ${
-                                                    isActive
-                                                        ? "translate-x-0 opacity-100"
-                                                        : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100"
-                                                }`}
-                                            />
+                                            <Icon className="w-[17px] h-[17px] shrink-0" />
+                                            <span className="flex-1 truncate">{item.label}</span>
+                                            {isActive && <span className="ml-auto w-1.5 h-6 rounded-full bg-white/80" />}
                                         </Link>
                                     );
                                 })}
@@ -449,31 +474,14 @@ export default function Sidebar({ isOpen, onClose }) {
                     ))}
                 </nav>
 
-                {/* ── Footer / User Card ───────────────────────── */}
-                <div className="shrink-0 border-t border-gray-200/80 p-3 dark:border-[#5146e64a]">
-                    <div className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-indigo-50 to-violet-50 p-3 dark:from-[#5146E61A] dark:to-[#5146E60D]">
-                        <div className="relative shrink-0">
-                            <img
-                                src={
-                                    user?.profile_photo_url ||
-                                    "/images/profileimg.png"
-                                }
-                                alt="User"
-                                className="h-9 w-9 rounded-full border-2 border-white object-cover shadow-sm dark:border-[#5146E6]"
-                                onError={(e) => {
-                                    e.currentTarget.src = "/images/profileimg.png";
-                                }}
-                            />
-                            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-[#03011C]" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">
-                                {user?.name || "Super Admin"}
-                            </p>
-                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                {user?.email || "admin@cadmax.in"}
-                            </p>
-                        </div>
+                {/* ── Bottom Emerald Summary Card ──────────────── */}
+                <div className="shrink-0 mt-auto px-4 pt-2 pb-5">
+                    <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 text-white shadow-md">
+                        <p className="text-[10px] uppercase tracking-wider opacity-80">Control Tower</p>
+                        <p className="mt-1 text-sm font-semibold">Portfolio &amp; Governance</p>
+                        <p className="mt-2 text-[11px] opacity-80 leading-relaxed">
+                            Companies → Projects → Billing → Closure
+                        </p>
                     </div>
                 </div>
             </aside>
@@ -487,15 +495,15 @@ export default function Sidebar({ isOpen, onClose }) {
                     background: transparent;
                 }
                 .sidebar-scroll::-webkit-scrollbar-thumb {
-                    background: rgba(81, 70, 230, 0.3);
+                    background: rgba(5, 150, 105, 0.3);
                     border-radius: 9999px;
                 }
                 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-                    background: rgba(81, 70, 230, 0.5);
+                    background: rgba(5, 150, 105, 0.5);
                 }
                 .sidebar-scroll {
                     scrollbar-width: thin;
-                    scrollbar-color: rgba(81, 70, 230, 0.3) transparent;
+                    scrollbar-color: rgba(5, 150, 105, 0.3) transparent;
                 }
             `}</style>
         </>

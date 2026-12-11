@@ -75,30 +75,30 @@ body[data-scroll-locked]{padding-right:15px !important;/* instead of --removed-b
 .custom-scrollbar::-webkit-scrollbar-thumb{background-color:#E5E7EB;border-radius:10px;}
 .custom-scrollbar::-webkit-scrollbar-thumb:hover{background:#a0a0a0;}
 }
-.custome-border{border:1px solid rgba(81,70,230,1)}
-.dark-border{border:1px solid rgba(81,70,230,1);}
+.custome-border{border:1px solid rgba(5,150,105,1)}
+.dark-border{border:1px solid rgba(5,150,105,1);}
 @layer components{
-.bluebtbg{@apply bg-[#5146E6] dark:bg-[#5146E6]}
+.bluebtbg{@apply bg-emerald-600 dark:bg-emerald-600}
 table{border-collapse:separate;border-spacing:0;}
-table tr th{@apply bg-[#5146e617] dark:bg-[#5246E6] text-black dark:text-white uppercase font-[400] text-[16px] border-t-[1px] border-b-[1px] border-[#5146e617] whitespace-nowrap}
+table tr th{@apply bg-emerald-50/80 dark:bg-emerald-950/70 text-black dark:text-white uppercase font-[400] text-[16px] border-t-[1px] border-b-[1px] border-emerald-200/70 dark:border-emerald-800/50 whitespace-nowrap}
 table tr th:first-child{@apply rounded-l-[8px] border-l-[1px]}
 table tr th:last-child{@apply rounded-r-[8px] border-r-[1px]}
-table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d] whitespace-nowrap}
-.navbg{@apply bg-[#fff] dark:bg-[#080626]}
-.mainbg{@apply bg-[#F6F7FA] dark:bg-[#03011C]}
-.memberbg{@apply bg-[#fff] dark:bg-[#03011C]}
-.tablebxbg{@apply bg-[#F6F7FA] dark:bg-[#080626]}
-.borderbx{@apply border-[#5146E64D] dark:border-[#5146E6]}
-.headerbg{@apply bg-white dark:bg-[#03011A]}
-.cards{@apply bg-[#FFFFFF] dark:bg-[#080626]}
+table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-emerald-800/40 whitespace-nowrap}
+.navbg{@apply bg-[#fff] dark:bg-slate-900}
+.mainbg{@apply bg-[#F6F7FA] dark:bg-slate-950}
+.memberbg{@apply bg-[#fff] dark:bg-slate-950}
+.tablebxbg{@apply bg-[#F6F7FA] dark:bg-slate-900}
+.borderbx{@apply border-emerald-500/30 dark:border-emerald-500/40}
+.headerbg{@apply bg-white dark:bg-slate-950}
+.cards{@apply bg-[#FFFFFF] dark:bg-slate-900}
 .text-prime-color{@apply text-[#1E1E1E] dark:text-white}
 .text-second-color{@apply text-[#262626] dark:text-white}
 .selectbox{@apply bg-[#fff] dark:bg-black text-[#000] dark:text-[#000]}
-.dropDown{@apply bg-white dark:bg-[#03011C] border-[1px] border-[#5146E64D] dark:border-[#5146E6]}
-.dropDown ul li{@apply border-b-[1px] border-b-[#5146E64D] dark:border-b-[#5146E6] text-black dark:text-[#fff]}
-.dropDown ul li:hover,.dropDown ul li:focus{@apply bg-[#f2f2f2] dark:bg-[#5246e6]}
+.dropDown{@apply bg-white dark:bg-slate-950 border-[1px] border-emerald-500/30 dark:border-emerald-500/40}
+.dropDown ul li{@apply border-b-[1px] border-b-emerald-500/30 dark:border-b-emerald-500 text-black dark:text-[#fff]}
+.dropDown ul li:hover,.dropDown ul li:focus{@apply bg-[#f2f2f2] dark:bg-emerald-600}
 .dropDown ul li:last-child{@apply border-b-[0]}
-.taskrunning{@apply bg-[#5146E60D] dark:bg-[#61CC681A] border-[#5146E60D] dark:border-[#61CC681A]}
+.taskrunning{@apply bg-emerald-500/10 dark:bg-[#61CC681A] border-emerald-500/15 dark:border-[#61CC681A]}
 .taskdone{@apply bg-[#22C9001A] dark:bg-[#22C9001A] border-[#22C9001A] dark:border-[#22C9001A]}
 .taskpending{@apply bg-[#FFBA261A] dark:bg-[#FFBA261A] border-[#FFBA261A] dark:border-[#FFBA261A]}
 .selectbg{@apply bg-[#FFFFFF] border-[#0000001A] dark:bg-[#61CC681A] border-[#61CC681A] dark:text-[#fff]}
@@ -108,7 +108,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 .notesReply div div{border:none;padding:0;}
 .taskactivelogs table tr td{font-size:14px;}
 .select__control{padding:9px 5px;border-color:#f2f2f2;font-size:13px;}
-.customeBorder:before{position:absolute;bottom:0;left:0;right:0;margin:auto;height:4px;width:100%;content:'';background:linear-gradient(280.49deg,#A555F7 -22.61%,#5146E6 98.69%);border-radius:10px;}
+.customeBorder:before{position:absolute;bottom:0;left:0;right:0;margin:auto;height:4px;width:100%;content:'';background:linear-gradient(280.49deg,#14b8a6 -22.61%,#059669 98.69%);border-radius:10px;}
 /* Email Template Styles */
 .email-template {
     font-family: Arial, sans-serif;
@@ -126,7 +126,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 
 .email-template__header {
     padding: 30px 20px;
-    background: #5246e6;
+    background: #059669;
 }
 
 .email-template__logo {
@@ -153,13 +153,13 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 }
 
 .email-template__highlight {
-    color: #5246e6;
+    color: #059669;
 }
 
 .email-template__credentials-box,
 .email-template__details-box {
     background-color: #f8f9fa;
-    border-left: 4px solid #5246e6;
+    border-left: 4px solid #059669;
     margin-bottom: 20px;
     border-radius: 8px;
 }
@@ -170,7 +170,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 }
 
 .email-template__section-title {
-    color: #5246e6;
+    color: #059669;
     margin-top: 0;
     margin-bottom: 12px;
     font-size: 18px;
@@ -186,7 +186,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 }
 
 .email-template__label {
-    color: #5246e6;
+    color: #059669;
     min-width: 120px;
     display: inline-block;
 }
@@ -226,7 +226,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 
 .email-template__expandable-icon {
     margin-right: 8px;
-    color: #5246e6;
+    color: #059669;
 }
 
 .email-template__badges-container {
@@ -236,8 +236,8 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 .email-template__badge {
     display: inline-block;
     padding: 4px 10px;
-    background-color: #e0e7ff;
-    color: #5246e6;
+    background-color: #d1fae5;
+    color: #059669;
     border-radius: 16px;
     font-size: 13px;
     margin: 4px 4px 4px 0;
@@ -270,7 +270,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 .email-template__login-button {
     display: inline-block;
     padding: 12px 24px;
-    background: #5246e6;
+    background: #059669;
     color: #ffffff;
     text-decoration: none;
     border-radius: 8px;
@@ -279,7 +279,7 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 }
 
 .email-template__login-button:hover {
-    background-color: #4338ca;
+    background-color: #047857;
 }
 
 .email-template__support-text {
@@ -304,17 +304,17 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
 }
 
 .email-template__footer-link {
-    color: #5246e6;
+    color: #059669;
     text-decoration: none;
 }
 
 .email-template__copyright {
     margin: 0;
 }
-.viewDocumentdlider .swiper-button-prev{width:40px;height:40px;background-color:#fff;border:1px solid #5146E6;border-radius:60px;}
-.viewDocumentdlider .swiper-button-prev:after{font-size:18px;color:#5146E6;}
-.viewDocumentdlider .swiper-button-next{width:40px;height:40px;background-color:#fff;border:1px solid #5146E6;border-radius:60px;}
-.viewDocumentdlider .swiper-button-next:after{font-size:18px;color:#5146E6;}
+.viewDocumentdlider .swiper-button-prev{width:40px;height:40px;background-color:#fff;border:1px solid #059669;border-radius:60px;}
+.viewDocumentdlider .swiper-button-prev:after{font-size:18px;color:#059669;}
+.viewDocumentdlider .swiper-button-next{width:40px;height:40px;background-color:#fff;border:1px solid #059669;border-radius:60px;}
+.viewDocumentdlider .swiper-button-next:after{font-size:18px;color:#059669;}
 @media(max-width:767px){.viewDocumentdlider .swiper-button-prev,.viewDocumentdlider .swiper-button-next{display:none!important;}
 }
 
@@ -351,13 +351,13 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-[#5246e64d]
         }
 
         .flip-card-front {
-          background: linear-gradient(135deg, #5146E6, #8A2BE2);
+          background: linear-gradient(135deg, #059669, #0d9488);
           color: white;
           display: flex;
         }
 
         .flip-card-back {
-          background: linear-gradient(135deg, #8A2BE2, #5146E6);
+          background: linear-gradient(135deg, #0d9488, #059669);
           color: white;
           transform: rotateY(180deg);
           display: flex;

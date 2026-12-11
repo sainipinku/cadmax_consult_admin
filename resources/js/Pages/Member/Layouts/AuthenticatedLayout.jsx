@@ -3,6 +3,7 @@ import ApplicationLogo from "@/Components/ApplicationLogo";
 import ResponsiveNavLink from "@/Components/ResponsiveNavLink";
 import { Link, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
+import { useInitialDarkMode } from "@/lib/useInitialDarkMode";
 import { Toaster } from "react-hot-toast";
 import { IoMoon } from "react-icons/io5";
 import { FaSun, FaProjectDiagram, FaHardHat, FaTruck } from "react-icons/fa";
@@ -87,23 +88,7 @@ export default function AuthenticatedLayout({ header, children }) {
     }, [messages, flash, errors]);
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
-    const [darkMode, setDarkMode] = useState(
-        () =>
-            localStorage.theme == "dark" ||
-            (!("theme" in localStorage) &&
-                window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
+    const [darkMode, setDarkMode] = useInitialDarkMode();
 
     const [sidebarOpen, setSidebarOpen] = useState(false);
     useEffect(() => {
@@ -167,7 +152,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                     </div>
 
                                     {quickPills.length > 0 && (
-                                        <div className="hidden lg:flex items-center gap-2 ml-2 border-l border-gray-200 dark:border-gray-700 pl-4 min-w-0">
+                                        <div className="hidden lg:flex items-center gap-2 ml-2 border-l border-gray-200 dark:border-slate-700 pl-4 min-w-0">
                                             {quickPills.map((pill, idx) => (
                                                 <QuickPill
                                                     key={idx}
@@ -246,7 +231,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
                                         {dropdownOpen && (
                                             <div
-                                                className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl z-50 overflow-hidden"
+                                                className="absolute right-0 mt-2 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
                                                 onClick={(e) => e.stopPropagation()}
                                             >
                                                 <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-slate-800 dark:to-slate-800">

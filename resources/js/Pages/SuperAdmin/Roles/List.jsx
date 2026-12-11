@@ -348,7 +348,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                 {isDropdownOpen && (
                     <div
                         ref={dropdownRef}
-                        className="absolute min-w-[160px] z-50 px-[10px] py-[8px] dropDown rounded-[8px] mt-[5px] shadow-md bg-white dark:bg-[#080626]"
+                        className="absolute min-w-[160px] z-50 px-[10px] py-[8px] dropDown rounded-[8px] mt-[5px] shadow-md bg-white dark:bg-slate-900"
                         style={{
                             top: `${position.top}px`,
                             left: `${position.left}px`,
@@ -884,7 +884,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                 return (
                                     <div
                                         key={moduleName}
-                                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#03011C] overflow-hidden shadow-xs"
+                                        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden shadow-xs"
                                     >
                                         <div className="flex items-center justify-between bg-slate-100 dark:bg-slate-900 px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
                                             <div className="flex items-center gap-2">

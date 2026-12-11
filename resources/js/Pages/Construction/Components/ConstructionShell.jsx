@@ -165,26 +165,26 @@ export default function ConstructionShell({
             <div className="space-y-3.5 px-2 py-3 sm:px-3 lg:px-4">
                 <div
                     ref={shellHeaderRef}
-                    className="rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3 shadow-xs dark:border-slate-800 dark:bg-slate-950/95"
+                    className="rounded-2xl border border-slate-200/90 bg-white/95 px-4 py-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-950/95"
                 >
-                    <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="min-w-0 shrink-0">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-400">
+                    <div className="flex flex-col gap-3">
+                        <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
                                 Construction ERP
                             </p>
-                            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                                <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+                            <div className="mt-0.5 flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-3 sm:gap-y-0.5">
+                                <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-white">
                                     {title}
                                 </h1>
                                 {description ? (
-                                    <p className="truncate max-w-xl text-xs text-slate-500 dark:text-slate-400">
+                                    <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                                         {description}
                                     </p>
                                 ) : null}
                             </div>
                         </div>
                         {navItems.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 sm:gap-2 dark:border-slate-800/80">
                                 {navItems.map((item) => {
                                     const active = route().current(item.active);
 
@@ -194,10 +194,10 @@ export default function ConstructionShell({
                                             href={item.href}
                                             onMouseEnter={handlePillEnter}
                                             onMouseLeave={handlePillLeave}
-                                            className={`shell-nav-pill rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                            className={`shell-nav-pill whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                                                 active
-                                                    ? "bg-indigo-600 text-white shadow-xs shadow-indigo-600/25"
-                                                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                                    ? "bg-emerald-600 text-white shadow-xs shadow-emerald-600/25"
+                                                    : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-emerald-950/60 dark:hover:text-emerald-300"
                                             }`}
                                         >
                                             {item.label}

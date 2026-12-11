@@ -67,7 +67,7 @@ export default function AccountsVerificationPanel({
             {/* Read-Only Verified Technical Drawing Summary */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-3">
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <FaLock className="text-indigo-500" /> Read-Only Technical Drawing Summary
+                    <FaLock className="text-emerald-500" /> Read-Only Technical Drawing Summary
                 </h4>
 
                 <div className="grid gap-3 sm:grid-cols-3 text-xs">
@@ -80,7 +80,7 @@ export default function AccountsVerificationPanel({
 
                     <div className="rounded-lg bg-slate-50 p-3 dark:bg-slate-800/60">
                         <span className="text-[10px] text-slate-400 font-semibold block">Drawing No / Rev</span>
-                        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">
                             {latestRevision.drawing_no || `DWG-${project.project_code}`} (Rev {latestRevision.revision_no || 1})
                         </span>
                     </div>
@@ -201,7 +201,7 @@ export default function AccountsVerificationPanel({
                         <button
                             type="submit"
                             disabled={!isAccountsRole || isLocked || form.processing}
-                            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-violet-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-emerald-700 disabled:opacity-50"
                         >
                             <FaPaperPlane size={13} /> Submit Commercials to Supervisor
                         </button>

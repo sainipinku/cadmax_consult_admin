@@ -323,7 +323,7 @@ export default function Dashboard() {
             {/* Image Editor Modal */}
             {isImageEditorOpen && (
               <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
-                <div className="relative w-full max-w-2xl bg-white dark:bg-[#080626] rounded-xl shadow-xl overflow-hidden mx-4">
+                <div className="relative w-full max-w-2xl bg-white dark:bg-slate-900 rounded-xl shadow-xl overflow-hidden mx-4">
                   <button
                     type="button"
                     onClick={() => setIsImageEditorOpen(false)}
@@ -401,7 +401,7 @@ export default function Dashboard() {
               </div>
             )}
 
-            <div className="mt-6 bg-white dark:bg-[#080626] rounded-[15px] shadow-md overflow-hidden">
+            <div className="mt-6 bg-white dark:bg-slate-900 rounded-[15px] shadow-md overflow-hidden">
               <div className="border-b border-gray-200 dark:border-gray-700 px-6 py-4 flex justify-between items-center">
                 <h3 className="text-lg font-semibold text-gray-800 dark:text-white">Account Information</h3>
                 {isEditing ? (
@@ -490,7 +490,7 @@ export default function Dashboard() {
         {/* Password Change Modal */}
         {isModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 backdrop-blur-sm">
-            <div className="relative w-full max-w-md bg-white dark:bg-[#080626] rounded-xl shadow-xl overflow-hidden mx-4">
+            <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-xl shadow-xl overflow-hidden mx-4">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}

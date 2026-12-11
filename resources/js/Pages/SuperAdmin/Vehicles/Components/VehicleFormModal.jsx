@@ -39,7 +39,7 @@ export default function VehicleFormModal({
 
     return (
         <Modal show={isOpen} onClose={onClose} maxWidth="6xl" topCloseButton={true} handleTopClose={onClose}>
-            <div className="p-2 md:p-4 dark:bg-[#080626]">
+            <div className="p-2 md:p-4 dark:bg-slate-900">
                 <h2 className="text-xl font-bold mb-6 dark:text-white flex items-center justify-between">
                     <span>{currentVehicle ? "Edit Vehicle" : "Add Vehicle"}</span>
                     {currentVehicle && (

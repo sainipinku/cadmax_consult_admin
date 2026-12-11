@@ -57,7 +57,7 @@ export default function ExecutionIndex({ projects, tasks, latestAttendance, late
             description="Update attendance, task progress, and daily progress directly from the member construction panel."
             variant="member"
         >
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Assigned Tasks" value={tasks.length} />
                 <StatCard label="Attendance Records" value={latestAttendance.length} />
                 <StatCard label="DPR Records" value={latestReports.length} />
@@ -315,7 +315,7 @@ export default function ExecutionIndex({ projects, tasks, latestAttendance, late
                                                     </a>
                                                     <a
                                                         href={route(`${documentRouteBase}.download`, item.supporting_document.id)}
-                                                        className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                                                        className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
                                                     >
                                                         Download
                                                     </a>
@@ -340,7 +340,7 @@ function PrimaryButton({ children, disabled = false }) {
         <button
             type="submit"
             disabled={disabled}
-            className="rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
             {children}
         </button>
@@ -354,7 +354,7 @@ function TextInput({ label, error, onChange, ...props }) {
             <input
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -368,7 +368,7 @@ function TextAreaInput({ label, error, onChange, ...props }) {
             <textarea
                 {...props}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-2 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -382,7 +382,7 @@ function SelectField({ label, error, value, onChange, options }) {
             <select
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.map((option) => (
                     <option key={`${option.value}-${option.label}`} value={option.value}>

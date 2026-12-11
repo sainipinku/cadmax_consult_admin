@@ -28,7 +28,7 @@ export default function VehicleViewModal({
 
     return (
         <Modal show={isOpen} onClose={onClose} maxWidth="5xl" topCloseButton={true} handleTopClose={onClose}>
-            <div className="p-2 md:p-4 dark:bg-[#080626]">
+            <div className="p-2 md:p-4 dark:bg-slate-900">
                 <h2 className="text-xl font-bold mb-6 dark:text-white flex items-center justify-between">
                     <span>Vehicle Details</span>
                     {viewVehicle && (

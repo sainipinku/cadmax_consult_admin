@@ -59,7 +59,7 @@ export default function DraftingIndex({ draftingJobs, approvedSurveySubmissions,
 
     return (
         <ConstructionShell title="Drafting Queue" description="Create drafting jobs for approved survey submissions and close drawing approvals." variant="admin">
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <StatCard label="Drafting Jobs" value={draftingJobs.length} />
                 <StatCard label="Approved Submissions" value={approvedSurveySubmissions.length} />
                 <StatCard label="Pending Approvals" value={draftingJobs.reduce((count, job) => count + (job.drawing_revisions || []).flatMap((revision) => revision.approvals || []).filter((approval) => approval.decision === "pending").length, 0)} />
@@ -105,7 +105,7 @@ export default function DraftingIndex({ draftingJobs, approvedSurveySubmissions,
                         </div>
                         <TextAreaField form={jobForm} name="scope_of_work" label="Scope of Work" rows={3} placeholder="Enter drawing requirements, boundary details, and scope of work..." />
 
-                        <button type="submit" disabled={jobForm.processing} className="w-full rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500 disabled:opacity-60">
+                        <button type="submit" disabled={jobForm.processing} className="w-full rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:opacity-60">
                             {jobForm.processing ? "Creating..." : "Create Drafting Job"}
                         </button>
                     </form>
@@ -153,7 +153,7 @@ export default function DraftingIndex({ draftingJobs, approvedSurveySubmissions,
                         <button
                             type="submit"
                             disabled={editForm.processing}
-                            className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editForm.processing ? "Updating..." : "Update Drafting Job"}
                         </button>
@@ -283,7 +283,7 @@ function RevisionFormCard({ job }) {
                 accept=".pdf,image/*,.jpg,.jpeg,.png,.webp,.gif"
             />
             <TextAreaField form={form} name="notes" label="Revision Notes" rows={3} placeholder="Summarize layout changes or CAD notes..." />
-            <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60">
+            <button type="submit" disabled={form.processing} className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-60">
                 {form.processing ? "Uploading..." : "Upload Revision"}
             </button>
         </form>
@@ -374,7 +374,7 @@ function SelectField({ form, name, label, options, onChange }) {
                         {selectedBadges.map((badge, idx) => (
                             <span
                                 key={idx}
-                                className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-700/10 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-400/30"
+                                className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30"
                             >
                                 {badge}
                             </span>
@@ -435,7 +435,7 @@ function DocumentLinkRow({ label, document, routeBase }) {
             </a>
             <a
                 href={route(`${routeBase}.download`, document.id)}
-                className="rounded-full bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-500"
+                className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
             >
                 Download
             </a>

@@ -94,39 +94,49 @@ export default function Sidebar({ isOpen, onClose }) {
             )}
 
             <aside
-            className={`fixed left-0 z-40 h-[calc(100vh-62px)] w-[288px] bg-white text-slate-900 shadow-md transition-transform duration-300 dark:bg-[#03011C] dark:text-white overflow-y-auto ${
+            className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${
                 isOpen ? "translate-x-0" : "-translate-x-full"
             }`}
         >
             <SidebarBrandLogo onClose={onClose} />
 
-            <div className="border-b border-gray-200 px-4 py-3 dark:border-b-[#5146e64a]">
+            <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
                     Site Member Workspace
                 </p>
-                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                     Assigned construction tasks, DPR, attendance and field execution.
                 </p>
                 {user?.name ? (
-                    <div className="mt-3 flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300 flex items-center justify-center font-bold text-sm overflow-hidden border border-emerald-200 dark:border-emerald-800">
-                        {user.profile_photo_url ? (
-                            <img src={user.profile_photo_url} alt={user.name} className="w-full h-full object-cover" />
-                        ) : (
-                            (user.name || "U").charAt(0).toUpperCase()
-                        )}
-                    </span>
-                    <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{user.name}</p>
-                        {user.email ? (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user.email}</p>
-                        ) : null}
+                    <div className="mt-3 flex items-center gap-2.5">
+                        <div className="relative shrink-0">
+                            <span className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-emerald-200 bg-emerald-100 text-sm font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                {user.profile_photo_url ? (
+                                    <img
+                                        src={user.profile_photo_url}
+                                        alt={user.name}
+                                        className="h-full w-full object-cover"
+                                        onError={(e) => {
+                                            e.currentTarget.src = "/images/profileimg.png";
+                                        }}
+                                    />
+                                ) : (
+                                    (user.name || "U").charAt(0).toUpperCase()
+                                )}
+                            </span>
+                            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{user.name}</p>
+                            {user.email ? (
+                                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{user.email}</p>
+                            ) : null}
+                        </div>
                     </div>
-                </div>
                 ) : null}
             </div>
 
-            <nav className="px-[10px] py-[12px] space-y-1">
+            <nav className="flex-1 overflow-y-auto overflow-x-hidden px-[10px] py-[12px] space-y-1 sidebar-scroll">
                 {visibleItems.map((item) => {
                     const isActive = item.active.some((pattern) => route().current(pattern));
                     const Icon = item.icon;
@@ -148,7 +158,7 @@ export default function Sidebar({ isOpen, onClose }) {
                 })}
             </nav>
 
-            <div className="mt-4 px-4 pb-6">
+            <div className="shrink-0 mt-auto px-4 pt-2 pb-5">
                 <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 text-white shadow-md">
                     <p className="text-[10px] uppercase tracking-wider opacity-80">Field Duty</p>
                     <p className="mt-1 text-sm font-semibold">Execution &amp; Daily Progress</p>
@@ -158,5 +168,25 @@ export default function Sidebar({ isOpen, onClose }) {
                 </div>
             </div>
         </aside>
+
+        <style>{`
+            .sidebar-scroll::-webkit-scrollbar {
+                width: 4px;
+            }
+            .sidebar-scroll::-webkit-scrollbar-track {
+                background: transparent;
+            }
+            .sidebar-scroll::-webkit-scrollbar-thumb {
+                background: rgba(5, 150, 105, 0.3);
+                border-radius: 9999px;
+            }
+            .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+                background: rgba(5, 150, 105, 0.5);
+            }
+            .sidebar-scroll {
+                scrollbar-width: thin;
+                scrollbar-color: rgba(5, 150, 105, 0.3) transparent;
+            }
+        `}</style>
     </>);
 }

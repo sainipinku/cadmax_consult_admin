@@ -1,7 +1,8 @@
 import { useAlerts } from '@/Components/Alerts';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import { Link, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useInitialDarkMode } from '@/lib/useInitialDarkMode';
 import { IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa6";
 
@@ -23,22 +24,7 @@ export default function GuestLayout({ children }) {
         }
     }, [flash])
 
-    const [darkMode, setDarkMode] = useState(() =>
-        localStorage.theme === "dark" ||
-        (!("theme" in localStorage) &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
+    const [darkMode, setDarkMode] = useInitialDarkMode();
 
     return (
         <>

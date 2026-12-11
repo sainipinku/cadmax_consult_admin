@@ -17,6 +17,7 @@ import {
 } from "@/Pages/Construction/Components/NewProjectModal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
+import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 import {
     FaProjectDiagram,
     FaPlayCircle,
@@ -35,7 +36,7 @@ import {
 } from "react-icons/fa";
 
 const projectStatusFlow = [
-    { value: "planning", label: "Planning", color: "indigo", icon: FaLayerGroup, description: "Setup, budget, team" },
+    { value: "planning", label: "Planning", color: "teal", icon: FaLayerGroup, description: "Setup, budget, team" },
     { value: "survey", label: "Survey", color: "sky", icon: FaSearch, description: "Site survey & GPS" },
     { value: "finishing", label: "Finishing", color: "fuchsia", icon: FaRulerCombined, description: "Paint, floor, fixtures" },
     { value: "handover", label: "Handover", color: "rose", icon: FaHandshake, description: "Inspection & handover" },
@@ -274,9 +275,13 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
         return list;
     }, [projectList, stageFilter, search]);
 
+    const pageRootRef = useRef(null);
+    useDashboardEntranceGsap(pageRootRef, [filteredProjects.length, stageFilter]);
+
     return (
         <ConstructionShell title="Projects" description="Every department works around project records. Phase 1 starts here and Phase 2 continues from here." variant="super">
-            <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div ref={pageRootRef} className="space-y-6">
+            <div className="erp-stagger-item mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h1 className="text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">Projects & Budget</h1>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -291,7 +296,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Search projects…"
-                            className="rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-indigo-700 dark:focus:ring-indigo-900 w-64"
+                            className="rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-[13px] text-slate-700 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:focus:border-emerald-700 dark:focus:ring-emerald-900 w-64"
                         />
                     </div>
                 </div>
@@ -301,8 +306,8 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                 approvals={pendingCadApprovals}
                 className="cad-action-blink-border"
             />
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 mb-6">
-                <StatCard label="Total Projects" value={counts.total} hint="All-time registered" icon={FaProjectDiagram} color="indigo" />
+            <div className="erp-stagger-item grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4 mb-6">
+                <StatCard label="Total Projects" value={counts.total} hint="All-time registered" icon={FaProjectDiagram} color="teal" />
                 <StatCard label="Running Projects" value={counts.running} hint="In any active stage" icon={FaPlayCircle} color="emerald" />
                 <StatCard label="Completed Projects" value={counts.completed} hint="Handed over & closed" icon={FaCheckCircle} color="sky" />
                 <StatCard label="Pending Projects" value={counts.pending} hint="Draft / awaiting budget" icon={FaHourglassHalf} color="amber" />
@@ -311,6 +316,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
             <SectionCard
                 title="Project Lifecycle Stages"
                 description="Click any stage to filter the register below. Every project moves through this linear flow."
+                className="erp-stagger-item"
             >
                 <div className="grid gap-2.5 sm:gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
                     <button
@@ -341,7 +347,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                 onClick={() => setStageFilter(stageFilter === st.value ? "all" : st.value)}
                                 className={`text-left rounded-xl border p-2.5 sm:p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
                                     stageFilter === st.value
-                                        ? "border-indigo-500 bg-indigo-50 shadow-md shadow-indigo-100 dark:border-indigo-500 dark:bg-indigo-950/60 dark:shadow-none"
+                                        ? "border-emerald-500 bg-emerald-50 shadow-md shadow-emerald-100 dark:border-emerald-500 dark:bg-emerald-950/60 dark:shadow-none"
                                         : "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
                                 }`}
                             >
@@ -349,10 +355,9 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                     <div
                                         className={`w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 ${
                                             {
-                                                indigo: "bg-indigo-600",
+                                                teal: "bg-teal-600",
                                                 sky: "bg-sky-600",
                                                 amber: "bg-amber-500",
-                                                violet: "bg-violet-600",
                                                 fuchsia: "bg-fuchsia-600",
                                                 rose: "bg-rose-600",
                                                 emerald: "bg-emerald-600",
@@ -385,7 +390,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         <button
                             type="button"
                             onClick={openNewProjectModal}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500"
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
                         >
                             <FaPlus size={13} />
                             New Project
@@ -397,6 +402,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
             <SectionCard
                 title={`Project Register (${filteredProjects.length})`}
                 description="Track where each project sits in the lifecycle. Click View / Edit / Delete actions to manage."
+                className="erp-stagger-item"
             >
                 {filteredProjects.length ? (
                     <div className="overflow-x-auto -mx-1 sm:-mx-2">
@@ -483,7 +489,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                                 </div>
                                                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                                                     <div
-                                                        className="h-full bg-indigo-500 transition-all"
+                                                        className="h-full bg-emerald-500 transition-all"
                                                         style={{ width: `${tasks.total ? Math.round((tasks.completed / tasks.total) * 100) : 0}%` }}
                                                     />
                                                 </div>
@@ -505,7 +511,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                                     {canViewProject && (
                                                         <Link
                                                             href={route("super.construction.projects.show", project.id)}
-                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
                                                         >
                                                             <FaEye size={12} />
                                                             View Details
@@ -706,13 +712,14 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                         <button
                             type="submit"
                             disabled={editForm.processing}
-                            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-500 disabled:opacity-60"
+                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:opacity-60"
                         >
                             {editForm.processing ? "Updating..." : "Update Project"}
                         </button>
                     </div>
                 </form>
             </Modal>
+            </div>
         </ConstructionShell>
     );
 }
@@ -844,7 +851,7 @@ function ChecklistMonitoringDashboard({ projects }) {
         gsap.to(e.currentTarget, {
             y: -3,
             scale: 1.02,
-            boxShadow: "0 10px 25px -4px rgba(99, 102, 241, 0.18)",
+            boxShadow: "0 10px 25px -4px rgba(5, 150, 105, 0.18)",
             duration: 0.22,
             ease: "back.out(2)",
         });
@@ -885,7 +892,7 @@ function ChecklistMonitoringDashboard({ projects }) {
         if (pct < 0 || pct === null) return "from-slate-400 to-slate-500";
         if (pct < 35) return "from-rose-500 to-amber-500";
         if (pct < 70) return "from-amber-500 to-sky-500";
-        return "from-emerald-500 to-indigo-500";
+        return "from-emerald-500 to-teal-500";
     };
 
     const chipForPct = (pct) => {
@@ -972,7 +979,7 @@ function ChecklistMonitoringDashboard({ projects }) {
                                 </span>
                                 <Link
                                     href={deepLink}
-                                    className="group inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-indigo-500"
+                                    className="group inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-emerald-500"
                                 >
                                     <span>Open checklists</span>
                                     <span className="transition-transform group-hover:translate-x-0.5">→</span>
@@ -1009,7 +1016,7 @@ function ChecklistMonitoringDashboard({ projects }) {
                             <div className="mt-2.5 flex justify-end border-t border-slate-200/60 pt-2 dark:border-slate-800">
                                 <Link
                                     href={deepLink}
-                                    className="group inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-600 transition hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800"
+                                    className="group inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
                                 >
                                     <span>Go to project</span>
                                     <span className="transition-transform group-hover:translate-x-0.5">→</span>

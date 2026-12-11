@@ -482,7 +482,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         : "flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 dark:border-slate-800"
                 }
             >
-                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                     Project Role Coverage
                 </span>
                 <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -1200,15 +1200,15 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
             {/* Role-Specific Drafter Banner */}
             {isDraftPersonUser && (
-                <div className="rounded-3xl border border-indigo-200/80 bg-gradient-to-r from-indigo-950/70 via-slate-900 to-indigo-950/60 p-6 shadow-xl shadow-indigo-950/20 backdrop-blur-md dark:border-indigo-800/60">
+                <div className="rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/70 p-6 shadow-xl shadow-emerald-950/20 backdrop-blur-md dark:border-emerald-800/60">
                     <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                         <div className="flex items-center gap-4">
-                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-indigo-600/30 text-2xl text-indigo-400 border border-indigo-500/30 shadow-inner">
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-600/30 text-2xl text-emerald-400 border border-emerald-500/30 shadow-inner">
                                 📐
                             </div>
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-semibold text-indigo-300 border border-indigo-500/30">
+                                    <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-300 border border-emerald-500/30">
                                         Drafting Person Workspace
                                     </span>
                                     <StatusBadge value={project.current_stage || "drafting_in_progress"} />
@@ -1273,7 +1273,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             {project.survey_plans?.length > 0 && (
-                                <span className="inline-flex items-center rounded-full border border-indigo-200/70 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                <span className="inline-flex items-center rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
                                     {project.survey_plans.length} {project.survey_plans.length === 1 ? "Plan" : "Plans"}
                                 </span>
                             )}
@@ -1281,7 +1281,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <button
                                     type="button"
                                     onClick={openScopeModal}
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 hover:border-indigo-300 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
                                 >
                                     <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -1296,7 +1296,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         {/* Project Scope of Work Content */}
                         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                                     Defined Project Scope
                                 </span>
                                 <div className="flex flex-wrap items-center gap-2">
@@ -1331,7 +1331,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                         <button
                                             type="button"
                                             onClick={openScopeModal}
-                                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-500"
+                                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500"
                                         >
                                             <span>+ Add Scope</span>
                                         </button>
@@ -1385,7 +1385,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 value={scopeOfWorkForm.data.scope_of_work}
                                 onChange={(e) => scopeOfWorkForm.setData("scope_of_work", e.target.value)}
                                 placeholder="Enter detailed project scope of work, surveying requirements, CAD deliverables, milestones, or special instructions..."
-                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                             <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
                                 <span>{scopeOfWorkForm.errors.scope_of_work ? <span className="text-rose-500 font-medium">{scopeOfWorkForm.errors.scope_of_work}</span> : "Visible to the project team on Project Details."}</span>
@@ -1404,7 +1404,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             <button
                                 type="submit"
                                 disabled={scopeOfWorkForm.processing}
-                                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {scopeOfWorkForm.processing ? "Saving..." : "Save Scope of Work"}
                             </button>
@@ -1475,7 +1475,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             <button
                                 type="submit"
                                 disabled={teamForm.processing}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                             >
                                 {teamForm.processing ? "Assigning..." : "Assign Team Member"}
                             </button>
@@ -1526,7 +1526,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             <div ref={executionTasksRef} className="et-stage w-full space-y-3.5">
                 {/* Header & Role Filter Card */}
                 <div className="et-header-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800/90 dark:bg-slate-900/95">
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 opacity-85" />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 opacity-85" />
 
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
@@ -1534,7 +1534,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <span
                                     onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.08, y: -2 })}
                                     onMouseLeave={handleTaskPopLeave}
-                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/15 to-sky-500/15 text-base text-indigo-700 ring-1 ring-indigo-500/20 dark:from-indigo-500/20 dark:to-sky-500/20 dark:text-indigo-300 dark:ring-indigo-400/25"
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 text-base text-emerald-700 ring-1 ring-emerald-500/20 dark:from-emerald-500/20 dark:to-teal-500/20 dark:text-emerald-300 dark:ring-emerald-400/25"
                                 >
                                     ⚡
                                 </span>
@@ -1545,7 +1545,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                     >
                                         {EXECUTION_TASKS_TITLE_WORDS.map((word) => (
                                             <span key={word} className="inline-flex overflow-hidden py-0.5">
-                                                <span className="et-title-word inline-block bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-indigo-200 dark:to-white">
+                                                <span className="et-title-word inline-block bg-gradient-to-r from-slate-900 via-emerald-800 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-emerald-200 dark:to-white">
                                                     {word}
                                                 </span>
                                             </span>
@@ -1557,7 +1557,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                                 ? `Filtered by ${activeFilterOption.label}: Showing ${filteredTaskList.length} of ${mergedTaskList.length} tasks`
                                                 : `${taskCounts.total} total tasks · ${taskCounts.completed} complete · ${taskCounts.in_progress} in-progress · ${taskCounts.pending} pending`}
                                         </span>
-                                        <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 ring-1 ring-indigo-200/70 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30">
+                                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30">
                                             {taskCompletionPct}%
                                         </span>
                                         {filteredTaskList.length > 0 && (
@@ -1572,7 +1572,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70 dark:bg-slate-800/90 dark:ring-slate-700/60">
                                 <div
                                     ref={taskHeaderProgressRef}
-                                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500"
+                                    className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400"
                                     style={{ width: `${taskCompletionPct}%` }}
                                 />
                             </div>
@@ -1586,7 +1586,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 onMouseLeave={handleTaskPopLeave}
                                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold shadow-sm transition-colors ${showCreateTask
                                     ? "bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                                    : "bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20"
+                                    : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-500/20"
                                     }`}
                             >
                                 <span className="text-sm font-bold leading-none">{showCreateTask ? "✕" : "+"}</span>
@@ -1603,7 +1603,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                     Filter Tasks By Assigned Role
                                 </span>
                                 {selectedRoleFilter !== "all" && (
-                                    <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300">
+                                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">
                                         {activeFilterOption.label} ({filteredTaskList.length})
                                     </span>
                                 )}
@@ -1612,7 +1612,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <button
                                     type="button"
                                     onClick={() => setSelectedRoleFilter("all")}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 transition hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 transition hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300"
                                 >
                                     <span>Clear filter (Show all {mergedTaskList.length})</span>
                                     <span className="text-[10px]">✕</span>
@@ -1633,7 +1633,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                         className={`et-filter-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors shadow-2xs ${isSelected
                                             ? isUnassignedPill
                                                 ? "bg-amber-500 text-white shadow-amber-500/20 ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900"
-                                                : "bg-indigo-600 text-white shadow-indigo-600/20 ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-slate-900"
+                                                : "bg-emerald-600 text-white shadow-emerald-600/20 ring-2 ring-emerald-500 ring-offset-1 dark:ring-offset-slate-900"
                                             : "bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-900 border border-slate-200/90 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:border-slate-800"
                                             }`}
                                     >
@@ -1690,9 +1690,9 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 },
                             });
                         }}
-                        className="et-create-form-panel rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/50 via-white to-slate-50 p-4 shadow-sm dark:border-indigo-950 dark:from-slate-900 dark:to-slate-950"
+                        className="et-create-form-panel rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/50 via-white to-slate-50 p-4 shadow-sm dark:border-emerald-950 dark:from-slate-900 dark:to-slate-950"
                     >
-                        <div className="flex items-center justify-between border-b border-indigo-100 pb-3 dark:border-slate-800">
+                        <div className="flex items-center justify-between border-b border-emerald-100 pb-3 dark:border-slate-800">
                             <div>
                                 <p className="text-sm font-bold text-slate-900 dark:text-white">Register New Execution Task</p>
                                 <p className="text-xs text-slate-500">Provide the essential task details. You can attach checklists immediately after creating.</p>
@@ -1731,7 +1731,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <button
                                     type="button"
                                     onClick={() => setShowAdvancedTaskFields((prev) => !prev)}
-                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400"
                                 >
                                     <span>{showAdvancedTaskFields ? "▾ Hide additional fields" : "▸ Add more details (Quantity, Status, GPS Verification, Description)"}</span>
                                 </button>
@@ -1762,7 +1762,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                                 type="checkbox"
                                                 checked={taskForm.data.requires_daily_update}
                                                 onChange={(e) => taskForm.setData("requires_daily_update", e.target.checked)}
-                                                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                             />
                                             Requires Daily Update
                                         </label>
@@ -1771,7 +1771,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                                 type="checkbox"
                                                 checked={taskForm.data.requires_gps_verification}
                                                 onChange={(e) => taskForm.setData("requires_gps_verification", e.target.checked)}
-                                                className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                             />
                                             GPS Verification
                                         </label>
@@ -1785,7 +1785,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             </div>
                         )}
 
-                        <div className="mt-4 flex items-center justify-end gap-3 border-t border-indigo-100/80 pt-3 dark:border-slate-800">
+                        <div className="mt-4 flex items-center justify-end gap-3 border-t border-emerald-100/80 pt-3 dark:border-slate-800">
                             <button
                                 type="button"
                                 onClick={() => setShowCreateTask(false)}
@@ -1796,7 +1796,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             <button
                                 type="submit"
                                 disabled={taskForm.processing}
-                                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {taskForm.processing ? "Creating Task..." : "Create Execution Task"}
                             </button>
@@ -1852,7 +1852,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                             disabled={isLoadingMoreTasks}
                                             onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.04, y: -1.5 })}
                                             onMouseLeave={handleTaskPopLeave}
-                                            className="et-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-wait disabled:opacity-90"
+                                            className="et-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 disabled:cursor-wait disabled:opacity-90"
                                         >
                                             {isLoadingMoreTasks ? (
                                                 <span className="et-load-more-loader inline-flex items-center gap-2">
@@ -1912,7 +1912,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         </div>
                     ) : mergedTaskList.length > 0 ? (
                         <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900/80">
-                            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-xl text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-xl text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
                                 🔍
                             </span>
                             <h3 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">
@@ -1924,14 +1924,14 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                             <button
                                 type="button"
                                 onClick={() => setSelectedRoleFilter("all")}
-                                className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500"
+                                className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500"
                             >
                                 <span>Show All Tasks ({mergedTaskList.length})</span>
                             </button>
                         </div>
                     ) : (
                         <div className="rounded-2xl border-2 border-dashed border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900/80">
-                            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-xl text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                            <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-xl text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
                                 🏗️
                             </span>
                             <h3 className="mt-2.5 text-sm font-bold text-slate-900 dark:text-white">No execution tasks yet</h3>
@@ -1944,7 +1944,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <button
                                     type="button"
                                     onClick={() => setShowCreateTask(true)}
-                                    className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500"
+                                    className="mt-3.5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500"
                                 >
                                     <span className="font-bold">+</span>
                                     <span>Create First Task</span>
@@ -2101,7 +2101,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                                 <button
                                     type="submit"
                                     disabled={editingTaskForm.processing}
-                                    className="flex-1 rounded-xl bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+                                    className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
                                 >
                                     {editingTaskForm.processing ? "Saving..." : "Save Changes"}
                                 </button>
@@ -2912,7 +2912,7 @@ function TaskRow({
                 onMouseLeave={(e) => onPopLeave?.(e)}
                 className={`et-task-card flex flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${isAssignedToCurrentUserPendingApproval
                     ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
-                    : "border-slate-200/90 hover:border-indigo-300/80 hover:shadow-indigo-500/5 dark:border-slate-800 dark:hover:border-indigo-500/40"
+                    : "border-slate-200/90 hover:border-emerald-300/80 hover:shadow-emerald-500/5 dark:border-slate-800 dark:hover:border-emerald-500/40"
                     }`}
             >
                 <div>
@@ -2920,7 +2920,7 @@ function TaskRow({
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="inline-flex shrink-0 items-center rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700 border border-indigo-100 dark:bg-indigo-950/60 dark:border-indigo-900/60 dark:text-indigo-300">
+                                <span className="inline-flex shrink-0 items-center rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 border border-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-900/60 dark:text-emerald-300">
                                     {task.task_code}
                                 </span>
                                 <div className="inline-flex items-center gap-1 scale-90 origin-left">
@@ -2946,7 +2946,7 @@ function TaskRow({
                                         onClick={onEdit}
                                         onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.07, y: -1 })}
                                         onMouseLeave={(e) => onPopLeave?.(e)}
-                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                                         title="Edit Task Details"
                                     >
                                         <svg className="h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3007,12 +3007,12 @@ function TaskRow({
                                 {isDraftingAssigned ? "Draft Person" : "Assigned Member"}
                             </span>
                             <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[9px] font-bold text-indigo-700 dark:bg-indigo-900 dark:text-indigo-300">
+                                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[9px] font-bold text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
                                     {((assignedDraftPerson?.name || task.supervisor?.name || "U")[0] || "U").toUpperCase()}
                                 </span>
                                 <span className="truncate">{assignedDraftPerson?.name || task.supervisor?.name || "Unassigned"}</span>
                                 {isDraftingAssigned && (
-                                    <span className="ml-0.5 rounded bg-violet-100 px-1 py-0.5 text-[8px] font-bold text-violet-700 dark:bg-violet-950 dark:text-violet-300">
+                                    <span className="ml-0.5 rounded bg-teal-100 px-1 py-0.5 text-[8px] font-bold text-teal-700 dark:bg-teal-950 dark:text-teal-300">
                                         CAD
                                     </span>
                                 )}
@@ -3040,7 +3040,7 @@ function TaskRow({
                                 <div
                                     className={`et-task-progress-fill h-full rounded-full ${progress === 100
                                         ? "bg-emerald-500"
-                                        : "bg-gradient-to-r from-indigo-500 to-sky-500"
+                                        : "bg-gradient-to-r from-emerald-500 to-teal-500"
                                         }`}
                                     style={{ width: `${progress}%` }}
                                 />
@@ -3058,11 +3058,11 @@ function TaskRow({
                             onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                             onMouseLeave={(e) => onPopLeave?.(e)}
                             className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold shadow-2xs transition-colors ${showChecklists
-                                ? "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                                ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                 }`}
                         >
-                            <svg className="h-3 w-3 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="h-3 w-3 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                             </svg>
                             <span>Checklists ({completedChecklists}/{taskChecklists.length})</span>
@@ -3156,8 +3156,8 @@ function TaskRow({
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
                                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xs transition-colors ${isDraftingAssigned
-                                    ? "border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
-                                    : "bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-500 hover:to-indigo-500"
+                                    ? "border border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                    : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500"
                                     }`}
                                 title={isDraftingAssigned ? "Re-assign or transfer this task to another team member" : "Assign or transfer this task to a project team member"}
                             >
@@ -3207,7 +3207,7 @@ function TaskRow({
                                                 onClick={() => handleToggleChecklist(item)}
                                                 className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${item.is_completed
                                                     ? "border-emerald-600 bg-emerald-600 text-white"
-                                                    : "border-slate-300 bg-white hover:border-indigo-500 dark:border-slate-600 dark:bg-slate-800"
+                                                    : "border-slate-300 bg-white hover:border-emerald-500 dark:border-slate-600 dark:bg-slate-800"
                                                     }`}
                                                 title={item.is_completed ? "Click to reopen" : "Click to mark completed"}
                                             >
@@ -3300,7 +3300,7 @@ function TaskRow({
                                     value={quickTitle}
                                     onChange={(e) => setQuickTitle(e.target.value)}
                                     placeholder="Type a checklist item & press Enter (e.g. Inspect boundary benchmarks)..."
-                                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-800 shadow-2xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                                 />
                                 <div className="flex items-center gap-1.5 shrink-0">
                                     <span className="text-[11px] font-medium text-slate-500">Day</span>
@@ -3316,7 +3316,7 @@ function TaskRow({
                                 <button
                                     type="submit"
                                     disabled={!quickTitle.trim() || isSubmittingQuick}
-                                    className="rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50 shrink-0"
+                                    className="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-50 shrink-0"
                                 >
                                     {isSubmittingQuick ? "Adding..." : "+ Add Item"}
                                 </button>
@@ -3336,7 +3336,7 @@ function TaskRow({
                                     Add Checklist to Task
                                 </h3>
                                 <p className="mt-0.5 text-xs text-slate-500">
-                                    Linking directly to <span className="font-semibold text-indigo-600 dark:text-indigo-400">"{task.title}"</span> ({task.task_code})
+                                    Linking directly to <span className="font-semibold text-emerald-600 dark:text-emerald-400">"{task.title}"</span> ({task.task_code})
                                 </p>
                             </div>
                             <button
@@ -3359,7 +3359,7 @@ function TaskRow({
                                     value={addChecklistForm.data.item_title}
                                     onChange={(e) => addChecklistForm.setData("item_title", e.target.value)}
                                     placeholder="e.g. Conduct elevation survey and record boundary coordinates"
-                                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 shadow-2xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                    className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs text-slate-800 shadow-2xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                                 />
                             </div>
 
@@ -3505,7 +3505,7 @@ function TaskRow({
                             <button
                                 type="submit"
                                 disabled={addChecklistForm.processing}
-                                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {addChecklistForm.processing ? "Adding..." : "Add Checklist Item"}
                             </button>
@@ -3543,7 +3543,7 @@ function TaskRow({
                         {/* Modal Header */}
                         <div className="flex items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                             <div className="flex items-center gap-3">
-                                <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                     {task.task_code}
                                 </span>
                                 <div>
@@ -3599,7 +3599,7 @@ function TaskRow({
                                         <p className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
                                             <span>☑️</span> Checklists
                                         </p>
-                                        <p className="mt-1 font-semibold text-indigo-600 dark:text-indigo-400">
+                                        <p className="mt-1 font-semibold text-emerald-600 dark:text-emerald-400">
                                             {completedChecklists} of {taskChecklists.length} done
                                         </p>
                                     </div>
@@ -3629,8 +3629,8 @@ function TaskRow({
                                                         onClick={() => setActiveVisitTab(idx)}
                                                         className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                                                             activeVisitTab === idx
-                                                                ? "border-indigo-500 bg-indigo-600 text-white shadow-2xs"
-                                                                : "border-slate-200 bg-white text-slate-600 hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                                                ? "border-emerald-500 bg-emerald-600 text-white shadow-2xs"
+                                                                : "border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                                                         }`}
                                                     >
                                                         Day {visitItem.day_number || idx + 1}
@@ -3642,15 +3642,15 @@ function TaskRow({
                                                     onClick={() => setActiveVisitTab(activeVisitTab === "all" ? 0 : "all")}
                                                     className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
                                                         activeVisitTab === "all"
-                                                            ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
-                                                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+                                                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                                     }`}
                                                 >
                                                     {activeVisitTab === "all" ? "Single Day View" : `View All Days (${taskVisits.length})`}
                                                 </button>
                                             </div>
                                         ) : (
-                                            <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                                 Latest: Day {taskVisits[0]?.day_number || 1}
                                             </span>
                                         )}
@@ -3679,12 +3679,12 @@ function TaskRow({
                                             {/* Submitter Info Card */}
                                             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-bold text-sm">
+                                                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 font-bold text-sm">
                                                         {(v.checked_in_by?.name || (isDriverTask ? "D" : isSurveyorTask ? "S" : "M")).charAt(0).toUpperCase()}
                                                     </div>
                                                     <div>
                                                         <div className="flex items-center gap-2">
-                                                            <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                                                            <span className="font-bold text-emerald-600 dark:text-emerald-400">
                                                                 Day {v.day_number || 1} {isDriverTask ? "Driver Trip Update" : (isSurveyorTask ? "Survey Update" : "Task Update")}
                                                             </span>
                                                         </div>
@@ -3735,7 +3735,7 @@ function TaskRow({
                                                     </div>
                                                     <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
                                                         <p className="text-[11px] font-medium text-slate-400">Points Captured</p>
-                                                        <p className="mt-1 text-base font-bold text-indigo-600 dark:text-indigo-400 truncate">
+                                                        <p className="mt-1 text-base font-bold text-emerald-600 dark:text-emerald-400 truncate">
                                                             {hasPoints ? v.total_points_captured : "—"}
                                                         </p>
                                                     </div>
@@ -3817,7 +3817,7 @@ function TaskRow({
                                                                         href={docHref}
                                                                         target="_blank"
                                                                         rel="noreferrer noopener"
-                                                                        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-300"
+                                                                        className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300"
                                                                     >
                                                                         <span>Download / View File</span>
                                                                         <span>↓</span>
@@ -3838,7 +3838,7 @@ function TaskRow({
                                                                             key={pIdx}
                                                                             type="button"
                                                                             onClick={() => setPreviewImage(photoHref)}
-                                                                            className="group relative h-28 w-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xs transition hover:scale-[1.02] hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900"
+                                                                            className="group relative h-28 w-44 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xs transition hover:scale-[1.02] hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-900"
                                                                         >
                                                                             <img
                                                                                 src={photoHref}
@@ -3897,7 +3897,7 @@ function TaskRow({
                                             <button
                                                 type="button"
                                                 onClick={() => setShowModalChecklists((prev) => !(prev ?? (completedChecklists < taskChecklists.length)))}
-                                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-600 hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400"
                                             >
                                                 <span>{isChecklistsOpen ? "Hide Items" : `View Items (${taskChecklists.length})`}</span>
                                                 <span>{isChecklistsOpen ? "▴" : "▾"}</span>
@@ -3929,7 +3929,7 @@ function TaskRow({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setPreviewImage(c.image_url_1)}
-                                                                    className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                                    className="text-[11px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                                                                 >
                                                                     📷 Proof 1
                                                                 </button>
@@ -3938,7 +3938,7 @@ function TaskRow({
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => setPreviewImage(c.image_url_2)}
-                                                                    className="text-[11px] font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                                                                    className="text-[11px] font-medium text-emerald-600 hover:underline dark:text-emerald-400"
                                                                 >
                                                                     📷 Proof 2
                                                                 </button>
@@ -3960,10 +3960,10 @@ function TaskRow({
 
                             {/* Drafting & CAD Drawing Phase Section */}
                             {((isSurveyorTask && isSurveyApproved) || isDraftingAssigned || isCurrentUserDraftPerson || drawingRevisions.length > 0) && (
-                                <div id="drafting-cad-workspace-card" className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-5 dark:border-indigo-900/60 dark:bg-indigo-950/20 mt-6 shadow-sm">
-                                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 pb-3 dark:border-indigo-900/60">
+                                <div id="drafting-cad-workspace-card" className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20 mt-6 shadow-sm">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-3 dark:border-emerald-900/60">
                                         <div className="flex items-center gap-2">
-                                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-base text-white shadow-xs">
+                                            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-base text-white shadow-xs">
                                                 📐
                                             </span>
                                             <div>
@@ -3972,7 +3972,7 @@ function TaskRow({
                                                 </h4>
                                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                                     {assignedDraftPerson ? (
-                                                        <span>Assigned Draft Person: <strong className="text-indigo-700 dark:text-indigo-300">{assignedDraftPerson.name}</strong></span>
+                                                        <span>Assigned Draft Person: <strong className="text-emerald-700 dark:text-emerald-300">{assignedDraftPerson.name}</strong></span>
                                                     ) : (
                                                         <span>Drafting job queued for project assignment</span>
                                                     )}
@@ -3990,7 +3990,7 @@ function TaskRow({
                                                     ⏳ Awaiting Drawing Review
                                                 </span>
                                             ) : (
-                                                <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                                                <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                                     Drafting In Progress
                                                 </span>
                                             )}
@@ -3999,7 +3999,7 @@ function TaskRow({
                                                 <button
                                                     type="button"
                                                     onClick={() => setShowDraftUploadSection((prev) => !prev)}
-                                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500"
+                                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500"
                                                 >
                                                     {showDraftUploadSection ? "Close Form" : "+ Upload CAD Drawing"}
                                                 </button>
@@ -4035,11 +4035,11 @@ function TaskRow({
                                                 return (
                                                     <div
                                                         key={rev.id}
-                                                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-white p-3 shadow-2xs dark:border-indigo-900/50 dark:bg-slate-900"
+                                                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-white p-3 shadow-2xs dark:border-emerald-900/50 dark:bg-slate-900"
                                                     >
                                                         <div className="min-w-0">
                                                             <div className="flex items-center gap-2">
-                                                                <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+                                                                <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                                                     Rev #{rev.revision_no || 1}
                                                                 </span>
                                                                 <span className="text-xs font-bold text-slate-900 dark:text-white">
@@ -4078,7 +4078,7 @@ function TaskRow({
                                                                     target="_blank"
                                                                     rel="noreferrer noopener"
                                                                     download={dwgDoc?.original_name || true}
-                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                                                 >
                                                                     📥 Download CAD File
                                                                 </a>
@@ -4150,7 +4150,7 @@ function TaskRow({
                                             )}
                                         </div>
                                     ) : (
-                                        <div className="mt-3 rounded-xl border border-dashed border-indigo-200 p-4 text-center dark:border-indigo-900/50">
+                                        <div className="mt-3 rounded-xl border border-dashed border-emerald-200 p-4 text-center dark:border-emerald-900/50">
                                             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
                                                 No CAD drawing files submitted yet for this task.
                                             </p>
@@ -4162,7 +4162,7 @@ function TaskRow({
 
                                     {/* Inline CAD Submission Form (for Draft Person or Admin upload) */}
                                     {(showDraftUploadSection || (isCurrentUserDraftPerson && drawingRevisions.length === 0)) && (
-                                        <form onSubmit={handleDraftSubmit} className="mt-4 rounded-xl border border-indigo-200 bg-white p-4 shadow-sm dark:border-indigo-900/60 dark:bg-slate-900">
+                                        <form onSubmit={handleDraftSubmit} className="mt-4 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm dark:border-emerald-900/60 dark:bg-slate-900">
                                             <h5 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                                 <span>📤</span>
                                                 <span>Submit CAD Drawing Files (DWG / PDF / Image)</span>
@@ -4182,7 +4182,7 @@ function TaskRow({
                                                         onChange={(e) => draftUploadForm.setData("drawing_title", e.target.value)}
                                                         required
                                                         placeholder="e.g. Site Boundary & Topographic CAD Plan"
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     />
                                                 </div>
 
@@ -4196,7 +4196,7 @@ function TaskRow({
                                                         onChange={(e) => draftUploadForm.setData("drawing_no", e.target.value)}
                                                         required
                                                         placeholder="e.g. DWG-TSK-00012-01"
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     />
                                                 </div>
 
@@ -4209,7 +4209,7 @@ function TaskRow({
                                                         value={draftUploadForm.data.khasra_number}
                                                         onChange={(e) => draftUploadForm.setData("khasra_number", e.target.value)}
                                                         placeholder="e.g. Khasra 142/3, 144/1"
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     />
                                                 </div>
 
@@ -4222,7 +4222,7 @@ function TaskRow({
                                                         value={draftUploadForm.data.site_area}
                                                         onChange={(e) => draftUploadForm.setData("site_area", e.target.value)}
                                                         placeholder="e.g. 2,500 sq ft / 1.5 Acres"
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     />
                                                 </div>
 
@@ -4233,7 +4233,7 @@ function TaskRow({
                                                     <select
                                                         value={draftUploadForm.data.drawing_type}
                                                         onChange={(e) => draftUploadForm.setData("drawing_type", e.target.value)}
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     >
                                                         <option value="topographic">Topographic Survey Plan</option>
                                                         <option value="architectural">Architectural Layout</option>
@@ -4253,7 +4253,7 @@ function TaskRow({
                                                         min="1"
                                                         value={draftUploadForm.data.revision_no}
                                                         onChange={(e) => draftUploadForm.setData("revision_no", e.target.value)}
-                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                     />
                                                 </div>
 
@@ -4265,7 +4265,7 @@ function TaskRow({
                                                         type="file"
                                                         accept=".dwg,.dxf,.zip,image/*,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.heic"
                                                         onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files?.[0] || null)}
-                                                        className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-indigo-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+                                                        className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
                                                     />
                                                     <p className="mt-1 text-[10px] text-slate-400">
                                                         Optional — upload .DWG, .DXF, .ZIP archive, or image (.JPG, .PNG, .WEBP).
@@ -4300,7 +4300,7 @@ function TaskRow({
                                                     value={draftUploadForm.data.scope_of_work}
                                                     onChange={(e) => draftUploadForm.setData("scope_of_work", e.target.value)}
                                                     placeholder="Detailed scope of CAD drawing (boundary demarcation, contours, structural alignment...)"
-                                                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                 />
                                             </div>
 
@@ -4313,7 +4313,7 @@ function TaskRow({
                                                     value={draftUploadForm.data.changes_made}
                                                     onChange={(e) => draftUploadForm.setData("changes_made", e.target.value)}
                                                     placeholder="Specify layer standards, contours, adjustments made from field coordinates..."
-                                                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                                 />
                                             </div>
 
@@ -4449,7 +4449,7 @@ function TaskRow({
                                                         setShowDetailsModal(false);
                                                         setShowTransferModal(true);
                                                     }}
-                                                    className="rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200"
+                                                    className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
                                                 >
                                                     Re-assign / Transfer Task
                                                 </button>
@@ -4460,7 +4460,7 @@ function TaskRow({
                                                     ✓ Survey Approved
                                                 </span>
                                                 {assignedDraftPerson && (
-                                                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-bold text-violet-700 dark:border-violet-900/40 dark:bg-violet-950/40 dark:text-violet-300">
+                                                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 dark:border-teal-900/40 dark:bg-teal-950/40 dark:text-teal-300">
                                                         ⭐ Drafter: {assignedDraftPerson.name}
                                                     </span>
                                                 )}
@@ -4470,7 +4470,7 @@ function TaskRow({
                                                         setShowDetailsModal(false);
                                                         setShowTransferModal(true);
                                                     }}
-                                                    className="rounded-xl border border-violet-300 bg-violet-50 px-3.5 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-200"
+                                                    className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
                                                 >
                                                     Re-assign / Transfer Task
                                                 </button>
@@ -4585,7 +4585,7 @@ function TaskRow({
                                             }));
                                         }}
                                         required
-                                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                        className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                     >
                                         <option value="">-- Choose Project Team Member --</option>
                                         {assignableTeamMembers.map((tm) => {
@@ -4613,7 +4613,7 @@ function TaskRow({
                                     type="date"
                                     value={transferForm.data.due_date}
                                     onChange={(e) => transferForm.setData("due_date", e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
 
@@ -4627,7 +4627,7 @@ function TaskRow({
                                     onChange={(e) => transferForm.setData("notes", e.target.value)}
                                     rows={3}
                                     placeholder="e.g. Generate 2D topographic DWG with contour lines from points captured. Follow municipality standard layers..."
-                                    className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 bg-white p-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -4644,7 +4644,7 @@ function TaskRow({
                             <button
                                 type="submit"
                                 disabled={transferForm.processing || assignableTeamMembers.length === 0}
-                                className="rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-violet-500 hover:to-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
                             >
                                 {transferForm.processing ? "Assigning Task..." : "Confirm & Transfer Task"}
                             </button>
@@ -4739,14 +4739,14 @@ function CadImagePreviewButton({ href, alt = "CAD Preview" }) {
             href={href}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
         >
             {!imgFailed && href ? (
                 <img
                     src={href}
                     alt={alt}
                     onError={() => setImgFailed(true)}
-                    className="h-5 w-5 rounded border border-indigo-200 object-cover dark:border-indigo-700"
+                    className="h-5 w-5 rounded border border-emerald-200 object-cover dark:border-emerald-700"
                 />
             ) : (
                 <span aria-hidden="true">🖼️</span>
@@ -4838,7 +4838,7 @@ function FileAttachment({ path, span = "" }) {
                 href={href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
             >
                 📄 <span className="truncate max-w-[220px]">{name}</span>
             </a>
@@ -4910,12 +4910,12 @@ function SurveyVisitCard({ visit }) {
             </div>
 
             {visit.submission ? (
-                <div className="mt-3 rounded-xl bg-indigo-50/60 p-3 text-xs dark:bg-indigo-950/20">
+                <div className="mt-3 rounded-xl bg-emerald-50/60 p-3 text-xs dark:bg-emerald-950/20">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-medium text-indigo-900 dark:text-indigo-100">Submission Status</p>
+                        <p className="font-medium text-emerald-900 dark:text-emerald-100">Submission Status</p>
                         <StatusBadge value={visit.submission.status_key || visit.submission.status} />
                     </div>
-                    <p className="mt-1 text-indigo-700/80 dark:text-indigo-200/80">
+                    <p className="mt-1 text-emerald-700/80 dark:text-emerald-200/80">
                         Submitted by {visit.submission.submitted_by?.name || visit.submission.submittedBy?.name || "Unknown"}
                         {" • "}
                         {formatDateTime(visit.submission.submitted_at) || "—"}
@@ -4969,12 +4969,12 @@ function SurveyPlanCard({ plan }) {
     const visits = plan.visits || [];
 
     return (
-        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-xs transition-all duration-200 hover:border-indigo-300/80 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/40">
+        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-xs transition-all duration-200 hover:border-emerald-300/80 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-emerald-500/40">
             {/* Card Header: Code Badge, Title & Status */}
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="inline-flex items-center rounded-lg border border-indigo-200/70 bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        <span className="inline-flex items-center rounded-lg border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                             {plan.survey_code}
                         </span>
                         <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
@@ -5025,7 +5025,7 @@ function SurveyPlanCard({ plan }) {
             {/* Bottom bar with Visits Summary & View More button */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3.5 dark:border-slate-800">
                 <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-indigo-200/60 bg-indigo-50 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200/60 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         {visits.length}
                     </span>
                     <span className="font-medium">
@@ -5038,16 +5038,16 @@ function SurveyPlanCard({ plan }) {
                 <button
                     type="button"
                     onClick={() => setShowModal(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/90 px-4 py-2 text-xs font-semibold text-indigo-700 shadow-xs transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:border-indigo-400 dark:hover:bg-indigo-500/25"
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2 text-xs font-semibold text-emerald-700 shadow-xs transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/25"
                 >
                     <span>👁️</span>
                     <span>View More Details</span>
                     {visits.length > 0 && (
-                        <span className="inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-indigo-500">
+                        <span className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-emerald-500">
                             {visits.length}
                         </span>
                     )}
-                    <span className="text-indigo-500 dark:text-indigo-300">↗</span>
+                    <span className="text-emerald-500 dark:text-emerald-300">↗</span>
                 </button>
             </div>
 
@@ -5059,7 +5059,7 @@ function SurveyPlanCard({ plan }) {
                         <div className="flex items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                         {plan.survey_code}
                                     </span>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -5084,14 +5084,14 @@ function SurveyPlanCard({ plan }) {
                         {/* Modal Body - Scrollable */}
                         <div className="flex-1 space-y-6 overflow-y-auto p-6">
                             {/* Plan Overview Card */}
-                            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-indigo-50/20 p-5 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-950">
+                            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/20 p-5 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-950">
                                 <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Survey Plan Overview
                                 </h4>
                                 <div className="mt-3 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
                                     <div>
                                         <p className="text-slate-400">Survey Code</p>
-                                        <p className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{plan.survey_code}</p>
+                                        <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{plan.survey_code}</p>
                                     </div>
                                     <div>
                                         <p className="text-slate-400">Planned Date</p>
@@ -5134,7 +5134,7 @@ function SurveyPlanCard({ plan }) {
                                         <span>Field Check-in Visits & Survey Reports ({visits.length})</span>
                                     </h4>
                                     {visits.length > 0 && (
-                                        <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
+                                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                                             Latest: Day {visits[0]?.day_number || 1}
                                         </span>
                                     )}
@@ -5208,7 +5208,7 @@ function LocationDisplay({ locationName, address, lat, lng, className = "" }) {
                             href={`https://www.google.com/maps?q=${encodeURIComponent(Number(lat))},${encodeURIComponent(Number(lng))}`}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-indigo-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
                         >
                             Open in Maps
                         </a>
@@ -5291,7 +5291,7 @@ function SelectField({ form, name, label, options, onChangeCustom }) {
                         {selectedBadges.map((badge, idx) => (
                             <span
                                 key={idx}
-                                className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-700/10 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-400/30"
+                                className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30"
                             >
                                 {badge}
                             </span>
@@ -5403,7 +5403,7 @@ function TeamMemberRow({
 
     return (
         <>
-            <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-indigo-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/30">
+            <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-emerald-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500/30">
                 <div>
                     <div className="flex items-start justify-between gap-2.5">
                         <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -5414,12 +5414,12 @@ function TeamMemberRow({
                                         {memberName}
                                     </p>
                                     {teamMember.is_primary && (
-                                        <span className="shrink-0 rounded-full border border-indigo-200/70 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-900/20 dark:text-indigo-300">
+                                        <span className="shrink-0 rounded-full border border-emerald-200/70 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-900/20 dark:text-emerald-300">
                                             Primary
                                         </span>
                                     )}
                                 </div>
-                                <p className="truncate text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                                <p className="truncate text-xs font-medium text-emerald-600 dark:text-emerald-400">
                                     {teamMember.role?.name || "No role assigned"}
                                 </p>
                                 <p className="mt-1 line-clamp-2 text-xs text-slate-500 dark:text-slate-400" title={memberScope}>
@@ -5457,7 +5457,7 @@ function TeamMemberRow({
                                 <button
                                     type="button"
                                     onClick={openEditModal}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-300 dark:hover:bg-indigo-900/30"
+                                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-300 dark:hover:bg-emerald-900/30"
                                 >
                                     <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                                         <path strokeLinecap="round" strokeLinejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -5498,7 +5498,7 @@ function TeamMemberRow({
                                     <a
                                         href={`tel:${sanitizedTel}`}
                                         title={`Call ${memberName}: ${rawPhone}`}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
                                     >
                                         <span aria-hidden="true">📞</span>
                                         <span>{rawPhone}</span>
@@ -5508,7 +5508,7 @@ function TeamMemberRow({
                                     <a
                                         href={`mailto:${sanitizedEmail}`}
                                         title={`Email ${memberName}: ${sanitizedEmail}`}
-                                        className="inline-flex max-w-[170px] items-center gap-1 truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                                        className="inline-flex max-w-[170px] items-center gap-1 truncate rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
                                     >
                                         <span aria-hidden="true">✉</span>
                                         <span className="truncate">{sanitizedEmail}</span>
@@ -5568,7 +5568,7 @@ function TeamMemberRow({
                             <button
                                 type="submit"
                                 disabled={editForm.processing}
-                                className="flex-1 rounded-xl bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500 disabled:opacity-60"
+                                className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {editForm.processing ? "Saving..." : "Save Changes"}
                             </button>

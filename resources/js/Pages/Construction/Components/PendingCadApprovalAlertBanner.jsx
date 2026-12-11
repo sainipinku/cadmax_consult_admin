@@ -50,7 +50,7 @@ export default function PendingCadApprovalAlertBanner({
                             </p>
                             <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
                                 Drawing:{" "}
-                                <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                                <span className="font-semibold text-emerald-700 dark:text-emerald-300">
                                     {item.drawing_no || `Rev ${item.revision_no || 1}`}
                                 </span>
                                 {item.assigned_by_name ? ` · Assigned by ${item.assigned_by_name}` : ""}

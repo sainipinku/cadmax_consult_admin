@@ -7,6 +7,7 @@ import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import RoleUsersDynamicDropdown from '@/Components/RoleUsersDynamicDropdown';
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import { useInitialDarkMode } from '@/lib/useInitialDarkMode';
 import { Toaster } from 'react-hot-toast';
 import { IoMoon } from "react-icons/io5";
 import { FaChevronDown, FaSun } from "react-icons/fa6";
@@ -95,22 +96,7 @@ export default function AuthenticatedLayout({ header, children }) {
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
 
     // for dark and light mode:
-    const [darkMode, setDarkMode] = useState(() =>
-        localStorage.theme == "dark" ||
-        (!("theme" in localStorage) &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
+    const [darkMode, setDarkMode] = useInitialDarkMode();
 
     const [openMenu, setOpenMenu] = useState(null)
 

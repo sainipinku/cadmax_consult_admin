@@ -641,7 +641,7 @@ export default function List({ equipments, categories, employees, projects, filt
 
             {/* View Modal */}
             <Modal show={isViewOpen} onClose={handleCloseView} maxWidth="2xl" topCloseButton={true} handleTopClose={handleCloseView}>
-                <div className="p-2 md:p-4 dark:bg-[#080626]">
+                <div className="p-2 md:p-4 dark:bg-slate-900">
                     <h2 className="text-xl font-bold mb-6 dark:text-white">Equipment Details</h2>
                     {viewEquipment && (
                         <div className="space-y-4">
@@ -759,7 +759,7 @@ export default function List({ equipments, categories, employees, projects, filt
 
             {/* Add/Edit Modal */}
             <Modal show={isOpen} onClose={handleClose} maxWidth="6xl" topCloseButton={true} handleTopClose={handleClose}>
-                <div className="p-2 md:p-4 dark:bg-[#080626]">
+                <div className="p-2 md:p-4 dark:bg-slate-900">
                     <h2 className="text-xl font-bold mb-6 dark:text-white">
                         {currentEquipment ? "Edit Equipment" : "Add Equipment"}
                     </h2>
@@ -913,7 +913,7 @@ export default function List({ equipments, categories, employees, projects, filt
 
             {/* Assign / Reassign Modal */}
             <Modal show={isAssignOpen} onClose={handleCloseAssign} maxWidth="lg" topCloseButton={true} handleTopClose={handleCloseAssign}>
-                <div className="p-4 md:p-6 dark:bg-[#080626]">
+                <div className="p-4 md:p-6 dark:bg-slate-900">
                     <div className="flex items-center gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
                         <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shadow-sm">
                             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

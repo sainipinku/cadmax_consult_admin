@@ -892,7 +892,7 @@ export default function DynamicChecklistManager({
             <span id="chk-group-default" className="sr-only pointer-events-none" />
             {/* Header & Metrics */}
             <div className="dcm-header-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800/90 dark:bg-slate-900/95">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 opacity-85" />
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-400 opacity-85" />
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -900,7 +900,7 @@ export default function DynamicChecklistManager({
                             <span
                                 onMouseEnter={(e) => handlePopEnter(e, { scale: 1.08, y: -2 })}
                                 onMouseLeave={handlePopLeave}
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/15 to-violet-500/15 text-base text-indigo-700 ring-1 ring-indigo-500/20 dark:from-indigo-500/20 dark:to-violet-500/20 dark:text-indigo-300 dark:ring-indigo-400/25"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 text-base text-emerald-700 ring-1 ring-emerald-500/20 dark:from-emerald-500/20 dark:to-teal-500/20 dark:text-emerald-300 dark:ring-emerald-400/25"
                             >
                                 📋
                             </span>
@@ -911,7 +911,7 @@ export default function DynamicChecklistManager({
                                 >
                                     {TITLE_WORDS.map((word) => (
                                         <span key={word} className="inline-flex overflow-hidden py-0.5">
-                                            <span className="dcm-title-word inline-block bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-indigo-200 dark:to-white">
+                                            <span className="dcm-title-word inline-block bg-gradient-to-r from-slate-900 via-emerald-900 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-emerald-200 dark:to-white">
                                                 {word}
                                             </span>
                                         </span>
@@ -922,7 +922,7 @@ export default function DynamicChecklistManager({
                                         Total <strong className="font-semibold text-slate-700 dark:text-slate-200">{built.totals.completed}</strong> of{" "}
                                         <strong className="font-semibold text-slate-700 dark:text-slate-200">{built.totals.total}</strong> items completed
                                     </span>
-                                    <span className="inline-flex items-center rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 ring-1 ring-indigo-200/70 dark:bg-indigo-500/15 dark:text-indigo-300 dark:ring-indigo-500/30">
+                                    <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30">
                                         <span ref={pctRef} className="dcm-pct-value">
                                             {completionPct}%
                                         </span>
@@ -939,7 +939,7 @@ export default function DynamicChecklistManager({
                         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 ring-1 ring-inset ring-slate-200/70 dark:bg-slate-800/90 dark:ring-slate-700/60">
                             <div
                                 ref={progressBarRef}
-                                className="dcm-progress-fill h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500"
+                                className="dcm-progress-fill h-full rounded-full bg-gradient-to-r from-teal-500 via-emerald-500 to-emerald-400"
                                 style={{ width: `${completionPct}%` }}
                             />
                         </div>
@@ -955,7 +955,7 @@ export default function DynamicChecklistManager({
                                 <select
                                     value={filterTaskKey}
                                     onChange={(e) => setFilterTaskKey(e.target.value)}
-                                    className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition focus:border-indigo-500 focus:bg-white focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                                    className="rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm transition focus:border-emerald-500 focus:bg-white focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                                 >
                                     <option value="all">All Project Tasks ({taskOptions.length})</option>
                                     {taskOptions.map((opt) => (
@@ -973,7 +973,7 @@ export default function DynamicChecklistManager({
                                 onClick={() => setGroupingMode("group")}
                                 className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                                     groupingMode === "group"
-                                        ? "bg-indigo-600 text-white shadow-sm"
+                                        ? "bg-emerald-600 text-white shadow-sm"
                                         : "text-slate-600 hover:bg-slate-200/80 dark:text-slate-300 dark:hover:bg-slate-800"
                                 }`}
                             >
@@ -984,7 +984,7 @@ export default function DynamicChecklistManager({
                                 onClick={() => setGroupingMode("day")}
                                 className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                                     groupingMode === "day"
-                                        ? "bg-indigo-600 text-white shadow-sm"
+                                        ? "bg-emerald-600 text-white shadow-sm"
                                         : "text-slate-600 hover:bg-slate-200/80 dark:text-slate-300 dark:hover:bg-slate-800"
                                 }`}
                             >
@@ -1001,7 +1001,7 @@ export default function DynamicChecklistManager({
                                 className={`dcm-header-control inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold shadow-sm transition-colors ${
                                     showAddForm
                                         ? "bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                                        : "bg-indigo-600 text-white hover:bg-indigo-500 shadow-indigo-500/20"
+                                        : "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-500/20"
                                 }`}
                             >
                                 {showAddForm ? (
@@ -1031,11 +1031,11 @@ export default function DynamicChecklistManager({
             {variant === "project-show" && canManage && showAddForm ? (
                 <div
                     ref={addFormRef}
-                    className="dcm-add-form-panel rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/60 via-white to-violet-50/50 p-5 shadow-sm dark:border-indigo-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30"
+                    className="dcm-add-form-panel rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/50 p-5 shadow-sm dark:border-emerald-900/50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/30"
                 >
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-indigo-100/80 pb-4 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-emerald-100/80 pb-4 dark:border-slate-800">
                         <div>
-                            <h3 className="text-sm font-bold text-indigo-950 dark:text-indigo-200">
+                            <h3 className="text-sm font-bold text-emerald-950 dark:text-emerald-200">
                                 Attach Checklist Item to Task or Survey Plan
                             </h3>
                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -1051,7 +1051,7 @@ export default function DynamicChecklistManager({
                             <select
                                 value={createTaskKey}
                                 onChange={handleCreateTaskChange}
-                                className="w-full rounded-xl border border-indigo-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-indigo-800 dark:bg-slate-900 dark:text-white"
+                                className="w-full rounded-xl border border-emerald-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-emerald-800 dark:bg-slate-900 dark:text-white"
                             >
                                 {taskOptions.map((opt) => (
                                     <option key={opt.key} value={opt.key}>
@@ -1064,10 +1064,10 @@ export default function DynamicChecklistManager({
 
                     {/* Active Selected Task Badge Card */}
                     {selectedCreateTask ? (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200/70 bg-indigo-50/70 px-4 py-2.5 text-xs dark:border-indigo-900/40 dark:bg-indigo-950/40">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/70 bg-emerald-50/70 px-4 py-2.5 text-xs dark:border-emerald-900/40 dark:bg-emerald-950/40">
                             <div className="flex items-center gap-2">
-                                <span className="font-bold text-indigo-900 dark:text-indigo-200">Target Task:</span>
-                                <span className="rounded-md bg-indigo-600 px-2 py-0.5 font-mono text-[11px] text-white">
+                                <span className="font-bold text-emerald-900 dark:text-emerald-200">Target Task:</span>
+                                <span className="rounded-md bg-emerald-600 px-2 py-0.5 font-mono text-[11px] text-white">
                                     {selectedCreateTask.code}
                                 </span>
                                 <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedCreateTask.title}</span>
@@ -1091,7 +1091,7 @@ export default function DynamicChecklistManager({
                                     value={createForm.data.item_title}
                                     onChange={(e) => createForm.setData("item_title", e.target.value)}
                                     placeholder="e.g. Conduct elevation survey and record boundary coordinates"
-                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
 
@@ -1106,7 +1106,7 @@ export default function DynamicChecklistManager({
                                     value={createForm.data.assign_hours}
                                     onChange={(e) => createForm.setData("assign_hours", e.target.value)}
                                     placeholder="e.g. 2.5"
-                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
 
@@ -1121,7 +1121,7 @@ export default function DynamicChecklistManager({
                                         createForm.setData("status", val);
                                         createForm.setData("is_completed", val === "completed");
                                     }}
-                                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 >
                                     <option value="pending">Pending</option>
                                     <option value="in_progress">In Progress</option>
@@ -1140,7 +1140,7 @@ export default function DynamicChecklistManager({
                                     min="1"
                                     value={createForm.data.day_number}
                                     onChange={(e) => createForm.setData("day_number", e.target.value)}
-                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
 
@@ -1153,7 +1153,7 @@ export default function DynamicChecklistManager({
                                     value={createForm.data.notes}
                                     onChange={(e) => createForm.setData("notes", e.target.value)}
                                     placeholder="Add optional notes or field remarks..."
-                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs shadow-sm focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                 />
                             </div>
                         </div>
@@ -1184,7 +1184,7 @@ export default function DynamicChecklistManager({
                                             type="file"
                                             accept="image/*"
                                             onChange={(e) => handleImage1Change(e, createForm.setData, setImg1Preview)}
-                                            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+                                            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
                                         />
                                     )}
                                 </div>
@@ -1209,7 +1209,7 @@ export default function DynamicChecklistManager({
                                             type="file"
                                             accept="image/*"
                                             onChange={(e) => handleImage2Change(e, createForm.setData, setImg2Preview)}
-                                            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100"
+                                            className="block w-full text-xs text-slate-500 file:mr-3 file:rounded-xl file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
                                         />
                                     )}
                                 </div>
@@ -1229,7 +1229,7 @@ export default function DynamicChecklistManager({
                                 disabled={createForm.processing}
                                 onMouseEnter={(e) => handlePopEnter(e, { scale: 1.04, y: -1.5 })}
                                 onMouseLeave={handlePopLeave}
-                                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-md hover:bg-indigo-500 disabled:opacity-60"
+                                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-md hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {createForm.processing ? "Saving Checklist..." : "➕ Add Checklist Item"}
                             </button>
@@ -1257,7 +1257,7 @@ export default function DynamicChecklistManager({
                                     data-dcm-index={groupIndex}
                                     onMouseEnter={(e) => handlePopEnter(e, { scale: 1.014, y: -3 })}
                                     onMouseLeave={handlePopLeave}
-                                    className="dcm-group-card scroll-mt-24 rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm transition-colors hover:border-indigo-300/80 hover:shadow-md hover:shadow-indigo-500/5 dark:border-slate-800 dark:bg-slate-900/95 dark:hover:border-indigo-500/40"
+                                    className="dcm-group-card scroll-mt-24 rounded-xl border border-slate-200/90 bg-white p-3 shadow-sm transition-colors hover:border-emerald-300/80 hover:shadow-md hover:shadow-emerald-500/5 dark:border-slate-800 dark:bg-slate-900/95 dark:hover:border-emerald-500/40"
                                 >
                                     <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2 dark:border-slate-800">
                                         <div className="min-w-0 flex-1">
@@ -1289,7 +1289,7 @@ export default function DynamicChecklistManager({
 
                                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                                         <div
-                                            className="dcm-group-progress-fill h-full rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500"
+                                            className="dcm-group-progress-fill h-full rounded-full bg-gradient-to-r from-teal-500 via-emerald-500 to-emerald-400"
                                             style={{ width: `${pct}%` }}
                                         />
                                     </div>
@@ -1300,7 +1300,7 @@ export default function DynamicChecklistManager({
                                                 key={`${item.source}-${item.id}`}
                                                 onMouseEnter={(e) => handlePopEnter(e, { scale: 1.012, y: -1.5 })}
                                                 onMouseLeave={handlePopLeave}
-                                                className="dcm-checklist-row rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 transition-colors hover:border-indigo-300/80 hover:bg-white hover:shadow-sm dark:border-slate-800/90 dark:bg-slate-950/70 dark:hover:border-indigo-500/40 dark:hover:bg-slate-900/90"
+                                                className="dcm-checklist-row rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2 transition-colors hover:border-emerald-300/80 hover:bg-white hover:shadow-sm dark:border-slate-800/90 dark:bg-slate-950/70 dark:hover:border-emerald-500/40 dark:hover:bg-slate-900/90"
                                             >
                                                 <div className="flex items-start justify-between gap-2">
                                                     <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2">
@@ -1309,7 +1309,7 @@ export default function DynamicChecklistManager({
                                                             disabled={!canManage}
                                                             checked={!!item.is_completed}
                                                             onChange={(e) => runToggle(group, item, e.currentTarget)}
-                                                            className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900"
+                                                            className="mt-0.5 h-3.5 w-3.5 shrink-0 cursor-pointer rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-900"
                                                         />
                                                         <div className="min-w-0 flex-1">
                                                             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -1342,7 +1342,7 @@ export default function DynamicChecklistManager({
                                                                 </span>
 
                                                                 {item.day_number ? (
-                                                                    <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[9px] font-semibold text-purple-700 ring-1 ring-purple-200/70 dark:bg-purple-900/25 dark:text-purple-300 dark:ring-purple-700/30">
+                                                                    <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[9px] font-semibold text-teal-700 ring-1 ring-teal-200/70 dark:bg-teal-900/25 dark:text-teal-300 dark:ring-teal-700/30">
                                                                         Day {item.day_number}
                                                                     </span>
                                                                 ) : null}
@@ -1391,7 +1391,7 @@ export default function DynamicChecklistManager({
                                                             onClick={() => setEditing({ group, item })}
                                                             onMouseEnter={(e) => handlePopEnter(e, { scale: 1.07, y: -1 })}
                                                             onMouseLeave={handlePopLeave}
-                                                            className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:opacity-50 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                                                            className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                                                         >
                                                             Edit
                                                         </button>
@@ -1433,7 +1433,7 @@ export default function DynamicChecklistManager({
                                     disabled={isLoadingMore}
                                     onMouseEnter={(e) => handlePopEnter(e, { scale: 1.04, y: -1.5 })}
                                     onMouseLeave={handlePopLeave}
-                                    className="dcm-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-wait disabled:opacity-90"
+                                    className="dcm-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 disabled:cursor-wait disabled:opacity-90"
                                 >
                                     {isLoadingMore ? (
                                         <span className="dcm-load-more-loader inline-flex items-center gap-2">
@@ -1631,7 +1631,7 @@ export default function DynamicChecklistManager({
                             <button
                                 type="submit"
                                 disabled={editForm.processing}
-                                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {editForm.processing ? "Saving..." : "Save Changes"}
                             </button>

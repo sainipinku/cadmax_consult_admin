@@ -389,7 +389,7 @@ export default function ProjectShow({
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="admin">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
 
-            <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            <div ref={metricsGridRef} className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <StatCard compact label="Team Members" value={project.team_members?.length || 0} />
                 <StatCard compact label="Budget Versions" value={project.budgets?.length || 0} />
                 <StatCard compact label="Survey Plans" value={project.survey_plans?.length || 0} />
@@ -400,13 +400,13 @@ export default function ProjectShow({
 
             <div ref={executionTasksRef} className="et-stage w-full space-y-3.5">
                 <div className="et-header-card relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-sm dark:border-slate-800/90 dark:bg-slate-900/95">
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-500 opacity-85" />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 opacity-85" />
                     <div className="flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
                             <span
                                 onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.08, y: -2 })}
                                 onMouseLeave={handleTaskPopLeave}
-                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/15 to-sky-500/15 text-base text-indigo-700 ring-1 ring-indigo-500/20 dark:from-indigo-500/20 dark:to-sky-500/20 dark:text-indigo-300"
+                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500/15 to-teal-500/15 text-base text-emerald-700 ring-1 ring-emerald-500/20 dark:from-emerald-500/20 dark:to-teal-500/20 dark:text-emerald-300"
                             >
                                 ⚡
                             </span>
@@ -417,7 +417,7 @@ export default function ProjectShow({
                                 >
                                     {EXECUTION_TASKS_TITLE_WORDS.map((word) => (
                                         <span key={word} className="inline-flex overflow-hidden py-0.5">
-                                            <span className="et-title-word inline-block bg-gradient-to-r from-slate-900 via-indigo-900 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-indigo-200 dark:to-white">
+                                            <span className="et-title-word inline-block bg-gradient-to-r from-slate-900 via-emerald-800 to-slate-900 bg-clip-text text-transparent dark:from-white dark:via-emerald-200 dark:to-white">
                                                 {word}
                                             </span>
                                         </span>
@@ -522,13 +522,13 @@ export default function ProjectShow({
                                     className={`et-task-card rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-900/95 ${
                                         isAssignedToCurrentUser
                                             ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
-                                            : "border-slate-200/90 hover:border-indigo-300/80 dark:border-slate-800 dark:hover:border-indigo-500/40"
+                                            : "border-slate-200/90 hover:border-emerald-300/80 dark:border-slate-800 dark:hover:border-emerald-500/40"
                                     }`}
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-center gap-1.5">
-                                                <span className="inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                                <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                                     {task.task_code}
                                                 </span>
                                                 <div className="scale-90 origin-left">
@@ -569,7 +569,7 @@ export default function ProjectShow({
                                                     className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-white transition ${
                                                         isAssignedToCurrentUser
                                                             ? "bg-rose-600 hover:bg-rose-500"
-                                                            : "bg-indigo-600 hover:bg-indigo-500"
+                                                            : "bg-emerald-600 hover:bg-emerald-500"
                                                     }`}
                                                 >
                                                     Review CAD
@@ -618,7 +618,7 @@ export default function ProjectShow({
                                         disabled={isLoadingMoreTasks}
                                         onMouseEnter={(e) => handleTaskPopEnter(e, { scale: 1.04, y: -1.5 })}
                                         onMouseLeave={handleTaskPopLeave}
-                                        className="et-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-indigo-500/20 transition hover:from-indigo-500 hover:to-violet-500 disabled:cursor-wait disabled:opacity-90"
+                                        className="et-load-more-btn inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-500 disabled:cursor-wait disabled:opacity-90"
                                     >
                                         {isLoadingMoreTasks ? (
                                             <span className="et-load-more-loader inline-flex items-center gap-2">
@@ -714,14 +714,14 @@ export default function ProjectShow({
                         return (
                             <div
                                 key={`${inModal ? "modal" : "inline"}-${teamMember.id}`}
-                                className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-indigo-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500/30"
+                                className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4 shadow-2xs transition hover:border-emerald-200/80 hover:bg-white dark:border-slate-800 dark:bg-slate-900 dark:hover:border-emerald-500/30"
                             >
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="flex min-w-0 items-start gap-3">
                                         <TeamMemberAvatar name={memberName} isPrimary={Boolean(teamMember.is_primary)} size="sm" />
                                         <div className="min-w-0">
                                             <p className="truncate font-semibold text-slate-900 dark:text-white" title={memberName}>{memberName}</p>
-                                            <p className="truncate text-xs font-medium text-indigo-600 dark:text-indigo-400">{teamMember.role?.name || "No role assigned"}</p>
+                                            <p className="truncate text-xs font-medium text-emerald-600 dark:text-emerald-400">{teamMember.role?.name || "No role assigned"}</p>
                                         </div>
                                     </div>
                                     <StatusBadge value={teamMember.status} />
@@ -741,7 +741,7 @@ export default function ProjectShow({
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
                             {project.survey_plans?.length > 0 && (
-                                <span className="inline-flex items-center rounded-full border border-indigo-200/70 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:border-indigo-500/20 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                <span className="inline-flex items-center rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300">
                                     {project.survey_plans.length} {project.survey_plans.length === 1 ? "Plan" : "Plans"}
                                 </span>
                             )}
@@ -749,7 +749,7 @@ export default function ProjectShow({
                                 <button
                                     type="button"
                                     onClick={openScopeModal}
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:bg-indigo-100 hover:border-indigo-300 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
                                 >
                                     <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -763,7 +763,7 @@ export default function ProjectShow({
                     <div className="space-y-4">
                         <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/70">
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2 dark:border-slate-800">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                                     Defined Project Scope
                                 </span>
                                 <div className="flex flex-wrap items-center gap-2">
@@ -798,7 +798,7 @@ export default function ProjectShow({
                                         <button
                                             type="button"
                                             onClick={openScopeModal}
-                                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-indigo-500"
+                                            className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500"
                                         >
                                             <span>+ Add Scope</span>
                                         </button>
@@ -850,7 +850,7 @@ export default function ProjectShow({
                                 value={scopeOfWorkForm.data.scope_of_work}
                                 onChange={(e) => scopeOfWorkForm.setData("scope_of_work", e.target.value)}
                                 placeholder="Enter detailed project scope of work, surveying requirements, CAD deliverables, milestones, or special instructions..."
-                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs focus:border-indigo-500 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             />
                             <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-400">
                                 <span>{scopeOfWorkForm.errors.scope_of_work ? <span className="text-rose-500 font-medium">{scopeOfWorkForm.errors.scope_of_work}</span> : "Visible to the project team on Project Details."}</span>
@@ -869,7 +869,7 @@ export default function ProjectShow({
                             <button
                                 type="submit"
                                 disabled={scopeOfWorkForm.processing}
-                                className="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {scopeOfWorkForm.processing ? "Saving..." : "Save Scope of Work"}
                             </button>
@@ -966,7 +966,7 @@ function LocationDisplay({ locationName, address, lat, lng, className = "" }) {
                             href={`https://www.google.com/maps?q=${encodeURIComponent(Number(lat))},${encodeURIComponent(Number(lng))}`}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-indigo-600 transition hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400 dark:hover:bg-slate-800"
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-emerald-600 transition hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
                         >
                             Open in Maps
                         </a>
@@ -1026,7 +1026,7 @@ function FileAttachment({ path, span = "" }) {
                 href={href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
             >
                 📄 <span className="truncate max-w-[220px]">{name}</span>
             </a>
@@ -1095,12 +1095,12 @@ function SurveyVisitCard({ visit }) {
             </div>
 
             {visit.submission ? (
-                <div className="mt-3 rounded-xl bg-indigo-50/60 p-3 text-xs dark:bg-indigo-950/20">
+                <div className="mt-3 rounded-xl bg-emerald-50/60 p-3 text-xs dark:bg-emerald-950/20">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-medium text-indigo-900 dark:text-indigo-100">Submission Status</p>
+                        <p className="font-medium text-emerald-900 dark:text-emerald-100">Submission Status</p>
                         <StatusBadge value={visit.submission.status_key || visit.submission.status} />
                     </div>
-                    <p className="mt-1 text-indigo-700/80 dark:text-indigo-200/80">
+                    <p className="mt-1 text-emerald-700/80 dark:text-emerald-200/80">
                         Submitted by {visit.submission.submitted_by?.name || visit.submission.submittedBy?.name || "Unknown"}
                         {" • "}
                         {formatDateTime(visit.submission.submitted_at) || "—"}
@@ -1154,12 +1154,12 @@ function SurveyPlanCard({ plan }) {
     const visits = plan.visits || [];
 
     return (
-        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-xs transition-all duration-200 hover:border-indigo-300/80 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-indigo-500/40">
+        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-xs transition-all duration-200 hover:border-emerald-300/80 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/90 dark:hover:border-emerald-500/40">
             {/* Card Header: Code Badge, Title & Status */}
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="inline-flex items-center rounded-lg border border-indigo-200/70 bg-indigo-50 px-2.5 py-1 font-mono text-xs font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                        <span className="inline-flex items-center rounded-lg border border-emerald-200/70 bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                             {plan.survey_code}
                         </span>
                         <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
@@ -1210,7 +1210,7 @@ function SurveyPlanCard({ plan }) {
             {/* Bottom bar with Visits Summary & View More button */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3.5 dark:border-slate-800">
                 <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-indigo-200/60 bg-indigo-50 text-[11px] font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-emerald-200/60 bg-emerald-50 text-[11px] font-bold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
                         {visits.length}
                     </span>
                     <span className="font-medium">
@@ -1223,16 +1223,16 @@ function SurveyPlanCard({ plan }) {
                 <button
                     type="button"
                     onClick={() => setShowModal(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/90 px-4 py-2 text-xs font-semibold text-indigo-700 shadow-xs transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:border-indigo-400 dark:hover:bg-indigo-500/25"
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-2 text-xs font-semibold text-emerald-700 shadow-xs transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:border-emerald-400 dark:hover:bg-emerald-500/25"
                 >
                     <span>👁️</span>
                     <span>View More Details</span>
                     {visits.length > 0 && (
-                        <span className="inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-indigo-500">
+                        <span className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-emerald-500">
                             {visits.length}
                         </span>
                     )}
-                    <span className="text-indigo-500 dark:text-indigo-300">↗</span>
+                    <span className="text-emerald-500 dark:text-emerald-300">↗</span>
                 </button>
             </div>
 
@@ -1244,7 +1244,7 @@ function SurveyPlanCard({ plan }) {
                         <div className="flex items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                             <div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                         {plan.survey_code}
                                     </span>
                                     <h3 className="text-base font-bold text-slate-900 dark:text-white">
@@ -1269,14 +1269,14 @@ function SurveyPlanCard({ plan }) {
                         {/* Modal Body - Scrollable */}
                         <div className="flex-1 space-y-6 overflow-y-auto p-6">
                             {/* Plan Overview Card */}
-                            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-indigo-50/20 p-5 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-950">
+                            <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/20 p-5 shadow-2xs dark:border-slate-800 dark:from-slate-900 dark:to-slate-950">
                                 <h4 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                     Survey Plan Overview
                                 </h4>
                                 <div className="mt-3 grid grid-cols-2 gap-4 text-xs sm:grid-cols-4">
                                     <div>
                                         <p className="text-slate-400">Survey Code</p>
-                                        <p className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{plan.survey_code}</p>
+                                        <p className="font-mono font-bold text-emerald-600 dark:text-emerald-400">{plan.survey_code}</p>
                                     </div>
                                     <div>
                                         <p className="text-slate-400">Planned Date</p>
@@ -1319,7 +1319,7 @@ function SurveyPlanCard({ plan }) {
                                         <span>Field Check-in Visits & Survey Reports ({visits.length})</span>
                                     </h4>
                                     {visits.length > 0 && (
-                                        <span className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
+                                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
                                             Latest: Day {visits[0]?.day_number || 1}
                                         </span>
                                     )}

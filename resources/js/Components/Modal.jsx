@@ -66,7 +66,7 @@ export default function Modal({
                     leaveTo="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95"
                 >
                     <Dialog.Panel
-                        className={`relative bg-white dark:bg-[#080626] ${flush ? "rounded-2xl" : "rounded-lg"} overflow-hidden shadow-xl transform transition-all w-full sm:mx-auto ${maxWidthClass} ${className}`}
+                        className={`relative bg-white dark:bg-slate-900 ${flush ? "rounded-2xl" : "rounded-lg"} overflow-hidden shadow-xl transform transition-all w-full sm:mx-auto ${maxWidthClass} ${className}`}
                     >
                         {topCloseButton && (
                             <button

@@ -51,7 +51,7 @@ function SubmissionFileLink({ path, span = "" }) {
                 href={href}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+                className="mt-0.5 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
             >
                 <span>📄</span>
                 <span className="truncate max-w-[220px]">{fileName}</span>
@@ -190,7 +190,7 @@ function SurveySubmissionItem({ submission, compact = false }) {
                     <button
                         type="button"
                         onClick={() => setShowInlineNotes((prev) => !prev)}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400 dark:hover:text-indigo-300"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 dark:hover:text-emerald-300"
                     >
                         <span>📋</span>
                         <span>{showInlineNotes ? "Hide Field Notes & Remarks" : "Show Field Notes & Remarks"}</span>
@@ -249,7 +249,7 @@ export default function SurveySubmissionQueueCard({
                                 onClick={() => setShowAllModal(true)}
                                 title={`View all ${submissionList.length} submissions`}
                                 aria-label="View More Submissions"
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
                             >
                                 <EyeIcon className="h-3.5 w-3.5" />
                                 <span>View More</span>
@@ -276,11 +276,11 @@ export default function SurveySubmissionQueueCard({
                                 <button
                                     type="button"
                                     onClick={() => setShowAllModal(true)}
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-2xs transition hover:border-indigo-300 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200 dark:hover:bg-emerald-500/25"
                                 >
                                     <EyeIcon className="h-3.5 w-3.5" />
                                     <span>View More</span>
-                                    <span className="inline-flex items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-indigo-500">
+                                    <span className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white dark:bg-emerald-500">
                                         {submissionList.length}
                                     </span>
                                     <span aria-hidden="true">↗</span>
@@ -298,7 +298,7 @@ export default function SurveySubmissionQueueCard({
                     <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                         <div>
                             <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                     <EyeIcon className="h-3.5 w-3.5" />
                                     <span>{submissionList.length} Total</span>
                                 </span>

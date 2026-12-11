@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Link, router } from "@inertiajs/react";
-import gsap from "gsap";
+import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
@@ -8,11 +8,6 @@ import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import RoleSwitcher from "./Components/RoleSwitcher";
 import ProjectSwitcher from "./Components/ProjectSwitcher";
-
-const prefersReducedMotion = () =>
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const BUCKET_BADGE_MAP = {
     running: {
@@ -85,26 +80,7 @@ export default function Dashboard({
             dashboard?.drafting_jobs !== undefined ||
             dashboard?.pending_approvals !== undefined);
 
-    useEffect(() => {
-        if (!overviewRootRef.current || prefersReducedMotion()) return undefined;
-        const ctx = gsap.context(() => {
-            gsap.fromTo(
-                ".member-overview-animate",
-                { opacity: 0, y: 12, scale: 0.988 },
-                {
-                    opacity: 1,
-                    y: 0,
-                    scale: 1,
-                    duration: 0.34,
-                    stagger: 0.05,
-                    ease: "power3.out",
-                    clearProps: "transform,opacity",
-                }
-            );
-        }, overviewRootRef);
-
-        return () => ctx.revert();
-    }, [active_project?.id, active_role?.slug, projectList.length]);
+    useDashboardEntranceGsap(overviewRootRef, [active_project?.id, active_role?.slug, projectList.length]);
 
     const handleSelectProject = (projectId) => {
         router.get(
@@ -122,11 +98,11 @@ export default function Dashboard({
         >
             <div ref={overviewRootRef} className="space-y-6">
                 {/* Context Switcher Header */}
-                <div className="member-overview-animate flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                <div className="erp-stagger-item flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <p className="font-semibold text-slate-900 dark:text-white">{member?.name}</p>
-                            <span className="inline-flex items-center rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300">
+                            <span className="inline-flex items-center rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-300">
                                 {active_project ? "Single Project View" : `All Projects Overview (${projectList.length})`}
                             </span>
                         </div>
@@ -163,7 +139,7 @@ export default function Dashboard({
                             ? "Live stage and lifecycle status for the selected project."
                             : "Total, running, completed, and pending counts across all assigned projects."
                     }
-                    className="member-overview-animate"
+                    className="erp-stagger-item"
                     actions={
                         active_project ? (
                             <div className="flex flex-wrap items-center gap-2">
@@ -176,7 +152,7 @@ export default function Dashboard({
                                 </button>
                                 <Link
                                     href={route("member.construction.projects.show", active_project.id)}
-                                    className="rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500"
+                                    className="rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
                                 >
                                     Open Workflow
                                 </Link>
@@ -184,15 +160,15 @@ export default function Dashboard({
                         ) : (
                             <Link
                                 href={route("member.construction.projects.index")}
-                                className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-200"
+                                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200"
                             >
                                 Open Project Register
                             </Link>
                         )
                     }
                 >
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <StatCard compact label="Total Projects" value={projectStats.total} color="indigo" />
+                    <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <StatCard compact label="Total Projects" value={projectStats.total} color="teal" />
                         <StatCard compact label="Running Projects" value={projectStats.running} color="emerald" />
                         <StatCard compact label="Completed Projects" value={projectStats.completed} color="sky" />
                         <StatCard compact label="Pending Projects" value={projectStats.pending} color="amber" />
@@ -207,15 +183,15 @@ export default function Dashboard({
                             ? `Tasks assigned to or supervised by you in ${active_project.name}.`
                             : "Total, in-progress, pending, and completed tasks assigned across your projects."
                     }
-                    className="member-overview-animate"
+                    className="erp-stagger-item"
                     actions={
                         <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300">
                             {taskStats.completion_rate}% Completed
                         </span>
                     }
                 >
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <StatCard compact label="Total Tasks" value={taskStats.total} color="indigo" />
+                    <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <StatCard compact label="Total Tasks" value={taskStats.total} color="teal" />
                         <StatCard compact label="Running Tasks" value={taskStats.running} color="sky" />
                         <StatCard compact label="Pending Tasks" value={taskStats.pending} color="amber" />
                         <StatCard compact label="Completed Tasks" value={taskStats.completed} color="emerald" />
@@ -230,7 +206,7 @@ export default function Dashboard({
                         </div>
                         <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                             <div
-                                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-500"
+                                className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500 transition-all duration-500"
                                 style={{ width: `${Math.min(100, Math.max(0, taskStats.completion_rate))}%` }}
                             />
                         </div>
@@ -245,7 +221,7 @@ export default function Dashboard({
                             ? `Your attendance rate and logged working hours for ${active_project.name}.`
                             : "Your attendance average, present days, and total / average working hours across projects."
                     }
-                    className="member-overview-animate"
+                    className="erp-stagger-item"
                     actions={
                         <span
                             className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
@@ -258,7 +234,7 @@ export default function Dashboard({
                         </span>
                     }
                 >
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <StatCard compact label="Attendance Avg" value={`${attendanceStats.attendance_avg_percent}%`} color="emerald" />
                         <StatCard
                             compact
@@ -272,9 +248,9 @@ export default function Dashboard({
                             label="Total Working Hours"
                             value={attendanceStats.total_working_hours}
                             hint={`Today: ${attendanceStats.today_working_hours}`}
-                            color="indigo"
+                            color="teal"
                         />
-                        <StatCard compact label="Avg Hours / Day" value={attendanceStats.avg_working_hours} color="violet" />
+                        <StatCard compact label="Avg Hours / Day" value={attendanceStats.avg_working_hours} color="slate" />
                     </div>
 
                     <div className="mt-4 grid gap-3 rounded-xl border border-slate-200/80 bg-slate-50/75 p-3 text-xs sm:grid-cols-3 dark:border-slate-800 dark:bg-slate-900/60">
@@ -288,13 +264,13 @@ export default function Dashboard({
                         </div>
                         <div className="sm:text-right">
                             <span className="font-medium text-slate-500 dark:text-slate-400">Today Logged: </span>
-                            <span className="font-bold text-indigo-600 dark:text-indigo-400">{attendanceStats.today_working_hours}</span>
+                            <span className="font-bold text-emerald-600 dark:text-emerald-400">{attendanceStats.today_working_hours}</span>
                         </div>
                     </div>
 
                     {teamAttendance ? (
-                        <div className="mt-4 rounded-xl border border-indigo-200/70 bg-indigo-50/50 p-3.5 dark:border-indigo-800/50 dark:bg-indigo-950/25">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                        <div className="mt-4 rounded-xl border border-emerald-200/70 bg-emerald-50/50 p-3.5 dark:border-emerald-800/50 dark:bg-emerald-950/25">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                                 Team Attendance Overview (Manager View)
                             </p>
                             <div className="mt-2 grid gap-3 text-xs sm:grid-cols-4">
@@ -312,7 +288,7 @@ export default function Dashboard({
                                 </div>
                                 <div>
                                     <span className="text-slate-500 dark:text-slate-400">Team Avg / Day: </span>
-                                    <span className="font-bold text-indigo-700 dark:text-indigo-300">{teamAttendance.avg_working_hours}</span>
+                                    <span className="font-bold text-emerald-700 dark:text-emerald-300">{teamAttendance.avg_working_hours}</span>
                                 </div>
                             </div>
                         </div>
@@ -321,8 +297,8 @@ export default function Dashboard({
 
                 {/* 4. Role-Specific Metrics (when single project + active role selected) */}
                 {hasRoleWidgets ? (
-                    <div className="member-overview-animate space-y-6">
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                    <div className="erp-stagger-item space-y-6">
+                        <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
                             {dashboard?.assigned_surveys !== undefined && (
                                 <StatCard label="Assigned Surveys" value={dashboard.assigned_surveys} color="sky" />
                             )}
@@ -330,13 +306,13 @@ export default function Dashboard({
                                 <StatCard label="Assigned Vehicles" value={dashboard.assigned_vehicles?.length ?? 0} color="emerald" />
                             )}
                             {dashboard?.active_tasks !== undefined && (
-                                <StatCard label="Active Tasks" value={dashboard.active_tasks} color="indigo" />
+                                <StatCard label="Active Tasks" value={dashboard.active_tasks} color="teal" />
                             )}
                             {dashboard?.open_attendance !== undefined && (
                                 <StatCard label="Open Attendance" value={dashboard.open_attendance} color="amber" />
                             )}
                             {dashboard?.submitted_reports !== undefined && (
-                                <StatCard label="Submitted Reports" value={dashboard.submitted_reports} color="violet" />
+                                <StatCard label="Submitted Reports" value={dashboard.submitted_reports} color="teal" />
                             )}
                             {dashboard?.drafting_jobs !== undefined && (
                                 <StatCard label="Drafting Jobs" value={dashboard.drafting_jobs} color="fuchsia" />
@@ -369,7 +345,7 @@ export default function Dashboard({
                     <SectionCard
                         title="Assigned Projects Summary"
                         description="Quick breakdown of each project's lifecycle stage and your task progress."
-                        className="member-overview-animate"
+                        className="erp-stagger-item"
                     >
                         {projectBreakdown.length ? (
                             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -378,7 +354,7 @@ export default function Dashboard({
                                     return (
                                         <div
                                             key={proj.id}
-                                            className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 transition hover:border-indigo-200 hover:bg-white dark:border-slate-800 dark:bg-slate-900/70"
+                                            className="flex h-full flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 transition hover:border-emerald-200 hover:bg-white dark:border-slate-800 dark:bg-slate-900/70"
                                         >
                                             <div>
                                                 <div className="flex items-start justify-between gap-2">
@@ -430,7 +406,7 @@ export default function Dashboard({
                                                 </button>
                                                 <Link
                                                     href={route("member.construction.projects.show", proj.id)}
-                                                    className="rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-900/25 dark:text-indigo-300"
+                                                    className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:bg-emerald-900/25 dark:text-emerald-300"
                                                 >
                                                     Open Workflow →
                                                 </Link>

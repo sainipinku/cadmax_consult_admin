@@ -192,7 +192,7 @@ export default function AssignToDraftsmanButton({
             <button
                 type="button"
                 onClick={openModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:from-violet-500 hover:to-indigo-500"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:from-emerald-500 hover:to-teal-500"
                 title="Assign this completed Surveyor task to a Draft Person"
             >
                 <span>📐</span>
@@ -221,7 +221,7 @@ export default function AssignToDraftsmanButton({
                         </div>
 
                         {resolvedDefaultId && (
-                            <div className="mt-4 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-200">
+                            <div className="mt-4 rounded-xl border border-emerald-200/80 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200">
                                 Project team Draft Person is selected by default. You can also select any Draft Person from your employee list below.
                             </div>
                         )}
@@ -237,7 +237,7 @@ export default function AssignToDraftsmanButton({
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         placeholder="Search employee..."
-                                        className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                        className="w-44 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                     />
                                 )}
                             </div>
@@ -253,8 +253,8 @@ export default function AssignToDraftsmanButton({
                                                 key={member.id}
                                                 className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
                                                     isSelected
-                                                        ? "border-indigo-500 bg-indigo-50/80 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-950/50"
-                                                        : "border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700"
+                                                        ? "border-emerald-500 bg-emerald-50/80 ring-1 ring-emerald-500/30 dark:border-emerald-400 dark:bg-emerald-950/50"
+                                                        : "border-slate-200 bg-white hover:border-emerald-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/80 dark:hover:border-slate-700"
                                                 }`}
                                             >
                                                 <div className="flex min-w-0 items-center gap-3">
@@ -264,9 +264,9 @@ export default function AssignToDraftsmanButton({
                                                         value={member.id}
                                                         checked={isSelected}
                                                         onChange={() => form.setData("member_id", member.id)}
-                                                        className="h-4 w-4 border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                        className="h-4 w-4 border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                                     />
-                                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200">
+                                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200">
                                                         {(member.name[0] || "D").toUpperCase()}
                                                     </div>
                                                     <div className="min-w-0">
@@ -311,7 +311,7 @@ export default function AssignToDraftsmanButton({
                                 type="date"
                                 value={form.data.due_date}
                                 onChange={(event) => form.setData("due_date", event.target.value)}
-                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                             />
                         </label>
 
@@ -326,7 +326,7 @@ export default function AssignToDraftsmanButton({
                             <button
                                 type="submit"
                                 disabled={form.processing || normalizedDraftsmen.length === 0 || !form.data.member_id}
-                                className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 {form.processing ? "Assigning..." : "Assign Draft Person"}
                             </button>

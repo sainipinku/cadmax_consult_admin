@@ -33,7 +33,7 @@ export default function RoleSwitcher({ available_roles, activeRole, activeProjec
                 id="role-switcher"
                 value={activeRole?.slug ?? ""}
                 onChange={handleChange}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             >
                 <option value="">Select role</option>
                 {available_roles.map((role) => (

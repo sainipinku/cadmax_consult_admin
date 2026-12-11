@@ -78,7 +78,7 @@ export default function CadReviewModal({
                                     href={dwgPath}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-block font-semibold text-indigo-600 underline"
+                                    className="inline-block font-semibold text-emerald-600 underline"
                                 >
                                     {dwgIsImage ? "Open CAD Image" : "Download / Open CAD File"}
                                 </a>
@@ -88,7 +88,7 @@ export default function CadReviewModal({
                                     href={pdfPath}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="inline-block font-semibold text-indigo-600 underline"
+                                    className="inline-block font-semibold text-emerald-600 underline"
                                 >
                                     {pdfIsImage ? "Open Sheet Image" : "Open CAD PDF"}
                                 </a>
@@ -105,7 +105,7 @@ export default function CadReviewModal({
                             value={form.data.remarks}
                             onChange={(e) => form.setData("remarks", e.target.value)}
                             placeholder="Enter approval remarks or revision notes..."
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                         />
                         {form.errors?.remarks && (
                             <p className="mt-1 text-xs text-rose-600">{form.errors.remarks}</p>

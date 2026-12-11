@@ -120,7 +120,7 @@ export default function TeamMemberShow({
                         <div className="flex flex-wrap items-center gap-3">
                             <h2 className="text-xl font-bold text-slate-900 dark:text-white">{member?.name || "Unknown Member"}</h2>
                             {teamMember.is_primary && (
-                                <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300">
+                                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
                                     ⭐ Primary Assignment
                                 </span>
                             )}
@@ -154,13 +154,13 @@ export default function TeamMemberShow({
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-xs font-semibold text-slate-500">📥 Attendance Hours</p>
-                    <p className="mt-1 text-lg font-bold text-indigo-600 dark:text-indigo-400">{attendanceHoursStr}</p>
+                    <p className="mt-1 text-lg font-bold text-teal-600 dark:text-teal-400">{attendanceHoursStr}</p>
                     <p className="text-[10px] text-slate-400">From general attendance log</p>
                 </div>
-                <div className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-4 shadow-sm dark:border-indigo-900/40 dark:from-indigo-950/20 dark:to-slate-900">
-                    <p className="text-xs font-bold text-indigo-800 dark:text-indigo-300">⏳ Total Working Hours</p>
-                    <p className="mt-1 text-xl font-black text-indigo-700 dark:text-indigo-300">{totalWorkingHoursStr}</p>
-                    <p className="text-[10px] text-indigo-500">Combined Site & Attendance</p>
+                <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm dark:border-emerald-900/40 dark:from-emerald-950/20 dark:to-slate-900">
+                    <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">⏳ Total Working Hours</p>
+                    <p className="mt-1 text-xl font-black text-emerald-700 dark:text-emerald-300">{totalWorkingHoursStr}</p>
+                    <p className="text-[10px] text-emerald-500">Combined Site & Attendance</p>
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-xs font-semibold text-slate-500">📍 Site Duty Check-Ins</p>
@@ -194,7 +194,7 @@ export default function TeamMemberShow({
                         onClick={() => setActiveTab(tab.id)}
                         className={`rounded-xl px-4 py-2 text-xs font-semibold transition ${
                             activeTab === tab.id
-                                ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
+                                ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
                                 : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                         }`}
                     >
@@ -378,7 +378,7 @@ export default function TeamMemberShow({
                                                 </div>
                                                 <div className="sm:text-right">
                                                     <p className="text-[11px] font-semibold text-slate-500">⏱️ Shift Hours:</p>
-                                                    <p className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+                                                    <p className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                         {durationText}
                                                     </p>
                                                 </div>
@@ -429,7 +429,7 @@ export default function TeamMemberShow({
                                                             <span className="font-bold text-slate-900 dark:text-white">{task.progress_percent}%</span>
                                                         </div>
                                                         <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                                            <div className="h-full bg-indigo-600 transition-all" style={{ width: `${task.progress_percent}%` }} />
+                                                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${task.progress_percent}%` }} />
                                                         </div>
                                                     </div>
                                                 )}
@@ -480,7 +480,7 @@ export default function TeamMemberShow({
                                                             <span className="font-bold text-slate-900 dark:text-white">{task.progress_percent}%</span>
                                                         </div>
                                                         <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                                                            <div className="h-full bg-indigo-600 transition-all" style={{ width: `${task.progress_percent}%` }} />
+                                                            <div className="h-full bg-emerald-600 transition-all" style={{ width: `${task.progress_percent}%` }} />
                                                         </div>
                                                     </div>
                                                 )}
@@ -521,7 +521,7 @@ export default function TeamMemberShow({
                                             <StatusBadge value={report.status} />
                                         </div>
                                         {report.completed_qty !== undefined && report.completed_qty !== null && (
-                                            <div className="mt-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                                            <div className="mt-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
                                                 Completed Quantity Update: {report.completed_qty} {report.unit || ""}
                                             </div>
                                         )}
@@ -531,7 +531,7 @@ export default function TeamMemberShow({
                                             </div>
                                         )}
                                         {report.supervisor_notes && (
-                                            <div className="mt-2 text-xs text-indigo-900 bg-indigo-50/70 p-3 rounded-xl dark:bg-indigo-950/30 dark:text-indigo-200">
+                                            <div className="mt-2 text-xs text-emerald-900 bg-emerald-50/70 p-3 rounded-xl dark:bg-emerald-950/30 dark:text-emerald-200">
                                                 <span className="font-semibold">Supervisor Feedback:</span> {report.supervisor_notes}
                                             </div>
                                         )}

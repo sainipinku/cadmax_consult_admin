@@ -252,10 +252,10 @@ export default function EquipmentWorkspace({
             variant={variant}
         >
             {/* Top Stat Summary Cards */}
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <StatCard label="Total Equipments" value={stats.totalEquipments} icon={FaTools} />
-                <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5 shadow-sm transition hover:shadow-md dark:border-emerald-800/40 dark:bg-emerald-950/20">
-                    <div>
+            <div className="grid grid-cols-1 items-stretch gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+                <StatCard label="Total Equipments" value={stats.totalEquipments} icon={FaTools} color="emerald" />
+                <div className="flex h-full items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm transition hover:shadow-md dark:border-emerald-800/40 dark:bg-emerald-950/20">
+                    <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                             Free / Available
                         </p>
@@ -266,13 +266,13 @@ export default function EquipmentWorkspace({
                             Ready for assignment
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                        <FaCheckCircle className="h-6 w-6" />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
+                        <FaCheckCircle className="h-5 w-5" />
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm transition hover:shadow-md dark:border-amber-800/40 dark:bg-amber-950/20">
-                    <div>
+                <div className="flex h-full items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm transition hover:shadow-md dark:border-amber-800/40 dark:bg-amber-950/20">
+                    <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                             Occupied / Active
                         </p>
@@ -283,13 +283,13 @@ export default function EquipmentWorkspace({
                             Currently deployed
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300">
-                        <FaClock className="h-6 w-6" />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/60 dark:text-amber-300">
+                        <FaClock className="h-5 w-5" />
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl border border-rose-200 bg-rose-50/50 p-5 shadow-sm transition hover:shadow-md dark:border-rose-800/40 dark:bg-rose-950/20">
-                    <div>
+                <div className="flex h-full items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/50 p-4 shadow-sm transition hover:shadow-md dark:border-rose-800/40 dark:bg-rose-950/20">
+                    <div className="min-w-0">
                         <p className="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                             Overdue Return
                         </p>
@@ -300,12 +300,12 @@ export default function EquipmentWorkspace({
                             Past scheduled date
                         </p>
                     </div>
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-900/60 dark:text-rose-300">
-                        <FaExclamationTriangle className="h-6 w-6" />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-900/60 dark:text-rose-300">
+                        <FaExclamationTriangle className="h-5 w-5" />
                     </div>
                 </div>
 
-                <StatCard label="Projects" value={stats.projects} />
+                <StatCard label="Projects" value={stats.projects} color="emerald" />
             </div>
 
             {projects.length === 0 ? (
@@ -317,12 +317,12 @@ export default function EquipmentWorkspace({
 
             {/* Main Interactive Tracking Navigation Tabs */}
             <div className="space-y-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                <div className="flex flex-col gap-3 border-b border-slate-200 pb-3.5 xl:flex-row xl:items-center xl:justify-between dark:border-slate-800">
                     <div className="flex flex-wrap items-center gap-2">
                         <button
                             type="button"
                             onClick={() => setActiveTab("occupied")}
-                            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                                 activeTab === "occupied"
                                     ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
                                     : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -344,7 +344,7 @@ export default function EquipmentWorkspace({
                         <button
                             type="button"
                             onClick={() => setActiveTab("free")}
-                            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                                 activeTab === "free"
                                     ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
                                     : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -367,10 +367,10 @@ export default function EquipmentWorkspace({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab("assign")}
-                                className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                                className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                                     activeTab === "assign"
-                                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                                        : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/20"
+                                        : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-emerald-950/60"
                                 }`}
                             >
                                 <FaPlus className="h-3.5 w-3.5" />
@@ -381,7 +381,7 @@ export default function EquipmentWorkspace({
                         <button
                             type="button"
                             onClick={() => setActiveTab("history")}
-                            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                                 activeTab === "history"
                                     ? "bg-slate-800 text-white dark:bg-slate-700"
                                     : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
@@ -397,10 +397,10 @@ export default function EquipmentWorkspace({
                         <button
                             type="button"
                             onClick={() => setActiveTab("usage")}
-                            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
                                 activeTab === "usage"
-                                    ? "bg-indigo-700 text-white"
-                                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                    ? "bg-emerald-700 text-white shadow-md shadow-emerald-700/20"
+                                    : "bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-emerald-950/60"
                             }`}
                         >
                             Usage Logs ({usageLogs.length})
@@ -409,7 +409,7 @@ export default function EquipmentWorkspace({
 
                     {/* Quick Filters */}
                     {["occupied", "free", "history"].includes(activeTab) && (
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center xl:shrink-0">
                             <div className="relative">
                                 <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" />
                                 <input
@@ -417,14 +417,14 @@ export default function EquipmentWorkspace({
                                     placeholder="Search code, name..."
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
-                                    className="h-9 w-44 sm:w-52 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                                    className="h-9 w-full sm:w-48 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                                 />
                             </div>
 
                             <select
                                 value={filterProjectId}
                                 onChange={(e) => setFilterProjectId(e.target.value)}
-                                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                                className="h-9 w-full sm:w-44 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                             >
                                 <option value="all">All Projects</option>
                                 {projects.map((p) => (
@@ -496,7 +496,7 @@ export default function EquipmentWorkspace({
                                                                 <p className="font-semibold text-slate-900 dark:text-white">
                                                                     {allocation.equipment?.name || "Equipment"}
                                                                 </p>
-                                                                <p className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                                                                <p className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
                                                                     {allocation.equipment?.equipment_code ||
                                                                         `#${allocation.equipment_id}`}
                                                                 </p>
@@ -516,8 +516,8 @@ export default function EquipmentWorkspace({
                                                                 (allocation.project_id ? "" : "Central Inventory")}
                                                         </p>
                                                         {allocation.task && (
-                                                            <span className="mt-1 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                                                                <FaTasks className="h-2.5 w-2.5 text-indigo-500" />
+                                                            <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                                <FaTasks className="h-2.5 w-2.5 text-emerald-500" />
                                                                 {allocation.task.task_code ? `[${allocation.task.task_code}] ` : ""}{allocation.task.title}
                                                             </span>
                                                         )}
@@ -653,7 +653,7 @@ export default function EquipmentWorkspace({
                                                 key={eq.id ? `${eq.source || "eq"}_${eq.id}` : idx}
                                                 className="transition hover:bg-slate-50/70 dark:hover:bg-slate-900/40"
                                             >
-                                                <td className="py-3.5 pr-4 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                                                <td className="py-3.5 pr-4 font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
                                                     {eq.equipment_code || eq.equipment_id || `#${eq.id}`}
                                                 </td>
 
@@ -687,7 +687,7 @@ export default function EquipmentWorkspace({
                                                         <button
                                                             type="button"
                                                             onClick={() => handleQuickAssign(eq)}
-                                                            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500"
+                                                            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500"
                                                         >
                                                             <FaPlus className="h-3 w-3" />
                                                             Assign Equipment
@@ -863,7 +863,7 @@ export default function EquipmentWorkspace({
                                 <button
                                     type="submit"
                                     disabled={allocationForm.processing}
-                                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 transition hover:bg-indigo-500 disabled:opacity-50"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-500 disabled:opacity-50"
                                 >
                                     <FaPlus className="h-3.5 w-3.5" />
                                     {allocationForm.processing ? "Assigning..." : "Assign Equipment"}
@@ -909,7 +909,7 @@ export default function EquipmentWorkspace({
                                                     <p className="font-semibold text-slate-900 dark:text-white">
                                                         {alloc.equipment?.name || "Equipment"}
                                                     </p>
-                                                    <p className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                                                    <p className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
                                                         {alloc.equipment?.equipment_code ||
                                                             `#${alloc.equipment_id}`}
                                                     </p>
@@ -923,8 +923,8 @@ export default function EquipmentWorkspace({
                                                         {alloc.project?.name}
                                                     </p>
                                                     {alloc.task && (
-                                                        <span className="mt-1 inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                                                            <FaTasks className="h-2.5 w-2.5 text-indigo-500" />
+                                                        <span className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                            <FaTasks className="h-2.5 w-2.5 text-emerald-500" />
                                                             {alloc.task.task_code ? `[${alloc.task.task_code}] ` : ""}{alloc.task.title}
                                                         </span>
                                                     )}
@@ -1098,7 +1098,7 @@ export default function EquipmentWorkspace({
                                                             <p className="font-semibold text-slate-900 dark:text-white">
                                                                 {log.equipment?.name || "Equipment"}
                                                             </p>
-                                                            <p className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                                                            <p className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
                                                                 {log.equipment?.equipment_code || `#${log.equipment_id}`}
                                                             </p>
                                                         </td>
@@ -1108,7 +1108,7 @@ export default function EquipmentWorkspace({
                                                         <td className="py-3 pr-4 text-xs text-slate-600 dark:text-slate-300">
                                                             {log.member?.name || "—"}
                                                         </td>
-                                                        <td className="py-3 pr-4 font-semibold text-indigo-600 dark:text-indigo-400">
+                                                        <td className="py-3 pr-4 font-semibold text-emerald-600 dark:text-emerald-400">
                                                             {log.hours_used} hrs
                                                         </td>
                                                         <td className="py-3 pr-4 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
@@ -1131,7 +1131,7 @@ export default function EquipmentWorkspace({
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
                     <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900 dark:border dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-                            <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400">
+                            <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400">
                                 <FaUndo className="h-4 w-4" />
                                 <h3 className="font-bold text-slate-900 dark:text-white">
                                     Return & Free Up Equipment
@@ -1225,7 +1225,7 @@ function TextInput({ label, error, value, onChange, type = "text", placeholder =
                 placeholder={placeholder}
                 value={value ?? ""}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-1 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1243,7 +1243,7 @@ function TextAreaInput({ label, error, value, onChange, placeholder = "", rows =
                 placeholder={placeholder}
                 value={value ?? ""}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             {error ? <p className="mt-1 text-xs text-rose-600">{error}</p> : null}
         </label>
@@ -1265,7 +1265,7 @@ function SelectInput({ label, error, value, onChange, options }) {
                         {selectedBadges.map((badge, idx) => (
                             <span
                                 key={idx}
-                                className="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-700/10 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-400/30"
+                                className="inline-flex items-center rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-700/10 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-400/30"
                             >
                                 {badge}
                             </span>
@@ -1276,7 +1276,7 @@ function SelectInput({ label, error, value, onChange, options }) {
             <select
                 value={value ?? ""}
                 onChange={(event) => onChange(event.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
                 {options.map((option) => (
                     <option key={`${option.value}-${option.label}`} value={option.value}>
@@ -1294,7 +1294,7 @@ function PrimaryButton({ processing, label }) {
         <button
             type="submit"
             disabled={processing}
-            className="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-400"
+            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-emerald-400"
         >
             {processing ? "Saving..." : label}
         </button>

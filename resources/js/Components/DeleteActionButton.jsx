@@ -152,7 +152,7 @@ export default function DeleteActionButton({
 
             {showModal && (
                 <div className="fixed inset-0 z-[9999] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white dark:bg-[#080626] rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-slate-900 dark:text-white animate-in fade-in zoom-in duration-150">
+                    <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-4 text-slate-900 dark:text-white animate-in fade-in zoom-in duration-150">
                         <div className="flex items-center gap-3">
                             <div className="p-2.5 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">
                                 <ShieldAlert className="w-6 h-6" />

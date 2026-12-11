@@ -106,7 +106,7 @@ export function ProjectInputField({
                 placeholder={placeholder}
                 value={inputValue}
                 onChange={onChange || ((e) => form.setData(name, e.target.value))}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
             />
             {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
         </div>
@@ -122,7 +122,7 @@ export function ProjectTextAreaField({ form, name, label, rows = 4, placeholder 
                 placeholder={placeholder}
                 value={form.data[name]}
                 onChange={(e) => form.setData(name, e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60"
             />
             {form.errors[name] ? <p className="mt-1 text-xs text-rose-600">{form.errors[name]}</p> : null}
         </div>
@@ -135,7 +135,7 @@ export function ProjectSelectField({ form, name, label, options, disabled = fals
             <div className="mb-1 flex items-center justify-between">
                 <label className="block text-[13px] font-medium text-slate-700 dark:text-slate-200">{label}</label>
                 {badge && (
-                    <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded border border-indigo-200 dark:border-indigo-800">
+                    <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
                         {badge}
                     </span>
                 )}
@@ -144,7 +144,7 @@ export function ProjectSelectField({ form, name, label, options, disabled = fals
                 value={form.data[name]}
                 onChange={(e) => form.setData(name, e.target.value)}
                 disabled={disabled}
-                className={`w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:focus:border-indigo-700 dark:focus:ring-indigo-900/60 ${
+                className={`w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-[14px] dark:border-slate-700 dark:bg-slate-900 dark:text-white focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:focus:border-emerald-700 dark:focus:ring-emerald-900/60 ${
                     disabled
                         ? "bg-slate-100 text-slate-500 cursor-not-allowed dark:bg-slate-800/80 dark:text-slate-400 opacity-90"
                         : ""
@@ -362,7 +362,7 @@ export default function NewProjectModal({
         <Modal show={show} onClose={handleClose} maxWidth="5xl" topCloseButton={true}>
             <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
                         <FaPlus size={13} />
                     </div>
                     <div>
@@ -377,7 +377,7 @@ export default function NewProjectModal({
                         <Link
                             href={addClientHref}
                             onClick={onClose}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 transition shadow-sm dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition shadow-sm dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900"
                         >
                             <FaPlus size={10} /> Add Client
                         </Link>
@@ -437,7 +437,7 @@ export default function NewProjectModal({
                                 <Link
                                     href={addClientHref}
                                     onClick={onClose}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 hover:underline"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300 hover:underline"
                                 >
                                     <FaPlus size={9} /> Add Client
                                 </Link>
@@ -457,12 +457,12 @@ export default function NewProjectModal({
                             }
                         />
                         {filteredClients.length === 0 && !loadingMeta && (
-                            <div className="mt-1.5 flex items-center justify-between rounded-lg bg-indigo-50/70 p-2 text-xs text-indigo-700 border border-indigo-100 dark:bg-indigo-950/40 dark:border-indigo-900/50 dark:text-indigo-300">
+                            <div className="mt-1.5 flex items-center justify-between rounded-lg bg-emerald-50/70 p-2 text-xs text-emerald-700 border border-emerald-100 dark:bg-emerald-950/40 dark:border-emerald-900/50 dark:text-emerald-300">
                                 <span>No clients for this company yet.</span>
                                 <Link
                                     href={addClientHref}
                                     onClick={onClose}
-                                    className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:bg-indigo-700 transition"
+                                    className="inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow hover:bg-emerald-700 transition"
                                 >
                                     <FaPlus size={9} /> Add Client
                                 </Link>
@@ -608,7 +608,7 @@ export default function NewProjectModal({
                     <button
                         type="submit"
                         disabled={form.processing}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
                     >
                         {form.processing ? (
                             <>Saving…</>

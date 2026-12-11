@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { Link, usePage } from "@inertiajs/react";
+import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
@@ -14,6 +16,8 @@ export default function Dashboard({ stats, projects }) {
         ? props.pending_assigned_cad_approvals
         : [];
     const pendingProjectIds = new Set(pendingCadApprovals.map((item) => Number(item.project_id)));
+    const pageRootRef = useRef(null);
+    useDashboardEntranceGsap(pageRootRef, [projects?.length]);
 
     return (
         <ConstructionShell
@@ -21,29 +25,30 @@ export default function Dashboard({ stats, projects }) {
             description="Admin view focused only on assigned construction projects and their lifecycle from survey through execution."
             variant="admin"
         >
+            <div ref={pageRootRef} className="space-y-6">
             <PendingCadApprovalAlertBanner
                 approvals={pendingCadApprovals}
                 className="cad-action-blink-border"
             />
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Assigned Projects" value={stats.assignedProjects} />
-                <StatCard label="Survey Workflow" value={stats.surveyPlans} />
-                <StatCard label="Survey Upload Review" value={stats.surveyApprovalsPending} />
-                <StatCard label="Drawing Approval Queue" value={stats.draftingQueue} />
-                <StatCard label={READY_FOR_SUBMISSION_LABEL} value={stats.readyForConstruction} />
-                <StatCard label="Execution Tasks" value={stats.executionTasks} />
-                <StatCard label="DPR Review" value={stats.dprPending} />
-                <StatCard label="Attendance Review" value={stats.attendancePending} />
+            <div className="erp-stagger-item grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+                <StatCard label="Assigned Projects" value={stats.assignedProjects} color="emerald" />
+                <StatCard label="Survey Workflow" value={stats.surveyPlans} color="teal" />
+                <StatCard label="Survey Upload Review" value={stats.surveyApprovalsPending} color="amber" />
+                <StatCard label="Drawing Approval Queue" value={stats.draftingQueue} color="sky" />
+                <StatCard label={READY_FOR_SUBMISSION_LABEL} value={stats.readyForConstruction} color="emerald" />
+                <StatCard label="Execution Tasks" value={stats.executionTasks} color="teal" />
+                <StatCard label="DPR Review" value={stats.dprPending} color="amber" />
+                <StatCard label="Attendance Review" value={stats.attendancePending} color="emerald" />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-[1fr,1.2fr]">
+            <div className="erp-stagger-item grid gap-6 xl:grid-cols-[1fr,1.2fr]">
                 <SectionCard
                     title="Assigned Flow"
                     description="Only project-linked actions relevant to admin execution are kept here."
                     actions={
                         <Link
                             href={route("admin.construction.projects.index")}
-                            className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                            className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
                         >
                             Open Assigned Projects
                         </Link>
@@ -86,7 +91,7 @@ export default function Dashboard({ stats, projects }) {
                                     <Link
                                         key={project.id}
                                         href={route("admin.construction.projects.show", project.id)}
-                                        className={`rounded-2xl border p-5 transition hover:border-indigo-300 dark:border-slate-800 ${hasPendingCadAction
+                                        className={`rounded-2xl border p-5 transition hover:border-emerald-300 dark:border-slate-800 ${hasPendingCadAction
                                                 ? "cad-action-blink-border bg-rose-50/40 dark:bg-rose-950/20"
                                                 : "border-slate-200"
                                             }`}
@@ -125,6 +130,7 @@ export default function Dashboard({ stats, projects }) {
                         />
                     )}
                 </SectionCard>
+            </div>
             </div>
         </ConstructionShell>
     );

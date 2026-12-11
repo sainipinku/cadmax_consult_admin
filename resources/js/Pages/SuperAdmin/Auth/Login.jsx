@@ -8,7 +8,8 @@ import Checkbox from "@/Components/Checkbox";
 import InputError from "@/Components/InputError";
 import PrimaryButton from "@/Components/PrimaryButton";
 import TextInput from "@/Components/TextInput";
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useInitialDarkMode } from '@/lib/useInitialDarkMode';
 import { IoMoon } from "react-icons/io5";
 import { toast } from "react-hot-toast";
 
@@ -46,22 +47,7 @@ export default function Login({ status, errors: serverErrors }) {
     });
 };
 
-    const [darkMode, setDarkMode] = useState(() =>
-        localStorage.theme == "dark" ||
-        (!("theme" in localStorage) &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches)
-    );
-
-    useEffect(() => {
-        const root = window.document.documentElement;
-        if (darkMode) {
-            root.classList.add("dark");
-            localStorage.setItem("theme", "dark");
-        } else {
-            root.classList.remove("dark");
-            localStorage.setItem("theme", "light");
-        }
-    }, [darkMode]);
+    const [darkMode, setDarkMode] = useInitialDarkMode();
 
     return (
         <GuestLayout>

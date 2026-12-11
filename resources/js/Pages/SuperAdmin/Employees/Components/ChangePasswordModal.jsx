@@ -66,7 +66,7 @@ export default function ChangePasswordModal({
 
     return (
         <Modal show={isOpen} onClose={onClose} maxWidth="md" topCloseButton={true} handleTopClose={onClose}>
-            <div className="p-4 md:p-6 dark:bg-[#080626]">
+            <div className="p-4 md:p-6 dark:bg-slate-900">
                 <div className="flex items-center gap-3 mb-4 border-b border-gray-100 dark:border-gray-800 pb-3">
                     <div className="bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 p-2.5 rounded-xl">
                         <FiKey size={22} />
