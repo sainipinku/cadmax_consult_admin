@@ -1,6 +1,5 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
-import SidebarBrandLogo from "@/Components/SidebarBrandLogo";
 import {
     FaBuilding,
     FaUsers,
@@ -213,7 +212,7 @@ export default function Sidebar({ isOpen, onClose }) {
     const activeRole = props?.active_role || auth?.active_role;
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
     const isRestrictedRole = Boolean(
-        activeRoleSlug && 
+        activeRoleSlug &&
         !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
     );
 
@@ -231,14 +230,14 @@ export default function Sidebar({ isOpen, onClose }) {
         (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
     );
 
-    const roleDisplayName = 
+    const roleDisplayName =
         activeRole?.name ||
         (Array.isArray(user?.assigned_roles) && user.assigned_roles[0] ? user.assigned_roles[0].replace(/_/g, ' ') : null);
 
-    const isAdminUser = 
+    const isAdminUser =
         isSuperAdmin ||
-        Boolean(user?.is_admin) || 
-        user?.slug === "admin" || 
+        Boolean(user?.is_admin) ||
+        user?.slug === "admin" ||
         (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("admin") || user.assigned_roles.includes("project_admin"))) ||
         (Array.isArray(user?.roles) && (user.roles.includes("admin") || user.roles.includes("project_admin") || user.roles.includes(9) || user.roles.includes("9") || user.roles.includes(3) || user.roles.includes("3")));
 
@@ -342,16 +341,12 @@ export default function Sidebar({ isOpen, onClose }) {
             )}
 
             <aside
-                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${
-                    isOpen ? "translate-x-0" : "-translate-x-full"
-                }`}
+                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${isOpen ? "translate-x-0" : "-translate-x-full"
+                    }`}
             >
-                {/* ── Brand Header ─────────────────────────────── */}
-                <SidebarBrandLogo onClose={onClose} />
-
                 {/* ── Workspace & User Profile Header (Draft Person parity) ── */}
                 <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
-                    <div className="flex items-center justify-between gap-2">
+                    {/* <div className="flex items-center justify-between gap-2">
                         <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
                             {isProjectOwner
                                 ? "Project Owner Workspace"
@@ -374,7 +369,7 @@ export default function Sidebar({ isOpen, onClose }) {
                     </div>
                     <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                         Portfolio operations, team governance, projects and field tracking.
-                    </p>
+                    </p> */}
                     {user?.name ? (
                         <div className="mt-3 flex items-center gap-2.5">
                             <div className="relative shrink-0">
@@ -428,9 +423,8 @@ export default function Sidebar({ isOpen, onClose }) {
                                     </span>
                                 ) : null}
                                 {currentProject.status ? (
-                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                        statusColors[currentProject.status] || statusColors.draft
-                                    }`}>
+                                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusColors[currentProject.status] || statusColors.draft
+                                        }`}>
                                         {currentProject.status}
                                     </span>
                                 ) : null}
@@ -457,11 +451,10 @@ export default function Sidebar({ isOpen, onClose }) {
                                         <Link
                                             key={item.label}
                                             href={item.href}
-                                            className={`flex items-center gap-3 rounded-xl px-[12px] py-[11px] text-[14px] font-medium transition-all duration-200 ${
-                                                isActive
+                                            className={`flex items-center gap-3 rounded-xl px-[12px] py-[11px] text-[14px] font-medium transition-all duration-200 ${isActive
                                                     ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                                                     : "text-[#52525B] hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-emerald-300"
-                                            }`}
+                                                }`}
                                         >
                                             <Icon className="w-[17px] h-[17px] shrink-0" />
                                             <span className="flex-1 truncate">{item.label}</span>
@@ -474,16 +467,6 @@ export default function Sidebar({ isOpen, onClose }) {
                     ))}
                 </nav>
 
-                {/* ── Bottom Emerald Summary Card ──────────────── */}
-                <div className="shrink-0 mt-auto px-4 pt-2 pb-5">
-                    <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 text-white shadow-md">
-                        <p className="text-[10px] uppercase tracking-wider opacity-80">Control Tower</p>
-                        <p className="mt-1 text-sm font-semibold">Portfolio &amp; Governance</p>
-                        <p className="mt-2 text-[11px] opacity-80 leading-relaxed">
-                            Companies → Projects → Billing → Closure
-                        </p>
-                    </div>
-                </div>
             </aside>
 
             {/* Custom scrollbar styles */}

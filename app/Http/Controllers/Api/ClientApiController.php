@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Client;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * @tags Clients
@@ -92,7 +93,7 @@ class ClientApiController extends Controller
             'email' => ['nullable', 'email', 'max:255', 'unique:construction_clients,email'],
             'phone' => ['required', 'string', 'max:20', 'unique:construction_clients,phone'],
             'alternate_phone' => ['nullable', 'string', 'max:20'],
-            'gst_number' => ['nullable', 'string', 'max:50', 'unique:construction_clients,gst_number'],
+            'gst_number' => ['exclude_unless:client_type,company', 'nullable', 'string', 'max:50', 'unique:construction_clients,gst_number'],
             'billing_address' => ['nullable', 'string'],
             'site_address' => ['nullable', 'string'],
             'notes' => ['nullable', 'string'],
@@ -129,7 +130,14 @@ class ClientApiController extends Controller
             'email' => ['sometimes', 'nullable', 'email', 'max:255', 'unique:construction_clients,email,' . $client->id],
             'phone' => ['sometimes', 'string', 'max:20', 'unique:construction_clients,phone,' . $client->id],
             'alternate_phone' => ['sometimes', 'nullable', 'string', 'max:20'],
-            'gst_number' => ['sometimes', 'nullable', 'string', 'max:50', 'unique:construction_clients,gst_number,' . $client->id],
+            'gst_number' => [
+                Rule::excludeIf(fn () => $request->input('client_type', $client->client_type) !== 'company'),
+                'sometimes',
+                'nullable',
+                'string',
+                'max:50',
+                'unique:construction_clients,gst_number,' . $client->id,
+            ],
             'billing_address' => ['sometimes', 'nullable', 'string'],
             'site_address' => ['sometimes', 'nullable', 'string'],
             'notes' => ['sometimes', 'nullable', 'string'],

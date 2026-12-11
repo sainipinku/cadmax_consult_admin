@@ -36,6 +36,16 @@ class ClientRegistrationUiAndValidationUnitTest extends TestCase
             $code,
             'ClientController should share validation rules between store and update without duplication.'
         );
+        $this->assertStringContainsString(
+            "'client_address' => ['nullable', 'string']",
+            $code,
+            'ClientController must validate the client address.'
+        );
+        $this->assertStringContainsString(
+            "'gst_number' => ['exclude_unless:client_type,company', 'nullable', 'string', 'max:50']",
+            $code,
+            'ClientController must only accept GST numbers for company clients.'
+        );
     }
 
     public function test_client_registration_ui_marks_optional_fields_validates_phone_and_fixes_table_right_space(): void
@@ -56,6 +66,14 @@ class ClientRegistrationUiAndValidationUnitTest extends TestCase
         $this->assertStringContainsString('Phone number is required.', $code);
         $this->assertStringContainsString('Phone number must be exactly 10 digits.', $code);
         $this->assertStringContainsString('Alternate phone must be exactly 10 digits.', $code);
+        $this->assertStringContainsString('name="client_address"', $code);
+        $this->assertStringContainsString('label="Client Address"', $code);
+        $this->assertStringContainsString('form.data.client_type === "company"', $code);
+        $this->assertStringContainsString('function getClientPayload(data)', $code);
+        $this->assertStringContainsString('const { gst_number, ...payload } = data;', $code);
+        $this->assertStringNotContainsString('name="billing_address"', $code);
+        $this->assertStringNotContainsString('name="site_address"', $code);
+        $this->assertStringNotContainsString('name="notes"', $code);
 
         // Client Register table layout eliminates right empty gutter & matches UI system
         $this->assertStringContainsString('items-start', $code);
