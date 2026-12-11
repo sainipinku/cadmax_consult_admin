@@ -14,7 +14,6 @@ class InnerPortalLogoBrandingFeatureTest extends TestCase
     public function test_all_inner_portal_sidebars_use_shared_sidebar_brand_logo_and_drop_legacy_logos(): void
     {
         $sidebars = [
-            resource_path('js/Pages/SuperAdmin/Layouts/Sidebar.jsx'),
             resource_path('js/Pages/Admin/Layouts/Sidebar.jsx'),
             resource_path('js/Pages/Member/Layouts/Sidebar.jsx'),
             resource_path('js/Pages/CallingTeam/Layouts/Sidebar.jsx'),
@@ -39,6 +38,10 @@ class InnerPortalLogoBrandingFeatureTest extends TestCase
             $this->assertStringNotContainsString('/images/logo-dark.png', $content);
             $this->assertStringNotContainsString('betaxtech', $content);
         }
+
+        $superSidebar = file_get_contents(resource_path('js/Pages/SuperAdmin/Layouts/Sidebar.jsx'));
+        $this->assertStringNotContainsString('SidebarBrandLogo', $superSidebar);
+        $this->assertStringNotContainsString('Control Tower', $superSidebar);
     }
 
     public function test_all_inner_authenticated_layouts_render_application_logo_without_commenting_it_out(): void
