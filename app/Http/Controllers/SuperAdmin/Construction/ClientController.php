@@ -260,10 +260,8 @@ class ClientController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['required', 'string', 'digits:10'],
             'alternate_phone' => ['nullable', 'string', 'digits:10'],
-            'gst_number' => ['nullable', 'string', 'max:50'],
-            'billing_address' => ['nullable', 'string'],
-            'site_address' => ['nullable', 'string'],
-            'notes' => ['nullable', 'string'],
+            'gst_number' => ['exclude_unless:client_type,company', 'nullable', 'string', 'max:50'],
+            'client_address' => ['nullable', 'string'],
             'status' => ['required', 'in:active,inactive'],
         ], [
             'name.required' => 'Client name is required.',

@@ -72,6 +72,7 @@ class Client extends Model
         'phone',
         'alternate_phone',
         'gst_number',
+        'client_address',
         'billing_address',
         'site_address',
         'notes',

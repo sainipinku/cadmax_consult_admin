@@ -17,9 +17,7 @@ const emptyClientForm = {
     phone: "",
     alternate_phone: "",
     gst_number: "",
-    billing_address: "",
-    site_address: "",
-    notes: "",
+    client_address: "",
     status: "active",
 };
 
@@ -46,9 +44,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
         phone: "",
         alternate_phone: "",
         gst_number: "",
-        billing_address: "",
-        site_address: "",
-        notes: "",
+        client_address: "",
         status: "active",
     });
 
@@ -72,9 +68,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
             phone: client.phone || "",
             alternate_phone: client.alternate_phone || "",
             gst_number: client.gst_number || "",
-            billing_address: client.billing_address || "",
-            site_address: client.site_address || "",
-            notes: client.notes || "",
+            client_address: client.client_address || "",
             status: client.status || "active",
         });
         setEditingClient(client);
@@ -91,9 +85,10 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
         if (!validateClientForm(form)) {
             return;
         }
+        form.transform(getClientPayload);
         form.post(route(`${clientRouteBase}.store`), {
             preserveScroll: true,
-            onSuccess: () => form.reset("name", "email", "phone", "alternate_phone", "gst_number", "billing_address", "site_address", "notes"),
+            onSuccess: () => form.reset("name", "email", "phone", "alternate_phone", "gst_number", "client_address"),
         });
     };
 
@@ -102,6 +97,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
         if (!validateClientForm(editForm)) {
             return;
         }
+        editForm.transform(getClientPayload);
         editForm.put(route(`${clientRouteBase}.update`, editingClient.id), {
             preserveScroll: true,
             onSuccess: () => closeEditModal(),
@@ -147,7 +143,7 @@ export default function ClientsIndex({ clients = [], companies = [], is_project_
             </div>
 
             <div className="grid items-start gap-6 xl:grid-cols-[400px,1fr] 2xl:grid-cols-[420px,1fr]">
-                <SectionCard title="Add Client" description="Create client records with company mapping, contact information, and billing/site details.">
+                <SectionCard title="Add Client" description="Create client records with company mapping, contact information, and client address.">
                     <form onSubmit={submitCreate} noValidate className="space-y-4">
                         <ClientFormFields
                             form={form}
@@ -360,6 +356,15 @@ function validateClientForm(form) {
     return isValid;
 }
 
+function getClientPayload(data) {
+    if (data.client_type === "company") {
+        return data;
+    }
+
+    const { gst_number, ...payload } = data;
+    return payload;
+}
+
 function ClientFormFields({ form, companies, isCompanyDisabled, companyBadge, isEdit }) {
     const contactGridClass = isEdit ? "grid gap-4 md:grid-cols-2" : "space-y-4";
 
@@ -395,6 +400,11 @@ function ClientFormFields({ form, companies, isCompanyDisabled, companyBadge, is
                 label="Client Type"
                 required={true}
                 options={CLIENT_TYPE_OPTIONS}
+                onChange={(clientType) => {
+                    if (clientType !== "company") {
+                        form.setData("gst_number", "");
+                    }
+                }}
             />
 
             <InputField
@@ -432,38 +442,24 @@ function ClientFormFields({ form, companies, isCompanyDisabled, companyBadge, is
                     maxLength={10}
                     placeholder="Enter 10-digit alternate phone"
                 />
-                <InputField
-                    form={form}
-                    name="gst_number"
-                    label="GST Number"
-                    optional={true}
-                    placeholder="e.g., 22AAAAA0000A1Z5"
-                />
+                {form.data.client_type === "company" && (
+                    <InputField
+                        form={form}
+                        name="gst_number"
+                        label="GST Number"
+                        optional={true}
+                        placeholder="e.g., 22AAAAA0000A1Z5"
+                    />
+                )}
             </div>
 
             <TextAreaField
                 form={form}
-                name="billing_address"
-                label="Billing Address"
+                name="client_address"
+                label="Client Address"
                 optional={true}
                 rows={3}
-                placeholder="Enter billing address"
-            />
-            <TextAreaField
-                form={form}
-                name="site_address"
-                label="Site Address"
-                optional={true}
-                rows={3}
-                placeholder="Enter site address"
-            />
-            <TextAreaField
-                form={form}
-                name="notes"
-                label="Notes"
-                optional={true}
-                rows={3}
-                placeholder="Additional notes or instructions"
+                placeholder="Enter client address"
             />
 
             {isEdit && (
@@ -559,7 +555,7 @@ function TextAreaField({ form, name, label, rows = 4, required = false, optional
     );
 }
 
-function SelectField({ form, name, label, options, required = false, optional = false }) {
+function SelectField({ form, name, label, options, required = false, optional = false, onChange }) {
     return (
         <div>
             <FieldLabel label={label} required={required} optional={optional} />
@@ -567,6 +563,7 @@ function SelectField({ form, name, label, options, required = false, optional = 
                 value={form.data[name]}
                 onChange={(e) => {
                     form.setData(name, e.target.value);
+                    onChange?.(e.target.value);
                     if (form.errors[name]) {
                         form.clearErrors(name);
                     }

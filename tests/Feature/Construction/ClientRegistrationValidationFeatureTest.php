@@ -84,10 +84,8 @@ class ClientRegistrationValidationFeatureTest extends TestCase
                 'phone' => '9876543210',
                 'email' => null,
                 'alternate_phone' => '',
-                'gst_number' => '',
-                'billing_address' => '',
-                'site_address' => '',
-                'notes' => '',
+                'gst_number' => '22AAAAA0000A1Z5',
+                'client_address' => '',
                 'status' => 'active',
             ])
             ->assertSessionHasNoErrors();
@@ -96,6 +94,8 @@ class ClientRegistrationValidationFeatureTest extends TestCase
             'company_id' => $company->id,
             'name' => 'Valid Minimal Client',
             'phone' => '9876543210',
+            'client_address' => null,
+            'gst_number' => null,
         ]);
     }
 
@@ -121,5 +121,28 @@ class ClientRegistrationValidationFeatureTest extends TestCase
                 'status' => 'active',
             ])
             ->assertSessionHasErrors('phone');
+    }
+
+    public function test_store_persists_gst_number_for_company_client(): void
+    {
+        [$company, $superAdmin] = $this->createSuperAdminWithCompany();
+
+        $this->actingAs($superAdmin, 'superadmin')
+            ->post(route('super.construction.clients.store'), [
+                'company_id' => $company->id,
+                'client_type' => 'company',
+                'name' => 'Company Client',
+                'phone' => '9876543210',
+                'gst_number' => '22AAAAA0000A1Z5',
+                'status' => 'active',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('construction_clients', [
+            'company_id' => $company->id,
+            'name' => 'Company Client',
+            'client_type' => 'company',
+            'gst_number' => '22AAAAA0000A1Z5',
+        ]);
     }
 }
