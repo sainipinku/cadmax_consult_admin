@@ -1145,6 +1145,24 @@ class CadApprovalAssignmentService
             }
         }
 
+        if ($project) {
+            try {
+                $targetMember = $draftingJob?->assigned_to_member_id
+                    ? Member::query()->find($draftingJob->assigned_to_member_id)
+                    : null;
+                app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                    ->notifyWorkDecision(
+                        $project,
+                        $decision === 'approved' ? 'approved' : 'rejected',
+                        $targetMember,
+                        $actor,
+                        ['reason' => $remarks]
+                    );
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
         return $drawingApproval->fresh(['drawingRevision.draftingJob', 'project']);
     }
 

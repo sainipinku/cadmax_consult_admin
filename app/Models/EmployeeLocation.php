@@ -103,13 +103,22 @@ class EmployeeLocation extends Model
         }
 
         // 2. Insert into employee_locations (old rows are pruned at check-in & hourly schedule)
-        return static::create([
+        $location = static::create([
             'member_id' => $member->getKey(),
             'latitude' => (float) $latitude,
             'longitude' => (float) $longitude,
             'accuracy' => $validAccuracy,
             'captured_at' => $capturedAt,
         ]);
+
+        try {
+            app(\App\Services\Notifications\GpsEvaluationService::class)
+                ->evaluateLocationPing($member, $location);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $location;
     }
 
     public function member(): BelongsTo

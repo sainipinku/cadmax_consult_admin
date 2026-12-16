@@ -157,6 +157,7 @@ export default function VehiclesWorkspace({
         vehicle_id: "",
         driver_member_id: "",
         task_id: "",
+        task_source: "",
         assigned_from: nowLocal,
         assigned_to: "",
         note: "",
@@ -167,6 +168,12 @@ export default function VehiclesWorkspace({
         if (!assignmentForm.data.project_id) return [];
         return tasks.filter((t) => String(t.project_id) === String(assignmentForm.data.project_id));
     }, [tasks, assignmentForm.data.project_id]);
+
+    const selectedTaskOptionValue = useMemo(() => {
+        if (!assignmentForm.data.task_id) return "";
+        const source = assignmentForm.data.task_source || "legacy";
+        return `${source}:${assignmentForm.data.task_id}`;
+    }, [assignmentForm.data.task_id, assignmentForm.data.task_source]);
 
     // Return Form
     const returnForm = useForm({
@@ -187,6 +194,7 @@ export default function VehiclesWorkspace({
             project_id: targetPid,
             vehicle_id: vValue,
             task_id: "",
+            task_source: "",
             assigned_from: new Date().toISOString().slice(0, 16),
         }));
         setActiveTab("assign");
@@ -823,6 +831,7 @@ export default function VehiclesWorkspace({
                                             "vehicle_id",
                                             "driver_member_id",
                                             "task_id",
+                                            "task_source",
                                             "assigned_from",
                                             "assigned_to",
                                             "note"
@@ -843,14 +852,24 @@ export default function VehiclesWorkspace({
                                             project_id: value,
                                             vehicle_id: "",
                                             task_id: "",
+                                            task_source: "",
                                         }));
                                     },
                                     assignmentForm.errors.project_id
                                 )}
                                 <SelectInput
                                     label="Task (Execution Task - Optional)"
-                                    value={assignmentForm.data.task_id}
-                                    onChange={(value) => assignmentForm.setData("task_id", value)}
+                                    value={selectedTaskOptionValue}
+                                    onChange={(value) => {
+                                        if (!value) {
+                                            assignmentForm.setData((data) => ({ ...data, task_id: "", task_source: "" }));
+                                            return;
+                                        }
+                                        const [source, id] = String(value).includes(":")
+                                            ? String(value).split(":", 2)
+                                            : ["legacy", String(value)];
+                                        assignmentForm.setData((data) => ({ ...data, task_id: id, task_source: source }));
+                                    }}
                                     options={[
                                         {
                                             value: "",
@@ -859,7 +878,7 @@ export default function VehiclesWorkspace({
                                                 : "-- No Tasks Available for Project --",
                                         },
                                         ...availableTasksForProject.map((task) => ({
-                                            value: String(task.id),
+                                            value: `${task.task_source || "legacy"}:${task.id}`,
                                             label: `${task.task_code ? `[${task.task_code}] ` : ""}${task.title}${task.status ? ` (${task.status})` : ""}`,
                                             badges: task.priority ? [task.priority] : [],
                                         })),

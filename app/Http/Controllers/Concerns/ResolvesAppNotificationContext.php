@@ -83,7 +83,30 @@ trait ResolvesAppNotificationContext
         return response()->json([
             'success' => true,
             'unread' => $this->unreadNotificationsCountForActor($context['user'], $context['model']),
+            'unread_by_category' => $this->unreadNotificationsByCategoryForActor($context['user'], $context['model']),
         ]);
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    protected function unreadNotificationsByCategoryForActor(object $user, string $model): array
+    {
+        $counts = array_fill_keys(array_keys(\App\Support\NotificationEventCatalog::CATEGORIES), 0);
+        $rows = $this->notificationQueryForActor($user, $model)
+            ->where('status', 'unread')
+            ->whereNull('viewed_at')
+            ->selectRaw('category, COUNT(*) as aggregate')
+            ->groupBy('category')
+            ->pluck('aggregate', 'category');
+
+        foreach ($rows as $cat => $count) {
+            if (is_string($cat) && array_key_exists($cat, $counts)) {
+                $counts[$cat] = (int) $count;
+            }
+        }
+
+        return $counts;
     }
 
     public function notificationsList(Request $request): JsonResponse
@@ -102,6 +125,28 @@ trait ResolvesAppNotificationContext
             $query->where('type', $request->string('type')->toString());
         }
 
+        if ($request->filled('event_key')) {
+            $query->where('event_key', $request->string('event_key')->toString());
+        }
+
+        if ($request->filled('category')) {
+            $category = strtolower(trim($request->string('category')->toString()));
+            if (array_key_exists($category, \App\Support\NotificationEventCatalog::CATEGORIES)) {
+                $query->where('category', $category);
+            }
+        }
+
+        if ($request->filled('priority')) {
+            $priority = strtolower(trim($request->string('priority')->toString()));
+            if (in_array($priority, ['critical', 'important', 'normal'], true)) {
+                $query->where('priority', $priority);
+            }
+        }
+
+        if ($request->filled('project_id')) {
+            $query->where('project_id', (int) $request->input('project_id'));
+        }
+
         $statusFilter = strtolower(trim($request->string('status')->toString()));
         if ($statusFilter === 'unread') {
             $query->where('status', 'unread')->whereNull('viewed_at');
@@ -117,6 +162,8 @@ trait ResolvesAppNotificationContext
             'success' => true,
             'data' => $notifications,
             'unread' => $this->unreadNotificationsCountForActor($user, $model),
+            'unread_by_category' => $this->unreadNotificationsByCategoryForActor($user, $model),
+            'categories' => \App\Support\NotificationEventCatalog::CATEGORIES,
         ]);
     }
 

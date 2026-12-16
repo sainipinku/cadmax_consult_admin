@@ -134,5 +134,44 @@ class MemberTaskDeduplicationUnitTest extends TestCase
         $this->assertCount(2, $merged);
         $this->assertEquals([4, 99], $merged->pluck('id')->all());
     }
+
+    public function test_controller_deduplication_preserves_distinct_tasks_sharing_numeric_ids_across_tables(): void
+    {
+        $controller = app(\App\Http\Controllers\Api\MemberDashboardController::class);
+        $method = new \ReflectionMethod($controller, 'deduplicateUnifiedAndLegacyModels');
+        $method->setAccessible(true);
+
+        $unifiedTask = new \App\Models\Task([
+            'project_id' => 13,
+            'task_code' => 'TSK-00022',
+            'title' => 'test soil and area',
+        ]);
+        $unifiedTask->id = 1;
+        $unifiedTask->created_at = now();
+
+        $legacyTask1 = new \App\Models\ExecutionTask([
+            'project_id' => 13,
+            'task_code' => 'EXT-00001',
+            'title' => 'date 02122026 task title name',
+        ]);
+        $legacyTask1->id = 1; // Same numeric PK as unified Task #1, different task
+        $legacyTask1->created_at = now()->subMinute();
+
+        $legacyTask2 = new \App\Models\ExecutionTask([
+            'project_id' => 13,
+            'task_code' => 'EXT-00002',
+            'title' => 'taask title 10122026',
+        ]);
+        $legacyTask2->id = 2;
+        $legacyTask2->created_at = now()->subMinutes(2);
+
+        $result = $method->invoke($controller, collect([$unifiedTask]), collect([$legacyTask1, $legacyTask2]));
+
+        $this->assertCount(3, $result);
+        $this->assertEquals(
+            ['TSK-00022', 'EXT-00001', 'EXT-00002'],
+            $result->pluck('task_code')->all()
+        );
+    }
 }
 

@@ -8,6 +8,7 @@ use App\Models\AttendanceRecord;
 use App\Models\Company;
 use App\Models\Project;
 use App\Models\SuperAdmin;
+use App\Support\IstTime;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -71,9 +72,9 @@ class AttendanceController extends Controller
         $dateFilter = $request->input('date', 'all');
         if ($dateFilter !== 'all' && !empty($dateFilter)) {
             if ($dateFilter === 'today') {
-                $recordsQuery->whereDate('attendance_date', Carbon::today());
+                $recordsQuery->whereDate('attendance_date', Carbon::today('Asia/Kolkata'));
             } elseif ($dateFilter === 'yesterday') {
-                $recordsQuery->whereDate('attendance_date', Carbon::yesterday());
+                $recordsQuery->whereDate('attendance_date', Carbon::yesterday('Asia/Kolkata'));
             } else {
                 $recordsQuery->whereDate('attendance_date', $dateFilter);
             }
@@ -117,11 +118,11 @@ class AttendanceController extends Controller
 
         // Calculate KPIs
         $presentToday = AttendanceRecord::whereIn('project_id', $accessibleProjectIds)
-            ->whereDate('attendance_date', Carbon::today())
+            ->whereDate('attendance_date', Carbon::today('Asia/Kolkata'))
             ->count();
 
         $checkedOutToday = AttendanceRecord::whereIn('project_id', $accessibleProjectIds)
-            ->whereDate('attendance_date', Carbon::today())
+            ->whereDate('attendance_date', Carbon::today('Asia/Kolkata'))
             ->whereNotNull('check_out_at')
             ->count();
 
@@ -157,10 +158,10 @@ class AttendanceController extends Controller
                 ],
                 'attendance_date' => $record->attendance_date?->format('Y-m-d'),
                 'attendance_date_formatted' => $record->attendance_date?->format('d M Y'),
-                'check_in_at' => $record->check_in_at?->toIso8601String(),
-                'check_in_formatted' => $record->check_in_at?->format('h:i A'),
-                'check_out_at' => $record->check_out_at?->toIso8601String(),
-                'check_out_formatted' => $record->check_out_at ? $record->check_out_at->format('h:i A') : null,
+                'check_in_at' => IstTime::iso($record->check_in_at),
+                'check_in_formatted' => IstTime::format($record->check_in_at, 'h:i A'),
+                'check_out_at' => IstTime::iso($record->check_out_at),
+                'check_out_formatted' => IstTime::format($record->check_out_at, 'h:i A'),
                 'check_in_latitude' => $record->check_in_latitude ? (float) $record->check_in_latitude : null,
                 'check_in_longitude' => $record->check_in_longitude ? (float) $record->check_in_longitude : null,
                 'check_out_latitude' => $record->check_out_latitude ? (float) $record->check_out_latitude : null,
@@ -175,7 +176,7 @@ class AttendanceController extends Controller
                 'attendance_type' => $record->attendance_type ?? 'present',
                 'notes' => $record->notes,
                 'reviewed_by' => $record->reviewedBy?->name,
-                'reviewed_at' => $record->reviewed_at?->format('d M Y h:i A'),
+                'reviewed_at' => IstTime::format($record->reviewed_at, 'd M Y h:i A'),
                 'review_notes' => $record->review_notes,
             ];
         });
@@ -251,14 +252,14 @@ class AttendanceController extends Controller
                 'attendance_date' => $attendance->attendance_date?->format('Y-m-d'),
                 'attendance_date_formatted' => $attendance->attendance_date?->format('d M Y'),
                 'check_in' => [
-                    'timestamp' => $attendance->check_in_at?->toIso8601String(),
-                    'formatted' => $attendance->check_in_at?->format('d M Y, h:i A'),
+                    'timestamp' => IstTime::iso($attendance->check_in_at),
+                    'formatted' => IstTime::format($attendance->check_in_at, 'd M Y, h:i A'),
                     'latitude' => $attendance->check_in_latitude ? (float) $attendance->check_in_latitude : null,
                     'longitude' => $attendance->check_in_longitude ? (float) $attendance->check_in_longitude : null,
                 ],
                 'check_out' => [
-                    'timestamp' => $attendance->check_out_at?->toIso8601String(),
-                    'formatted' => $attendance->check_out_at ? $attendance->check_out_at->format('d M Y, h:i A') : 'Active / In Progress',
+                    'timestamp' => IstTime::iso($attendance->check_out_at),
+                    'formatted' => $attendance->check_out_at ? IstTime::format($attendance->check_out_at, 'd M Y, h:i A') : 'Active / In Progress',
                     'latitude' => $attendance->check_out_latitude ? (float) $attendance->check_out_latitude : null,
                     'longitude' => $attendance->check_out_longitude ? (float) $attendance->check_out_longitude : null,
                 ],
@@ -273,7 +274,7 @@ class AttendanceController extends Controller
                 'attendance_type' => $attendance->attendance_type ?? 'present',
                 'notes' => $attendance->notes,
                 'reviewed_by' => $attendance->reviewedBy?->name,
-                'reviewed_at' => $attendance->reviewed_at?->format('d M Y, h:i A'),
+                'reviewed_at' => IstTime::format($attendance->reviewed_at, 'd M Y, h:i A'),
                 'review_notes' => $attendance->review_notes,
             ],
         ]);
@@ -327,7 +328,7 @@ class AttendanceController extends Controller
         if ($request->filled('date') && $request->input('date') !== 'all') {
             $date = $request->input('date');
             if ($date === 'today') {
-                $recordsQuery->whereDate('attendance_date', Carbon::today());
+                $recordsQuery->whereDate('attendance_date', Carbon::today('Asia/Kolkata'));
             } else {
                 $recordsQuery->whereDate('attendance_date', $date);
             }
@@ -337,7 +338,7 @@ class AttendanceController extends Controller
 
         $headers = [
             'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="attendance-records-' . date('Y-m-d') . '.csv"',
+            'Content-Disposition' => 'attachment; filename="attendance-records-' . IstTime::today() . '.csv"',
         ];
 
         return response()->stream(function () use ($records) {
@@ -369,10 +370,10 @@ class AttendanceController extends Controller
                     $record->member?->employee?->employee_id ?? ('EMP-' . $record->member_id),
                     $record->member?->name ?? '',
                     $record->attendance_date?->format('Y-m-d') ?? '',
-                    $record->check_in_at?->format('Y-m-d H:i:s') ?? '',
+                    IstTime::format($record->check_in_at, 'Y-m-d H:i:s') ?? '',
                     $record->check_in_latitude ?? '',
                     $record->check_in_longitude ?? '',
-                    $record->check_out_at?->format('Y-m-d H:i:s') ?? '',
+                    IstTime::format($record->check_out_at, 'Y-m-d H:i:s') ?? '',
                     $record->check_out_latitude ?? '',
                     $record->check_out_longitude ?? '',
                     $duration['formatted'],

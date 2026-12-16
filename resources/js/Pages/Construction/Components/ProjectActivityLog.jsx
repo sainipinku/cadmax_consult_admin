@@ -161,11 +161,13 @@ function formatFullDate(dateString) {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString;
     return date.toLocaleString("en-GB", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "short",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
+        hour12: true,
     });
 }
 
@@ -174,6 +176,7 @@ function formatTimeOnly(dateString) {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return "";
     return date.toLocaleTimeString("en-GB", {
+        timeZone: "Asia/Kolkata",
         hour: "2-digit",
         minute: "2-digit",
         hour12: true,

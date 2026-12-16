@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\FcmToken;
 use App\Models\Member;
+use App\Models\SuperAdmin;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Messaging\CloudMessage;
@@ -34,6 +36,45 @@ class FirebaseNotificationService
         if (is_string($directToken) && trim($directToken) !== '') {
             $tokens[] = trim($directToken);
         }
+
+        return $this->sendToTokens($tokens, $title, $body, $data);
+    }
+
+    /**
+     * Send a push notification to any supported recipient model (Member or SuperAdmin).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{sent: int, failed: int, pruned: int}
+     */
+    public function sendToRecipient(Model $recipient, string $title, string $body, array $data = []): array
+    {
+        if ($recipient instanceof Member) {
+            return $this->sendToMember($recipient, $title, $body, $data);
+        }
+
+        if ($recipient instanceof SuperAdmin) {
+            return $this->sendToSuperAdmin($recipient, $title, $body, $data);
+        }
+
+        return ['sent' => 0, 'failed' => 0, 'pruned' => 0];
+    }
+
+    /**
+     * Send a push notification to every active device registered to a SuperAdmin.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{sent: int, failed: int, pruned: int}
+     */
+    public function sendToSuperAdmin(SuperAdmin $superAdmin, string $title, string $body, array $data = []): array
+    {
+        if (isset($superAdmin->status) && (int) $superAdmin->status === 0) {
+            return ['sent' => 0, 'failed' => 0, 'pruned' => 0];
+        }
+
+        $tokens = $superAdmin->notify_tokens()
+            ->whereNotNull('token')
+            ->pluck('token')
+            ->all();
 
         return $this->sendToTokens($tokens, $title, $body, $data);
     }

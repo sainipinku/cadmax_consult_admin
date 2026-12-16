@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { router } from "@inertiajs/react";
-import { FaBell, FaCheckDouble, FaEnvelope, FaEnvelopeOpen, FaTrash, FaTrashAlt } from "react-icons/fa";
+import { Link, router } from "@inertiajs/react";
+import { FaBell, FaCheckDouble, FaCog, FaEnvelope, FaEnvelopeOpen, FaTrash, FaTrashAlt } from "react-icons/fa";
 import toast from "react-hot-toast";
 import {
     DropdownMenu,
@@ -394,6 +394,11 @@ export default function MemberNotificationBell() {
                                             >
                                                 {title}
                                             </p>
+                                            {(n.priority === "critical" || n?.data?.priority === "critical") && (
+                                                <span className="shrink-0 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-rose-700">
+                                                    Critical
+                                                </span>
+                                            )}
                                         </div>
                                         <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
                                             {message}
@@ -436,6 +441,22 @@ export default function MemberNotificationBell() {
                         })}
                     </div>
                 )}
+
+                <DropdownMenuSeparator className="my-0" />
+                <div className="flex items-center justify-between px-3 py-2 text-xs">
+                    <Link
+                        href="/member/notifications"
+                        className="font-semibold text-emerald-600 hover:underline dark:text-emerald-400"
+                    >
+                        View all notifications
+                    </Link>
+                    <Link
+                        href="/member/notifications/preferences"
+                        className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    >
+                        <FaCog size={11} /> Preferences
+                    </Link>
+                </div>
             </DropdownMenuContent>
         </DropdownMenu>
     );

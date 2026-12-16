@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\Member;
 
+use App\Enums\TaskAssignmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\ProjectTeamMember;
@@ -9,6 +10,7 @@ use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\TaskComment;
 use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\Notifications\SurveyNotificationCoordinator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -428,6 +430,138 @@ class TaskController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Note deleted.',
+        ]);
+    }
+
+    /**
+     * Accept Assigned Task
+     *
+     * Marks the authenticated member's task assignment as accepted and notifies the Supervisor.
+     */
+    public function accept(Request $request, Task $task, SurveyNotificationCoordinator $coordinator)
+    {
+        return $this->respondToAssignment($request, $task, 'accepted', $coordinator);
+    }
+
+    /**
+     * Reject Assigned Task
+     *
+     * Marks the authenticated member's task assignment as rejected (with reason) and notifies the Supervisor.
+     */
+    public function reject(Request $request, Task $task, SurveyNotificationCoordinator $coordinator)
+    {
+        $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        return $this->respondToAssignment($request, $task, 'rejected', $coordinator);
+    }
+
+    /**
+     * Pause Assigned Task
+     */
+    public function pause(Request $request, Task $task, SurveyNotificationCoordinator $coordinator)
+    {
+        $request->validate([
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        return $this->togglePauseResume($request, $task, 'paused', $coordinator);
+    }
+
+    /**
+     * Resume Paused Task
+     */
+    public function resume(Request $request, Task $task, SurveyNotificationCoordinator $coordinator)
+    {
+        return $this->togglePauseResume($request, $task, 'resumed', $coordinator);
+    }
+
+    private function togglePauseResume(
+        Request $request,
+        Task $task,
+        string $action,
+        SurveyNotificationCoordinator $coordinator
+    ) {
+        $member = $request->user();
+        if (! $member instanceof Member) {
+            return response()->json(['success' => false, 'message' => 'Member account required.'], 403);
+        }
+
+        $isAssigned = TaskAssignment::query()
+            ->where('task_id', $task->id)
+            ->where('assigned_to', $member->id)
+            ->whereNotIn('status', ['revoked', 'rejected', 'transferred'])
+            ->exists()
+            || (int) $task->member_id === (int) $member->id;
+
+        if (! $isAssigned) {
+            return response()->json(['success' => false, 'message' => 'You are not assigned to this task.'], 403);
+        }
+
+        $task->update([
+            'status' => $action === 'paused' ? 'blocked' : 'in_progress',
+        ]);
+
+        $coordinator->notifyTaskPausedOrResumed(
+            $task,
+            $action,
+            $request->input('reason'),
+            $member
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => $action === 'paused' ? 'Task paused.' : 'Task resumed.',
+            'task' => $task->fresh(),
+        ]);
+    }
+
+    private function respondToAssignment(
+        Request $request,
+        Task $task,
+        string $decision,
+        SurveyNotificationCoordinator $coordinator
+    ) {
+        $member = $request->user();
+        if (! $member instanceof Member) {
+            return response()->json(['success' => false, 'message' => 'Member account required.'], 403);
+        }
+
+        $assignment = TaskAssignment::query()
+            ->where('task_id', $task->id)
+            ->where('assigned_to', $member->id)
+            ->whereNotIn('status', ['revoked', 'transferred'])
+            ->latest('id')
+            ->first();
+
+        if (! $assignment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active task assignment found for this member.',
+            ], 404);
+        }
+
+        $reason = $decision === 'rejected'
+            ? trim((string) $request->input('reason', ''))
+            : null;
+
+        $assignment->update([
+            'status' => $decision === 'accepted'
+                ? TaskAssignmentStatus::ACTIVE
+                : TaskAssignmentStatus::REJECTED,
+            'accepted_at' => $decision === 'accepted' ? now() : $assignment->accepted_at,
+            'rejected_reason' => $reason !== '' ? $reason : null,
+        ]);
+
+        $coordinator->notifyAssignmentResponded($assignment->fresh(['task', 'project', 'assignee']), $decision, $reason, $member);
+
+        return response()->json([
+            'success' => true,
+            'message' => $decision === 'accepted'
+                ? 'Task assignment accepted.'
+                : 'Task assignment rejected.',
+            'assignment' => $assignment->fresh(),
         ]);
     }
 }

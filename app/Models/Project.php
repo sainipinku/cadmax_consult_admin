@@ -117,6 +117,7 @@ class Project extends Model
         'scope_of_work',
         'latitude',
         'longitude',
+        'geofence_radius_meters',
         'start_date',
         'expected_end_date',
         'priority',
@@ -146,6 +147,7 @@ class Project extends Model
     protected $casts = [
         'latitude' => 'float',
         'longitude' => 'float',
+        'geofence_radius_meters' => 'integer',
         'start_date' => 'date',
         'expected_end_date' => 'date',
         'client_review_requested_at' => 'datetime',

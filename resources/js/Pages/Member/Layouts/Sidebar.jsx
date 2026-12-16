@@ -9,6 +9,7 @@ import {
     FaCogs,
     FaHandshake,
     FaUserCircle,
+    FaBell,
 } from "react-icons/fa";
 
 const navigation = [
@@ -53,6 +54,12 @@ const navigation = [
         active: ["member.construction.handover.*"],
         icon: FaHandshake,
         permissions: ["handover.manage", "handover.view", "project_closure.manage"],
+    },
+    {
+        label: "Notification Centre",
+        href: route("member.notifications.index"),
+        active: ["member.notifications.*"],
+        icon: FaBell,
     },
     {
         label: "My Profile",

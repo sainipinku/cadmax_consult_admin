@@ -1812,7 +1812,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     />
                     {visibleTaskList.length ? (
                         <div className="space-y-3">
-                            <div className="grid gap-3 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                                 {visibleTaskList.map((task, taskIndex) => (
                                     <TaskRow
                                         key={task._sourceKey}
@@ -2910,43 +2910,41 @@ function TaskRow({
                 data-et-index={taskIndex}
                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.014, y: -3 })}
                 onMouseLeave={(e) => onPopLeave?.(e)}
-                className={`et-task-card flex flex-col justify-between rounded-xl border bg-white p-3 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${isAssignedToCurrentUserPendingApproval
+                className={`et-task-card flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-xl border bg-white p-3.5 shadow-sm transition-colors hover:shadow-md dark:bg-slate-950/95 ${isAssignedToCurrentUserPendingApproval
                     ? "cad-action-blink-border border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
                     : "border-slate-200/90 hover:border-emerald-300/80 hover:shadow-emerald-500/5 dark:border-slate-800 dark:hover:border-emerald-500/40"
                     }`}
             >
-                <div>
+                <div className="min-w-0">
                     {/* 1. Compact Header: Task Code, Title, Badges & Administrative Actions */}
                     <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="inline-flex shrink-0 items-center rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 border border-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-900/60 dark:text-emerald-300">
+                                <span className="inline-flex shrink-0 items-center rounded-md border border-emerald-200/80 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-emerald-300">
                                     {task.task_code}
                                 </span>
-                                <div className="inline-flex items-center gap-1 scale-90 origin-left">
-                                    <StatusBadge value={task.status} />
-                                    <StatusBadge value={task.priority} />
-                                </div>
+                                <StatusBadge value={task.status} compact />
+                                <StatusBadge value={task.priority} compact />
                                 {isAssignedToCurrentUserPendingApproval && (
                                     <span className="inline-flex items-center rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                                         Action Needed: CAD Approval
                                     </span>
                                 )}
                             </div>
-                            <h4 className="et-task-title mt-1 truncate text-xs sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight" title={task.title}>
+                            <h4 className="et-task-title mt-1.5 truncate text-[13px] sm:text-sm font-bold text-slate-900 dark:text-white tracking-tight" title={task.title}>
                                 {task.title}
                             </h4>
                         </div>
 
                         {(canEditTask || canDeleteTask) && (
-                            <div className="flex shrink-0 items-center gap-1">
+                            <div className="flex shrink-0 items-center gap-1.5">
                                 {canEditTask && (
                                     <button
                                         type="button"
                                         onClick={onEdit}
                                         onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.07, y: -1 })}
                                         onMouseLeave={(e) => onPopLeave?.(e)}
-                                        className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
                                         title="Edit Task Details"
                                     >
                                         <svg className="h-3 w-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2961,7 +2959,7 @@ function TaskRow({
                                         onClick={() => setConfirmingDelete(true)}
                                         onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.07, y: -1 })}
                                         onMouseLeave={(e) => onPopLeave?.(e)}
-                                        className="inline-flex items-center gap-1 rounded-md border border-rose-200/80 bg-rose-50/60 px-2 py-0.5 text-[11px] font-medium text-rose-600 shadow-2xs transition-colors hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/40 dark:text-rose-400"
+                                        className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200/80 bg-rose-50/70 px-2 py-1 text-[11px] font-medium text-rose-600 shadow-2xs transition-colors hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/40 dark:text-rose-400"
                                         title="Delete Task"
                                     >
                                         <svg className="h-3 w-3 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2975,7 +2973,7 @@ function TaskRow({
                     </div>
 
                     {task.description ? (
-                        <p className="mt-1.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                        <p className="mt-1 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                             {task.description}
                         </p>
                     ) : null}
@@ -2987,13 +2985,13 @@ function TaskRow({
                     )}
 
                     {/* 2. Compact Mini-Space 2x2 Metadata Strip */}
-                    <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2 dark:border-slate-800/80 dark:bg-slate-900/50">
+                    <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800/80 dark:bg-slate-900/50">
                         <div className="flex flex-col min-w-0">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                 Planned Schedule
                             </span>
-                            <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-slate-700 dark:text-slate-200">
-                                <svg className="h-3 w-3 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                                <svg className="h-3.5 w-3.5 shrink-0 text-emerald-600/75 dark:text-emerald-400/75" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                                 </svg>
                                 <span className="truncate">
@@ -3003,45 +3001,42 @@ function TaskRow({
                         </div>
 
                         <div className="flex flex-col min-w-0">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                 {isDraftingAssigned ? "Draft Person" : "Assigned Member"}
                             </span>
-                            <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[9px] font-bold text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                                <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[9px] font-bold text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-900/70 dark:text-emerald-300 dark:ring-emerald-800">
                                     {((assignedDraftPerson?.name || task.supervisor?.name || "U")[0] || "U").toUpperCase()}
                                 </span>
                                 <span className="truncate">{assignedDraftPerson?.name || task.supervisor?.name || "Unassigned"}</span>
                                 {isDraftingAssigned && (
-                                    <span className="ml-0.5 rounded bg-teal-100 px-1 py-0.5 text-[8px] font-bold text-teal-700 dark:bg-teal-950 dark:text-teal-300">
+                                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-800/60">
                                         CAD
                                     </span>
                                 )}
                             </span>
                         </div>
 
-                        <div className="flex flex-col min-w-0">
-                            <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        <div className="flex flex-col justify-start min-w-0">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                 Checklists
                             </span>
-                            <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                <svg className="h-3 w-3 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                                <svg className="h-3.5 w-3.5 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                                <span>{completedChecklists} of {taskChecklists.length} done</span>
+                                <span className="truncate">{completedChecklists} of {taskChecklists.length} done</span>
                             </span>
                         </div>
 
-                        <div className="flex flex-col justify-center min-w-0">
-                            <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        <div className="flex flex-col justify-start min-w-0">
+                            <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                                 <span>Progress</span>
-                                <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-200">{progress}%</span>
+                                <span className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">{progress}%</span>
                             </div>
-                            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
                                 <div
-                                    className={`et-task-progress-fill h-full rounded-full ${progress === 100
-                                        ? "bg-emerald-500"
-                                        : "bg-gradient-to-r from-emerald-500 to-teal-500"
-                                        }`}
+                                    className="et-task-progress-fill h-full rounded-full bg-emerald-500"
                                     style={{ width: `${progress}%` }}
                                 />
                             </div>
@@ -3050,16 +3045,16 @@ function TaskRow({
                 </div>
 
                 {/* 3. Compact Bottom Action Bar: Checklist actions & Primary workflow actions */}
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800/80">
                     <div className="flex flex-wrap items-center gap-1.5">
                         <button
                             type="button"
                             onClick={() => setShowChecklists((prev) => !prev)}
                             onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                             onMouseLeave={(e) => onPopLeave?.(e)}
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold shadow-2xs transition-colors ${showChecklists
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-semibold shadow-2xs transition-colors ${showChecklists
                                 ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                                 }`}
                         >
                             <svg className="h-3 w-3 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3081,7 +3076,7 @@ function TaskRow({
                                 onClick={() => setShowAddChecklistModal(true)}
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs transition-colors hover:bg-emerald-100 hover:border-emerald-300 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                                 title="Add a checklist item directly to this task"
                             >
                                 <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3117,16 +3112,16 @@ function TaskRow({
                             onClick={() => setShowDetailsModal(true)}
                             onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                             onMouseLeave={(e) => onPopLeave?.(e)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700 shadow-2xs transition-colors hover:bg-sky-100 hover:border-sky-300 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/50"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs transition-colors hover:border-emerald-300 hover:bg-emerald-100 dark:border-emerald-800/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/50"
                             title="View all submitted survey data, coordinates, photos, and attached files"
                         >
-                            <svg className="h-3 w-3 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <svg className="h-3 w-3 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                             </svg>
                             <span>View Details</span>
                             {taskVisits.length > 0 && (
-                                <span className="rounded-full bg-sky-200/90 px-1.5 py-0.5 text-[9px] font-bold text-sky-800 dark:bg-sky-800 dark:text-sky-200">
+                                <span className="rounded-full bg-emerald-200/80 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 dark:bg-emerald-800 dark:text-emerald-200">
                                     {taskVisits.length}
                                 </span>
                             )}
@@ -3141,7 +3136,7 @@ function TaskRow({
                                 }}
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs transition-colors hover:from-emerald-500 hover:to-teal-500"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs shadow-emerald-600/15 transition-colors hover:bg-emerald-500"
                                 title="Upload and submit CAD drawing for this task"
                             >
                                 <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3155,10 +3150,7 @@ function TaskRow({
                                 onClick={() => setShowTransferModal(true)}
                                 onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
                                 onMouseLeave={(e) => onPopLeave?.(e)}
-                                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xs transition-colors ${isDraftingAssigned
-                                    ? "border border-teal-300 bg-teal-50 text-teal-700 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
-                                    : "bg-gradient-to-r from-emerald-600 to-teal-600 text-white hover:from-emerald-500 hover:to-teal-500"
-                                    }`}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-xs shadow-emerald-600/15 transition-colors hover:bg-emerald-500"
                                 title={isDraftingAssigned ? "Re-assign or transfer this task to another team member" : "Assign or transfer this task to a project team member"}
                             >
                                 <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -4088,7 +4080,7 @@ function TaskRow({
                                                                     href={pdfHref}
                                                                     target="_blank"
                                                                     rel="noreferrer noopener"
-                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
                                                                 >
                                                                     {pdfIsImage ? "🖼️ View Sheet Image" : "📄 View PDF Sheet"}
                                                                 </a>
@@ -4283,7 +4275,7 @@ function TaskRow({
                                                         type="file"
                                                         accept=".pdf,image/*,.jpg,.jpeg,.png,.webp,.gif"
                                                         onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files?.[0] || null)}
-                                                        className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-sky-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-sky-700 hover:file:bg-sky-100"
+                                                        className="mt-1 w-full text-xs text-slate-500 file:mr-2 file:rounded-md file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100"
                                                     />
                                                     {draftUploadForm.errors?.pdf_file && (
                                                         <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.pdf_file}</p>
@@ -4328,7 +4320,7 @@ function TaskRow({
                                                 <button
                                                     type="submit"
                                                     disabled={draftUploadForm.processing}
-                                                    className="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
+                                                    className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500 disabled:opacity-60"
                                                 >
                                                     {draftUploadForm.processing ? "Uploading Drawing..." : "Submit CAD Drawing for Approval ➔"}
                                                 </button>
@@ -4424,7 +4416,7 @@ function TaskRow({
                                                         return next;
                                                     });
                                                 }}
-                                                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:from-emerald-500 hover:to-teal-500"
+                                                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-emerald-500"
                                             >
                                                 {showDraftUploadSection ? "Hide CAD Form" : "Upload & Submit CAD Drawing ➔"}
                                             </button>
@@ -4449,7 +4441,7 @@ function TaskRow({
                                                         setShowDetailsModal(false);
                                                         setShowTransferModal(true);
                                                     }}
-                                                    className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
+                                                    className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
                                                 >
                                                     Re-assign / Transfer Task
                                                 </button>
@@ -4460,7 +4452,7 @@ function TaskRow({
                                                     ✓ Survey Approved
                                                 </span>
                                                 {assignedDraftPerson && (
-                                                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700 dark:border-teal-900/40 dark:bg-teal-950/40 dark:text-teal-300">
+                                                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/40 dark:text-emerald-300">
                                                         ⭐ Drafter: {assignedDraftPerson.name}
                                                     </span>
                                                 )}
@@ -4470,7 +4462,7 @@ function TaskRow({
                                                         setShowDetailsModal(false);
                                                         setShowTransferModal(true);
                                                     }}
-                                                    className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200"
+                                                    className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
                                                 >
                                                     Re-assign / Transfer Task
                                                 </button>
@@ -4644,7 +4636,7 @@ function TaskRow({
                             <button
                                 type="submit"
                                 disabled={transferForm.processing || assignableTeamMembers.length === 0}
-                                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60"
+                                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
                             >
                                 {transferForm.processing ? "Assigning Task..." : "Confirm & Transfer Task"}
                             </button>
@@ -4803,11 +4795,13 @@ function formatDateTime(dateString) {
     const date = new Date(dateString);
     if (isNaN(date.getTime())) return dateString;
     return date.toLocaleString("en-GB", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "short",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
+        hour12: true,
     });
 }
 

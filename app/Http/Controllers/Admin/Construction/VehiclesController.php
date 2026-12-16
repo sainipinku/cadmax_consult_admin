@@ -242,6 +242,7 @@ class VehiclesController extends Controller
             ],
             'driver_member_id' => ['nullable', 'exists:members,id'],
             'task_id' => ['nullable', 'integer'],
+            'task_source' => ['nullable', 'in:legacy,execution,unified,task'],
             'assigned_from' => ['nullable', 'date'],
             'assigned_to' => ['required', 'date', 'after_or_equal:assigned_from'],
             'note' => ['nullable', 'string'],
@@ -250,7 +251,11 @@ class VehiclesController extends Controller
         ]);
 
         if (!empty($validated['task_id'])) {
-            $resolvedTaskId = $this->resolveExecutionTaskId((int) $validated['task_id'], (int) $validated['project_id']);
+            $resolvedTaskId = $this->resolveExecutionTaskId(
+                (int) $validated['task_id'],
+                (int) $validated['project_id'],
+                $validated['task_source'] ?? null
+            );
             if (!$resolvedTaskId) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'task_id' => 'The selected task does not belong to the selected project.',

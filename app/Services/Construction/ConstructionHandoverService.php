@@ -102,6 +102,13 @@ class ConstructionHandoverService
                 request: $request
             );
 
+            try {
+                app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                    ->notifyProjectCompletionSubmitted($project, $actor);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+
             return $handover->load(['items', 'finalDocument']);
         });
     }
@@ -205,6 +212,15 @@ class ConstructionHandoverService
                 projectId: $handover->project_id,
                 request: $request
             );
+
+            try {
+                if ($handover->project) {
+                    app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                        ->notifyProjectCompletionApproved($handover->project, $actor);
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             return $handover->fresh(['items', 'finalDocument']);
         });
