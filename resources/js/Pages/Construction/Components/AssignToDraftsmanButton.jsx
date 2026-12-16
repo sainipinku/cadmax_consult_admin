@@ -192,7 +192,7 @@ export default function AssignToDraftsmanButton({
             <button
                 type="button"
                 onClick={openModal}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:from-emerald-500 hover:to-teal-500"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white shadow-xs transition hover:bg-emerald-500"
                 title="Assign this completed Surveyor task to a Draft Person"
             >
                 <span>📐</span>

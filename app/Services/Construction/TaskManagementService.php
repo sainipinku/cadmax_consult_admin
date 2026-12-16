@@ -239,7 +239,12 @@ class TaskManagementService
                 );
             });
 
-            if ($addedAssignments !== []) {
+            if ($addedAssignments !== [] && $remove->isNotEmpty()) {
+                $oldIds = $remove->pluck('assigned_to')->map(static fn ($id): int => (int) $id)->all();
+                $newIds = array_map(static fn ($id): int => (int) $id, array_keys($addedAssignments));
+                app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                    ->notifyTaskReassigned($task, $oldIds, $newIds, $actor);
+            } elseif ($addedAssignments !== []) {
                 $project = $task->project ?? Project::query()->find($task->project_id);
                 $membersById = Member::query()
                     ->whereIn('id', array_keys($addedAssignments))
@@ -405,6 +410,19 @@ class TaskManagementService
 
             return $transition->loadMissing(['documents', 'commenter']);
         });
+
+        try {
+            $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+            if ($toEnum === TaskStatus::IN_PROGRESS && $fromEnum !== TaskStatus::IN_PROGRESS) {
+                $coordinator->notifyTaskStarted($task, $task->project, $actor);
+            } elseif ($toEnum === TaskStatus::COMPLETED && $fromEnum !== TaskStatus::COMPLETED) {
+                $coordinator->notifyTaskCompletedOrIncomplete($task, 'completed', $note, $task->project, $actor);
+            } elseif ($toEnum === TaskStatus::BLOCKED) {
+                $coordinator->notifyTaskCompletedOrIncomplete($task, 'incomplete', $note, $task->project, $actor);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

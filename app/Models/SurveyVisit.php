@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Member;
+use App\Support\IstTime;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -74,6 +76,11 @@ public const STATUS_REVISION_REQUESTED = SurveyStatus::REVISION_REQUESTED;
         'gps_verified' => 'boolean',
         'status' => 'integer',
     ];
+
+    protected function serializeDate(DateTimeInterface $date): string
+    {
+        return IstTime::iso($date) ?? $date->format(DateTimeInterface::ATOM);
+    }
 
     public function getStatusKeyAttribute(): string
     {
@@ -242,5 +249,20 @@ public const STATUS_REVISION_REQUESTED = SurveyStatus::REVISION_REQUESTED;
     public function submission(): HasOne
     {
         return $this->hasOne(SurveySubmission::class);
+    }
+
+    /**
+     * Normalize datetimes to app storage timezone (UTC) before persistence.
+     */
+    public function fromDateTime($value): ?string
+    {
+        if (empty($value)) {
+            return $value;
+        }
+
+        return $this->asDateTime($value)
+            ->copy()
+            ->setTimezone(config('app.timezone', 'UTC'))
+            ->format($this->getDateFormat());
     }
 }

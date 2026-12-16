@@ -348,7 +348,7 @@ class EmployeeController extends Controller
 
         $employeesQuery = Employee::query()
             ->with(['member' => function ($q) {
-                $q->select('id', 'name', 'email', 'phone', 'roles', 'departments', 'designation', 'gender', 'dob', 'status', 'image', 'created_by', 'company_name', 'approved_by', 'approved_at', 'rejected_at', 'approval_remark');
+                $q->select('id', 'name', 'username', 'email', 'phone', 'roles', 'departments', 'designation', 'gender', 'dob', 'status', 'image', 'created_by', 'company_name', 'state', 'city', 'current_address', 'registration_source', 'approved_by', 'approved_at', 'rejected_at', 'approval_remark', 'created_at', 'updated_at');
             }]);
 
         // Filter by company if not Main Project Owner 1
@@ -429,6 +429,21 @@ class EmployeeController extends Controller
                     }
                 }
                 $member->created_by_user = $creatorUser;
+
+                // Resolve Approved By
+                $approvedByName = null;
+                if ($member->approved_by) {
+                    $saApprover = $superAdminsMap->get($member->approved_by);
+                    if ($saApprover) {
+                        $approvedByName = $saApprover->name;
+                    } else {
+                        $memApprover = $allMembersMap->get($member->approved_by);
+                        if ($memApprover) {
+                            $approvedByName = $memApprover->name;
+                        }
+                    }
+                }
+                $member->approved_by_name = $approvedByName;
 
                 // Resolve Company
                 $employeeCompany = null;

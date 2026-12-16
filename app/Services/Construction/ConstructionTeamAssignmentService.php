@@ -87,6 +87,16 @@ class ConstructionTeamAssignmentService
                 ]
             );
 
+            if ($teamStatus === 'active') {
+                $assignedMember = \App\Models\Member::query()->find((int) $validated['member_id']);
+                if ($assignedMember) {
+                    app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                        ->notifyProjectAssigned($project, $assignedMember, $actor);
+                    app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                        ->notifyTeamMemberAddedOrRemoved($project, $assignedMember, 'added', $actor);
+                }
+            }
+
             return $teamMember;
         });
     }
@@ -97,7 +107,7 @@ class ConstructionTeamAssignmentService
         array $validated,
         ?Model $actor
     ): ProjectTeamMember {
-        return DB::transaction(function () use (
+        $updated = DB::transaction(function () use (
             $project,
             $teamMember,
             $validated,
@@ -187,6 +197,15 @@ class ConstructionTeamAssignmentService
 
             return $teamMember->fresh();
         });
+
+        try {
+            app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $teamMember->member_id]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $updated;
     }
 
     /**
@@ -200,7 +219,7 @@ class ConstructionTeamAssignmentService
         ProjectTeamMember $teamMember,
         ?Model $actor
     ): ProjectTeamMember {
-        return DB::transaction(function () use (
+        $updated = DB::transaction(function () use (
             $project,
             $teamMember,
             $actor
@@ -238,6 +257,15 @@ class ConstructionTeamAssignmentService
 
             return $teamMember->fresh();
         });
+
+        try {
+            app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $teamMember->member_id]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $updated;
     }
 
     /**
@@ -281,6 +309,12 @@ class ConstructionTeamAssignmentService
                     'role_id' => $roleId,
                 ]
             );
+
+            $removedMember = \App\Models\Member::query()->find($memberId);
+            if ($removedMember) {
+                app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                    ->notifyTeamMemberAddedOrRemoved($project, $removedMember, 'removed', $actor);
+            }
         });
     }
 

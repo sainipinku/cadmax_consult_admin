@@ -3,12 +3,13 @@ import Loading from "@/Components/Loading";
 import NoData from "@/Components/NoData";
 import EmulateUserButton from "@/Components/EmulateUserButton";
 import DeleteActionButton from "@/Components/DeleteActionButton";
-import { FiCamera, FiPlus } from "react-icons/fi";
+import { FiCamera, FiPlus, FiEye } from "react-icons/fi";
 
 export default function EmployeeTable({
     employees,
     isLoading,
     getStatusDisplay,
+    handleView,
     handleEdit,
     handleDelete,
     toggleStatus,
@@ -224,6 +225,15 @@ export default function EmployeeTable({
                                         </td>
                                         <td className="p-3">
                                             <div className="flex items-center justify-center gap-2 relative dropdown-container">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleView && handleView(employee)}
+                                                    className="inline-flex items-center justify-center w-6 h-6 rounded-[5px] border border-[#727272] text-[#727272] hover:border-blue-600 hover:text-blue-600 hover:bg-blue-50 dark:text-gray-300 dark:border-gray-500 dark:hover:border-blue-400 dark:hover:text-blue-400 dark:hover:bg-blue-900/30 transition"
+                                                    title="View Details"
+                                                    aria-label="View Details"
+                                                >
+                                                    <FiEye size={14} />
+                                                </button>
                                                 <button onClick={(e) => handleToggleDropdown(employee.id, e.currentTarget)} className="text-sm bg-none text-white p-[0]">
                                                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                                                         <rect x="0.5" y="0.5" width="23" height="23" rx="4.5" stroke="#727272" />

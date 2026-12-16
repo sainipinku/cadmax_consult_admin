@@ -78,8 +78,8 @@ class TaskAssignmentNotificationService
         $assignedByName = $this->resolveActorName($actor);
         $title = 'New Task Assigned';
         $body = $projectName !== ''
-            ? "You have been assigned to \"{$taskTitle}\" in {$projectName}."
-            : "You have been assigned to \"{$taskTitle}\".";
+            ? "New Task Assigned: {$taskTitle} — {$projectName}. Open to view details."
+            : "New Task Assigned: {$taskTitle}. Open to view details.";
 
         $actionUrl = $projectId
             ? "/member/construction/projects/{$projectId}"
@@ -88,6 +88,9 @@ class TaskAssignmentNotificationService
         $data = array_filter([
             'title' => $title,
             'message' => $body,
+            'event_key' => 'task_assigned',
+            'category' => 'task_project',
+            'priority' => 'important',
             'task_id' => $taskId ? (int) $taskId : null,
             'execution_task_id' => $executionTaskId ? (int) $executionTaskId : null,
             'task_code' => $taskCode !== '' ? $taskCode : null,
@@ -99,13 +102,27 @@ class TaskAssignmentNotificationService
             'due_date' => $dueDate !== '' ? $dueDate : null,
             'assigned_by_name' => $assignedByName,
             'action_url' => $actionUrl,
+            'deep_link' => array_filter([
+                'target_type' => 'task',
+                'target_id' => $taskId ? (int) $taskId : ($executionTaskId ? (int) $executionTaskId : ($projectId ? (int) $projectId : null)),
+                'project_id' => $projectId ? (int) $projectId : null,
+                'task_id' => $taskId ? (int) $taskId : null,
+                'action_url' => $actionUrl,
+            ], static fn ($v): bool => $v !== null),
         ], static fn ($value): bool => $value !== null && $value !== '');
 
         $notification = $this->persistNotificationRecord([
             'model' => 'member',
             'listing_id' => (int) $assignee->getKey(),
             'job_id' => null,
+            'project_id' => $projectId ? (int) $projectId : null,
+            'task_id' => $taskId ? (int) $taskId : null,
+            'sender_type' => $actor ? $actor::class : null,
+            'sender_id' => $actor ? (int) $actor->getKey() : null,
             'type' => 'task_assigned',
+            'category' => 'task_project',
+            'priority' => 'important',
+            'event_key' => 'task_assigned',
             'status' => 'unread',
             'data' => $data,
         ]);

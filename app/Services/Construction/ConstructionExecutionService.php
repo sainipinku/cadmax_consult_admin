@@ -408,7 +408,7 @@ class ConstructionExecutionService
             ],
             [
                 'execution_task_id' => $validated['execution_task_id'] ?? null,
-                'check_in_at' => now(),
+                'check_in_at' => \App\Support\IstTime::now(),
                 'check_in_latitude' => $validated['check_in_latitude'] ?? null,
                 'check_in_longitude' => $validated['check_in_longitude'] ?? null,
                 'gps_accuracy_meters' => $validated['gps_accuracy_meters'] ?? null,
@@ -444,7 +444,7 @@ class ConstructionExecutionService
     public function checkOutAttendance(AttendanceRecord $attendance, array $validated, Model $actor, ?Request $request = null): AttendanceRecord
     {
         $attendance->update([
-            'check_out_at' => now(),
+            'check_out_at' => \App\Support\IstTime::now(),
             'check_out_latitude' => $validated['check_out_latitude'] ?? null,
             'check_out_longitude' => $validated['check_out_longitude'] ?? null,
             'gps_accuracy_meters' => $validated['gps_accuracy_meters'] ?? $attendance->gps_accuracy_meters,

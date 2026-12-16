@@ -458,6 +458,13 @@ class ProfileController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        try {
+            app(\App\Services\Notifications\LifecycleAndSystemNotificationCoordinator::class)
+                ->notifyPasswordChanged($member);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Password changed successfully.',

@@ -533,7 +533,7 @@ return response()->json([
             'project_id' => $surveyPlan->project_id,
             'survey_plan_id' => $surveyPlan->id,
             'checked_in_by_member_id' => $member->getKey(),
-            'check_in_at' => now(),
+            'check_in_at' => \App\Support\IstTime::now(),
             'check_in_latitude' => $validated['check_in_latitude'] ?? null,
             'check_in_longitude' => $validated['check_in_longitude'] ?? null,
             'gps_distance_meters' => $validated['gps_distance_meters'] ?? null,
@@ -560,6 +560,22 @@ return response()->json([
             projectId: $surveyPlan->project_id,
             request: $request
         );
+
+        try {
+            if ($surveyPlan->project) {
+                $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+                $coordinator->notifyTeamReachedSite($surveyPlan->project, $member, [
+                    'last_latitude' => $visit->check_in_latitude,
+                    'last_longitude' => $visit->check_in_longitude,
+                    'survey_visit_id' => $visit->id,
+                ]);
+                $coordinator->notifyDailyWorkStarted($surveyPlan->project, $member, (int) ($visit->day_number ?? 1), [
+                    'survey_visit_id' => $visit->id,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -650,6 +666,23 @@ return response()->json([
             projectId: $surveyVisit->project_id,
             request: $request
         );
+
+        try {
+            if ($surveyVisit->project) {
+                $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+                if ($validated['entry_type'] === 'photo') {
+                    $coordinator->notifySitePhotosUploaded($surveyVisit->project, 1, $member, [
+                        'survey_visit_id' => $surveyVisit->id,
+                    ]);
+                } elseif (in_array($validated['entry_type'], ['note', 'observation'], true) || $supportingDocumentId !== null) {
+                    $coordinator->notifyFieldDocumentationSubmitted($surveyVisit->project, $member, [
+                        'survey_visit_id' => $surveyVisit->id,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -1158,7 +1191,7 @@ return response()->json([
             ], 401);
         }
 
-        $today = now()->toDateString();
+        $today = \App\Support\IstTime::today();
         $attendanceDate = $request->input('attendance_date', $today);
 
         // Check if already checked in
@@ -1172,6 +1205,8 @@ return response()->json([
                 'message' => $existing->check_out_at ? 'Already checked out for today.' : 'Already checked in for today.',
                 'attendance' => $existing,
                 'data' => $existing,
+                'check_in_time_formatted' => \App\Support\IstTime::format($existing->check_in_at, 'h:i A'),
+                'check_out_time_formatted' => \App\Support\IstTime::format($existing->check_out_at, 'h:i A'),
             ]);
         }
 
@@ -1223,6 +1258,7 @@ return response()->json([
             'message' => 'Checked in successfully.',
             'attendance' => $attendance,
             'data' => $attendance,
+            'check_in_time_formatted' => \App\Support\IstTime::format($attendance->check_in_at, 'h:i A'),
         ], 201);
     }
 
@@ -1269,7 +1305,7 @@ return response()->json([
             );
         } else {
             // Find active open record for the token member
-            $today = now()->toDateString();
+            $today = \App\Support\IstTime::today();
             $record = AttendanceRecord::where('member_id', $member->getKey())
                 ->where('attendance_date', $today)
                 ->whereNull('check_out_at')
@@ -1286,7 +1322,7 @@ return response()->json([
 
         if (!$record) {
             $alreadyCheckedOut = AttendanceRecord::where('member_id', $member->getKey())
-                ->where('attendance_date', now()->toDateString())
+                ->where('attendance_date', \App\Support\IstTime::today())
                 ->whereNotNull('check_out_at')
                 ->latest('id')
                 ->first();
@@ -1297,6 +1333,7 @@ return response()->json([
                     'message' => 'Already checked out for today.',
                     'attendance' => $alreadyCheckedOut,
                     'data' => $alreadyCheckedOut,
+                    'check_out_time_formatted' => \App\Support\IstTime::format($alreadyCheckedOut->check_out_at, 'h:i A'),
                 ]);
             }
 
@@ -1312,6 +1349,7 @@ return response()->json([
                 'message' => 'Already checked out.',
                 'attendance' => $record,
                 'data' => $record,
+                'check_out_time_formatted' => \App\Support\IstTime::format($record->check_out_at, 'h:i A'),
             ]);
         }
 
@@ -1398,6 +1436,19 @@ return response()->json([
             $member,
             $request
         );
+
+        try {
+            $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+            if ($validated['status'] === 'in_progress') {
+                $coordinator->notifyTaskStarted($task, $task->project, $member);
+            } elseif ($validated['status'] === 'completed') {
+                $coordinator->notifyTaskCompletedOrIncomplete($task, 'completed', null, $task->project, $member);
+            } elseif ($validated['status'] === 'blocked') {
+                $coordinator->notifyTaskCompletedOrIncomplete($task, 'incomplete', null, $task->project, $member);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -1541,6 +1592,13 @@ return response()->json([
             $member,
             $request
         );
+
+        try {
+            app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                ->notifyDailyWorkSubmitted($project, $member);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,

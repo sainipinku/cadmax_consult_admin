@@ -11,10 +11,13 @@ import EmployeeFilters from "./Components/EmployeeFilters";
 import EmployeeTable from "./Components/EmployeeTable";
 import AssignRoleModal from "./Components/AssignRoleModal";
 import ChangePasswordModal from "./Components/ChangePasswordModal";
+import EmployeeViewModal from "./Components/EmployeeViewModal";
 
 export default function List({ employees, departmentOptions, designationOptions, departmentDesignationMap, roleOptions, memberRoleOptions = [], companies = [], isProjectOwner = false, filters }) {
     const [isOpen, setIsOpen] = useState(false);
     const [currentEmployee, setCurrentEmployee] = useState(null);
+    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+    const [employeeToView, setEmployeeToView] = useState(null);
     const [isAssignRoleModalOpen, setIsAssignRoleModalOpen] = useState(false);
     const [employeeForRoleAssign, setEmployeeForRoleAssign] = useState(null);
 
@@ -163,6 +166,11 @@ export default function List({ employees, departmentOptions, designationOptions,
     const handleEdit = (employee) => {
         setCurrentEmployee(employee);
         setIsOpen(true);
+    };
+
+    const handleView = (employee) => {
+        setEmployeeToView(employee);
+        setIsViewModalOpen(true);
     };
 
     const handleOpenAssignRoleModal = (employee) => {
@@ -387,6 +395,7 @@ export default function List({ employees, departmentOptions, designationOptions,
                     employees={employees}
                     isLoading={isLoading}
                     getStatusDisplay={getStatusDisplay}
+                    handleView={handleView}
                     handleEdit={handleEdit}
                     handleDelete={(uuid) => { setEmployeeToDelete(uuid); setShowDeleteDialog(true); }}
                     toggleStatus={toggleStatus}
@@ -485,6 +494,16 @@ export default function List({ employees, departmentOptions, designationOptions,
                 }}
                 employee={employeeForPasswordUpdate}
                 onSuccess={() => updateUrl(employees.current_page)}
+            />
+
+            <EmployeeViewModal
+                isOpen={isViewModalOpen}
+                onClose={() => {
+                    setIsViewModalOpen(false);
+                    setEmployeeToView(null);
+                }}
+                employee={employeeToView}
+                onEdit={handleEdit}
             />
         </AuthenticatedLayout>
     );

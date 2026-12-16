@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Member;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
 use App\Models\Notification;
+use App\Support\NotificationEventCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,32 @@ class NotificationController extends Controller
             $query->where('type', $request->string('type')->toString());
         }
 
+        if ($request->filled('event_key')) {
+            $query->where('event_key', $request->string('event_key')->toString());
+        }
+
+        if ($request->filled('category')) {
+            $category = strtolower(trim($request->string('category')->toString()));
+            if (array_key_exists($category, NotificationEventCatalog::CATEGORIES)) {
+                $query->where('category', $category);
+            }
+        }
+
+        if ($request->filled('priority')) {
+            $priority = strtolower(trim($request->string('priority')->toString()));
+            if (in_array($priority, [
+                NotificationEventCatalog::PRIORITY_CRITICAL,
+                NotificationEventCatalog::PRIORITY_IMPORTANT,
+                NotificationEventCatalog::PRIORITY_NORMAL,
+            ], true)) {
+                $query->where('priority', $priority);
+            }
+        }
+
+        if ($request->filled('project_id')) {
+            $query->where('project_id', (int) $request->input('project_id'));
+        }
+
         if ($statusFilter === 'unread') {
             $query->where('status', 'unread')->whereNull('viewed_at');
         } elseif ($statusFilter === 'read') {
@@ -55,6 +82,29 @@ class NotificationController extends Controller
             'success' => true,
             'data' => $paginator,
             'unread' => $member->unreadAppNotificationsCount('member'),
+            'unread_by_category' => $this->unreadCountsByCategory($member),
+            'categories' => NotificationEventCatalog::CATEGORIES,
+        ]);
+    }
+
+    /**
+     * Get Notification Categories & Event Catalog Summary
+     *
+     * Returns the 5 in-app notification categories and unread counts.
+     *
+     * @tags Member Notifications
+     */
+    public function categories(Request $request): JsonResponse
+    {
+        $member = $this->resolveMember($request);
+        if ($member instanceof JsonResponse) {
+            return $member;
+        }
+
+        return response()->json([
+            'success' => true,
+            'categories' => NotificationEventCatalog::CATEGORIES,
+            'unread_by_category' => $this->unreadCountsByCategory($member),
         ]);
     }
 
@@ -75,6 +125,7 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'unread' => $member->unreadAppNotificationsCount('member'),
+            'unread_by_category' => $this->unreadCountsByCategory($member),
         ]);
     }
 
@@ -136,12 +187,28 @@ class NotificationController extends Controller
             return $member;
         }
 
-        $updated = $member->markAllAppNotificationsAsRead('member');
+        $category = $request->filled('category')
+            ? strtolower(trim($request->string('category')->toString()))
+            : null;
+
+        if ($category !== null && array_key_exists($category, NotificationEventCatalog::CATEGORIES)) {
+            $updated = $member->appNotifications('member')
+                ->where('category', $category)
+                ->where('status', 'unread')
+                ->whereNull('viewed_at')
+                ->update([
+                    'status' => 'read',
+                    'viewed_at' => now(),
+                ]);
+        } else {
+            $updated = $member->markAllAppNotificationsAsRead('member');
+        }
 
         return response()->json([
             'success' => true,
             'updated' => $updated,
-            'unread' => 0,
+            'unread' => $member->unreadAppNotificationsCount('member'),
+            'unread_by_category' => $this->unreadCountsByCategory($member),
         ]);
     }
 
@@ -218,5 +285,28 @@ class NotificationController extends Controller
         }
 
         return $member;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function unreadCountsByCategory(Member $member): array
+    {
+        $counts = array_fill_keys(array_keys(NotificationEventCatalog::CATEGORIES), 0);
+
+        $rows = $member->appNotifications('member')
+            ->where('status', 'unread')
+            ->whereNull('viewed_at')
+            ->selectRaw('category, COUNT(*) as aggregate')
+            ->groupBy('category')
+            ->pluck('aggregate', 'category');
+
+        foreach ($rows as $cat => $count) {
+            if (is_string($cat) && array_key_exists($cat, $counts)) {
+                $counts[$cat] = (int) $count;
+            }
+        }
+
+        return $counts;
     }
 }

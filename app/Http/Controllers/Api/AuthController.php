@@ -293,6 +293,13 @@ class AuthController extends Controller
             'action_time' => now(),
         ]);
 
+        try {
+            app(\App\Services\Notifications\LifecycleAndSystemNotificationCoordinator::class)
+                ->notifyNewLogin($member, (string) $tokenName);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Login successful.',
@@ -510,6 +517,13 @@ class AuthController extends Controller
             'action_time' => now(),
         ]);
 
+        try {
+            app(\App\Services\Notifications\LifecycleAndSystemNotificationCoordinator::class)
+                ->notifyNewLogin($member, (string) $tokenName);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'OTP verified successfully.',
@@ -711,6 +725,13 @@ class AuthController extends Controller
             'user_agent'  => $request->userAgent(),
             'action_time' => now(),
         ]);
+
+        try {
+            app(\App\Services\Notifications\LifecycleAndSystemNotificationCoordinator::class)
+                ->notifyPasswordChanged($member);
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,

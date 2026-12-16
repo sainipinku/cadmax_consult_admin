@@ -81,6 +81,11 @@ Route::prefix('super')->name('super.')->group(function () {
         // Central System & Project Audit Logs
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
 
+        // Notification System Rules, Geofencing, App Updates & Delivery Logs
+        Route::get('/notification-settings', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'index'])->name('notification_settings.index');
+        Route::put('/notification-settings/rules', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'updateRules'])->name('notification_settings.update_rules');
+        Route::post('/notification-settings/app-version', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'broadcastAppUpdate'])->name('notification_settings.broadcast_app_update');
+
         // Resume Builder routes
         Route::get('/resumes', [SuperResumeController::class, 'index'])->name('resumes.index');
         Route::get('/resumes/create', [SuperResumeController::class, 'create'])->name('resumes.create');
@@ -1099,6 +1104,10 @@ Route::prefix('member')->middleware(['member'])->group(function () {
     Route::get('/api/profile-completion', [App\Http\Controllers\Member\CandidateJobController::class, 'profileCompletion'])->name('member.api.profile-completion');
     Route::redirect('/my-applications', '/member/construction/dashboard')->name('member.applications.index');
     Route::delete('/applications/{application}/withdraw', [App\Http\Controllers\Member\CandidateJobController::class, 'withdraw'])->name('member.applications.withdraw');
+
+    Route::get('/notifications', [App\Http\Controllers\Member\NotificationController::class, 'index'])->name('member.notifications.index');
+    Route::get('/notifications/preferences', [App\Http\Controllers\Member\NotificationController::class, 'preferences'])->name('member.notifications.preferences');
+    Route::put('/notifications/preferences', [App\Http\Controllers\Member\NotificationController::class, 'updatePreferences'])->name('member.notifications.preferences.update');
 
     Route::get('/api/notifications/unread-count', [App\Http\Controllers\Member\NotificationController::class, 'notificationsUnreadCount'])->name('member.api.notifications.unread_count');
     Route::get('/api/notifications/list', [App\Http\Controllers\Member\NotificationController::class, 'notificationsList'])->name('member.api.notifications.list');

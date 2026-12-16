@@ -51,14 +51,15 @@ const colors = {
     revoked: "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
 };
 
-export default function StatusBadge({ value, status, label }) {
+export default function StatusBadge({ value, status, label, compact = false }) {
     const rawVal = value ?? status ?? "unknown";
     const { label: displayLabel, hasCustomLabel } = resolveStatusDisplayLabel(rawVal, label);
     const normalizedKey = String(rawVal).toLowerCase().trim().replace(/[\s-]+/g, "_");
     const color = colors[rawVal] || colors[normalizedKey] || "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200/50 dark:border-slate-700/60";
+    const sizeClasses = compact ? "px-2 py-0.5 text-[10px]" : "px-3 py-1 text-xs";
 
     return (
-        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${hasCustomLabel ? "" : "capitalize"} ${color}`}>
+        <span className={`inline-flex items-center rounded-full font-semibold whitespace-nowrap ${sizeClasses} ${hasCustomLabel ? "" : "capitalize"} ${color}`}>
             {displayLabel}
         </span>
     );

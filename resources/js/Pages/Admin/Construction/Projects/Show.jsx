@@ -991,11 +991,13 @@ function formatDateTime(value) {
     const d = new Date(value);
     if (isNaN(d.getTime())) return String(value);
     return d.toLocaleString("en-GB", {
+        timeZone: "Asia/Kolkata",
         day: "2-digit",
         month: "short",
         year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
+        hour12: true,
     });
 }
 

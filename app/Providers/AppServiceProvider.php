@@ -118,6 +118,15 @@ class AppServiceProvider extends ServiceProvider
             $observedModel::observe(CacheInvalidationObserver::class);
         }
 
+        SurveySubmission::observe(\App\Observers\Notifications\SurveySubmissionObserver::class);
+        Task::observe(\App\Observers\Notifications\TaskNotificationObserver::class);
+        DailyProgressReport::observe(\App\Observers\Notifications\DailyProgressReportObserver::class);
+        ConstructionDocument::observe(\App\Observers\Notifications\ConstructionDocumentObserver::class);
+        VehicleAssignment::observe(\App\Observers\Notifications\VehicleAssignmentObserver::class);
+        AttendanceRecord::observe(\App\Observers\Notifications\AttendanceRecordObserver::class);
+        Project::observe(\App\Observers\Notifications\ProjectNotificationObserver::class);
+        Member::observe(\App\Observers\Notifications\MemberNotificationObserver::class);
+
         Relation::enforceMorphMap([
             'super_admin' => SuperAdmin::class,
             'admin' => Admin::class,

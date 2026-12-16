@@ -19,6 +19,7 @@ import {
     FaHistory,
     FaCalendarCheck,
     FaGasPump,
+    FaBell,
 } from "react-icons/fa";
 
 const navigation = [
@@ -38,6 +39,13 @@ const navigation = [
                 href: route("super.audit_logs.index"),
                 active: ["super.audit_logs.*"],
                 icon: FaHistory,
+            },
+            {
+                label: "Notification Rules",
+                permissions: ["dashboard.view"],
+                href: route("super.notification_settings.index"),
+                active: ["super.notification_settings.*"],
+                icon: FaBell,
             },
             {
                 label: "Location Tracking",

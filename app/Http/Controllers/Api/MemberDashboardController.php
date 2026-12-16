@@ -40,6 +40,7 @@ use App\Services\Construction\ConstructionExecutionService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskMirrorSyncService;
 use App\Support\Construction\SurveyStatus;
+use App\Support\IstTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -66,14 +67,7 @@ class MemberDashboardController extends Controller
     {
         $team = ProjectTeamMember::query()
             ->where('member_id', $member->getKey())
-            ->where('status', 'active')
-            ->pluck('project_id')
-            ->unique()
-            ->all();
-
-        $viaLegacyAssignee = \App\Models\ExecutionTaskAssignee::query()
-            ->where('member_id', $member->getKey())
-            ->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('status')->orWhereIn('status', ['active', '1']))
             ->pluck('project_id')
             ->unique()
             ->all();
@@ -87,7 +81,7 @@ class MemberDashboardController extends Controller
 
         $viaLegacyAssignee = ExecutionTaskAssignee::query()
             ->where('member_id', $member->getKey())
-            ->where('status', 'active')
+            ->where(fn ($q) => $q->whereNull('status')->orWhereIn('status', ['active', '1']))
             ->whereNotNull('project_id')
             ->pluck('project_id')
             ->unique()
@@ -327,6 +321,172 @@ class MemberDashboardController extends Controller
         }
     }
 
+    private function applyLegacyTaskMemberScope(Builder $q, int $memberId, array $accessibleProjectIds): void
+    {
+        $q->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
+            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
+                $assignmentOrSupervisor->whereHas('assignees', function (Builder $sub) use ($memberId) {
+                    $sub->where('member_id', $memberId)
+                        ->where(fn ($sq) => $sq->whereNull('status')->orWhereIn('status', ['active', '1']));
+                })
+                ->orWhere('supervisor_member_id', $memberId)
+                ->orWhereExists(function ($sub) use ($memberId) {
+                    $sub->selectRaw('1')
+                        ->from('construction_drafting_jobs as dj')
+                        ->join('construction_survey_submissions as ss', 'ss.id', '=', 'dj.survey_submission_id')
+                        ->join('construction_survey_visits as sv', 'sv.id', '=', 'ss.survey_visit_id')
+                        ->where('dj.assigned_to_member_id', $memberId)
+                        ->where(function ($link) {
+                            $link->whereColumn('sv.execution_task_id', 'construction_execution_tasks.id')
+                                ->orWhereColumn('sv.task_id', 'construction_execution_tasks.id');
+                        })
+                        ->where(function ($proj) {
+                            $proj->whereNull('construction_execution_tasks.project_id')
+                                ->orWhereColumn('sv.project_id', 'construction_execution_tasks.project_id');
+                        });
+                });
+            });
+            if ($accessibleProjectIds !== []) {
+                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
+                    $scope->whereNull('project_id')
+                        ->orWhereIn('project_id', $accessibleProjectIds);
+                });
+            } else {
+                $direct->whereNull('project_id');
+            }
+        });
+    }
+
+    private function applyUnifiedTaskMemberScope(Builder $q, int $memberId, array $accessibleProjectIds): void
+    {
+        $q->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
+            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
+                $assignmentOrSupervisor->whereHas('assignments', function (Builder $sub) use ($memberId) {
+                    $sub->where('assigned_to', $memberId)
+                        ->whereNull('deleted_at')
+                        ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
+                        ->where(fn ($sq) => $sq->whereNull('status')->orWhereNotIn('status', ['revoked', 'transferred', 'cancelled']));
+                })
+                ->orWhereHas('assignedMembers', function (Builder $sub) use ($memberId) {
+                    $sub->where('members.id', $memberId);
+                })
+                ->orWhere('assigned_supervisor_member_id', $memberId)
+                ->orWhere(function (Builder $sub) use ($memberId) {
+                    $sub->where('member_id', $memberId)
+                        ->whereDoesntHave('assignments', function (Builder $asg) use ($memberId) {
+                            $asg->where('assigned_to', '!=', $memberId)
+                                ->where('is_primary', true)
+                                ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
+                                ->where(fn ($sq) => $sq->whereNull('status')->orWhereNotIn('status', ['revoked', 'transferred', 'cancelled']));
+                        });
+                })
+                ->orWhereExists(function ($sub) use ($memberId) {
+                    $sub->selectRaw('1')
+                        ->from('construction_drafting_jobs as dj')
+                        ->join('construction_survey_submissions as ss', 'ss.id', '=', 'dj.survey_submission_id')
+                        ->join('construction_survey_visits as sv', 'sv.id', '=', 'ss.survey_visit_id')
+                        ->where('dj.assigned_to_member_id', $memberId)
+                        ->whereColumn('sv.task_id', 'tasks.id')
+                        ->where(function ($proj) {
+                            $proj->whereNull('tasks.project_id')
+                                ->orWhereColumn('sv.project_id', 'tasks.project_id');
+                        });
+                });
+            });
+            if ($accessibleProjectIds !== []) {
+                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
+                    $scope->whereNull('project_id')
+                        ->orWhereIn('project_id', $accessibleProjectIds);
+                });
+            } else {
+                $direct->whereNull('project_id');
+            }
+        });
+    }
+
+    private function deduplicateUnifiedAndLegacyModels(\Illuminate\Support\Collection $unified, \Illuminate\Support\Collection $legacy): \Illuminate\Support\Collection
+    {
+        $sync = $this->taskMirrorSync();
+        $seenCodes = [];
+        $seenTitleProject = [];
+        $seenVisitIds = [];
+        $dedupedTasks = collect();
+
+        // 1. Process UNIFIED tasks first (Primary source of truth with checklists)
+        foreach ($unified as $t) {
+            $rawCode = $sync->normalizeCode($t->task_code);
+            $computedCode = $sync->expectedFallbackCodeForUnifiedId((int) $t->id);
+            if ($rawCode !== null) {
+                $seenCodes[$rawCode] = true;
+                $stripped = $sync->stripMirrorSuffix($rawCode);
+                if ($stripped !== null) {
+                    $seenCodes[$stripped] = true;
+                }
+            }
+            $seenCodes[$computedCode] = true;
+
+            $normTitle = $sync->normalizeTitle($t->title);
+            if ($normTitle !== '') {
+                $key = ($t->project_id ?? 0) . ':' . $normTitle;
+                $seenTitleProject[$key] = $rawCode;
+            }
+
+            if ($t->relationLoaded('surveyVisits') && $t->surveyVisits) {
+                foreach ($t->surveyVisits as $visit) {
+                    if ($visit->id) {
+                        $seenVisitIds[(int) $visit->id] = true;
+                    }
+                }
+            }
+
+            $dedupedTasks->push($t);
+        }
+
+        // 2. Process LEGACY tasks second (Skip mirrors of unified tasks without colliding on numeric primary keys)
+        foreach ($legacy as $t) {
+            $rawCode = $sync->normalizeCode($t->task_code);
+            $strippedRawCode = $sync->stripMirrorSuffix($t->task_code);
+            $isSeenCode = ($rawCode !== null && isset($seenCodes[$rawCode]))
+                || ($strippedRawCode !== null && isset($seenCodes[$strippedRawCode]));
+
+            $isSeenVisit = false;
+            if ($t->relationLoaded('surveyVisits') && $t->surveyVisits) {
+                foreach ($t->surveyVisits as $visit) {
+                    if ($visit->id && isset($seenVisitIds[(int) $visit->id])) {
+                        $isSeenVisit = true;
+                        break;
+                    }
+                }
+            }
+
+            $isSeenTitleProject = false;
+            $normTitle = $sync->normalizeTitle($t->title);
+            if ($normTitle !== '') {
+                $key = ($t->project_id ?? 0) . ':' . $normTitle;
+                if (array_key_exists($key, $seenTitleProject)) {
+                    $unifiedRawCode = $seenTitleProject[$key];
+                    $codesConflict = $rawCode !== null
+                        && $unifiedRawCode !== null
+                        && $rawCode !== $unifiedRawCode
+                        && $strippedRawCode !== $sync->stripMirrorSuffix($unifiedRawCode);
+                    if (!$codesConflict) {
+                        $isSeenTitleProject = true;
+                    }
+                }
+            }
+
+            if ($isSeenCode || $isSeenVisit || $isSeenTitleProject) {
+                continue;
+            }
+
+            $dedupedTasks->push($t);
+        }
+
+        return $dedupedTasks
+            ->sortByDesc(fn ($t) => $t->created_at?->timestamp ?? 0)
+            ->values();
+    }
+
     private function taskNotFoundResponse(): JsonResponse
     {
         return response()->json([
@@ -509,25 +669,33 @@ class MemberDashboardController extends Controller
             ->latest()
             ->get();
 
-        $today = now()->setTimezone('Asia/Kolkata')->toDateString();
+        $nowKolkata = IstTime::now();
+        $today = $nowKolkata->toDateString();
+        $istDayStartUtc = $nowKolkata->copy()->startOfDay()->setTimezone(config('app.timezone', 'UTC'));
+        $istDayEndUtc = $nowKolkata->copy()->endOfDay()->setTimezone(config('app.timezone', 'UTC'));
         $todayVisits = collect([]);
         try {
-            $todayVisits = SurveyVisit::with(['surveyPlan.project.company', 'project.company', 'project.client'])
+            $todayVisitsQuery = SurveyVisit::with(['surveyPlan.project.company', 'project.company', 'project.client'])
                 ->where(function ($q) use ($memberId, $surveyorProjectIds) {
                     $q->where('member_id', $memberId)
                       ->orWhere('checked_in_by_member_id', $memberId)
-                      ->orWhereHas('surveyPlan.planMembers', fn ($sub) => $sub->where('member_id', $memberId));
+                      ->orWhereHas('surveyPlan.planMembers', fn ($sub) => $sub->where('member_id', $memberId))
+                      ->orWhereHas('task.assignments', fn ($sub) => $sub->where('assigned_to', $memberId)->whereNull('deleted_at'));
                     if ($surveyorProjectIds->isNotEmpty()) {
                         $q->orWhereIn('project_id', $surveyorProjectIds);
                     }
                 })
-                ->where(function ($q) use ($today) {
-                    $q->whereDate('check_in_at', $today)
-                      ->orWhereDate('created_at', $today)
-                      ->orWhereDate('submitted_at', $today);
-                })
-                ->latest()
-                ->get();
+                ->where(function ($q) use ($istDayStartUtc, $istDayEndUtc) {
+                    $q->whereBetween('check_in_at', [$istDayStartUtc, $istDayEndUtc])
+                      ->orWhereBetween('created_at', [$istDayStartUtc, $istDayEndUtc])
+                      ->orWhereBetween('submitted_at', [$istDayStartUtc, $istDayEndUtc]);
+                });
+
+            if ($request->filled('project_id')) {
+                $todayVisitsQuery->where('project_id', (int) $request->input('project_id'));
+            }
+
+            $todayVisits = $todayVisitsQuery->latest()->get();
         } catch (\Throwable $e) {
             report($e);
         }
@@ -554,58 +722,6 @@ class MemberDashboardController extends Controller
         try {
             $accessibleProjectIds = $this->accessibleProjectIds($member);
 
-            $legacyScope = function (Builder $q) use ($memberId, $accessibleProjectIds) {
-                $q->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-                    $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                        $assignmentOrSupervisor->whereHas('assignees', function (Builder $sub) use ($memberId) {
-                            $sub->where('member_id', $memberId)->where('status', 'active');
-                        })->orWhere('supervisor_member_id', $memberId);
-                    });
-                    if ($accessibleProjectIds !== []) {
-                        $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                            $scope->whereNull('project_id')
-                                ->orWhereIn('project_id', $accessibleProjectIds);
-                        });
-                    } else {
-                        $direct->whereNull('project_id');
-                    }
-                });
-            };
-
-            $unifiedScope = function (Builder $q) use ($memberId, $accessibleProjectIds) {
-                $q->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-                    $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                        $assignmentOrSupervisor->whereHas('assignments', function (Builder $sub) use ($memberId) {
-                            $sub->where('assigned_to', $memberId)
-                                ->whereNull('deleted_at')
-                                ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                                ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                        })
-                        ->orWhereHas('assignedMembers', function (Builder $sub) use ($memberId) {
-                            $sub->where('members.id', $memberId);
-                        })
-                        ->orWhere('assigned_supervisor_member_id', $memberId)
-                        ->orWhere(function (Builder $sub) use ($memberId) {
-                            $sub->where('member_id', $memberId)
-                                ->whereDoesntHave('assignments', function (Builder $asg) use ($memberId) {
-                                    $asg->where('assigned_to', '!=', $memberId)
-                                        ->where('is_primary', true)
-                                        ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                                        ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                                });
-                        });
-                    });
-                    if ($accessibleProjectIds !== []) {
-                        $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                            $scope->whereNull('project_id')
-                                ->orWhereIn('project_id', $accessibleProjectIds);
-                        });
-                    } else {
-                        $direct->whereNull('project_id');
-                    }
-                });
-            };
-
             $requestedProjectId = $request->filled('project_id') ? (int) $request->input('project_id') : null;
 
             $legacyQuery = ExecutionTask::with([
@@ -613,10 +729,12 @@ class MemberDashboardController extends Controller
                 'project.client',
                 'executionPlan',
                 'supervisor',
+                'surveyVisits',
                 'assignees' => function ($q) use ($memberId) {
-                    $q->where('member_id', $memberId)->where('status', 'active');
+                    $q->where('member_id', $memberId)
+                        ->where(fn ($sq) => $sq->whereNull('status')->orWhereIn('status', ['active', '1']));
                 },
-            ])->where($legacyScope);
+            ])->where(fn (Builder $q) => $this->applyLegacyTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
             $unifiedQuery = Task::with([
                 'project.company',
@@ -624,10 +742,11 @@ class MemberDashboardController extends Controller
                 'executionPlan',
                 'assignedSupervisor',
                 'supervisor',
+                'surveyVisits',
                 'assignments' => function ($q) use ($memberId) {
                     $q->where('assigned_to', $memberId)->whereNull('deleted_at');
                 },
-            ])->where($unifiedScope);
+            ])->where(fn (Builder $q) => $this->applyUnifiedTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
             if ($requestedProjectId !== null) {
                 $legacyQuery->where('project_id', $requestedProjectId);
@@ -637,55 +756,12 @@ class MemberDashboardController extends Controller
             $legacy = $legacyQuery->latest()->get()->each->setAttribute('_source', 'legacy');
             $unified = $unifiedQuery->latest()->get()->each->setAttribute('_source', 'unified');
 
-            $seenCodes = [];
-            $seenTitleProject = [];
-            $dedupedTasks = collect();
-
-            // 1. Process UNIFIED tasks first (Primary source of truth with checklists)
-            foreach ($unified as $t) {
-                $rawCode = !empty($t->task_code) ? strtolower(trim((string) $t->task_code)) : null;
-                $computedCode = strtolower('tsk-' . str_pad((string) $t->id, 5, '0', STR_PAD_LEFT));
-                if ($rawCode) {
-                    $seenCodes[$rawCode] = true;
-                }
-                $seenCodes[$computedCode] = true;
-
-                $key = ($t->project_id ?? 0) . ':' . trim(strtolower((string) ($t->title ?? '')));
-                $seenTitleProject[$key] = true;
-
-                $dedupedTasks->push($t);
-            }
-
-            // 2. Process LEGACY tasks second (Skip mirrors of unified tasks)
-            foreach ($legacy as $t) {
-                $rawCode = !empty($t->task_code) ? strtolower(trim((string) $t->task_code)) : null;
-                $computedCode = strtolower('tsk-' . str_pad((string) $t->id, 5, '0', STR_PAD_LEFT));
-                $isSeenCode = ($rawCode && isset($seenCodes[$rawCode])) || isset($seenCodes[$computedCode]);
-
-                $key = ($t->project_id ?? 0) . ':' . trim(strtolower((string) ($t->title ?? '')));
-                $isSeenTitleProject = isset($seenTitleProject[$key]);
-
-                if ($isSeenCode || $isSeenTitleProject) {
-                    continue;
-                }
-
-                $dedupedTasks->push($t);
-            }
-
-            $tasks = $dedupedTasks
-                ->sortByDesc(fn ($t) => $t->created_at?->timestamp ?? 0)
-                ->values();
+            $tasks = $this->deduplicateUnifiedAndLegacyModels($unified, $legacy);
         } catch (\Throwable $e) {
             report($e);
         }
 
-        $taskCounts = [
-            'total' => $tasks->count(),
-            'pending' => $tasks->where('status', 'planned')->count(),
-            'in_progress' => $tasks->where('status', 'in_progress')->count(),
-            'completed' => $tasks->where('status', 'completed')->count(),
-            'blocked' => $tasks->where('status', 'blocked')->count(),
-        ];
+        $taskCounts = $this->summarizeTasksCollection($tasks);
 
         $todayAttendance = null;
         try {
@@ -955,14 +1031,16 @@ class MemberDashboardController extends Controller
         $headerInfo = $this->getHeaderInfo($member);
         $checkInCard = $this->getCheckInCard($todayAttendance);
         $todaysTasksList = $this->getTodaysTasks($tasks, $requestedProjectId, $targetDate);
-        $todaysSummaryCard = $this->getTodaysSummary($projects, $todaysTasksList, $hoursWorked);
+        $todaysSummaryCard = $this->getTodaysSummary($projects, $todaysTasksList, $hoursWorked, $tasks, $todayVisits);
         $dashboardTasks = collect($todaysTasksList)->values()->all();
 
         $tasksByProject = $tasks->groupBy(fn ($t) => (int) ($t->project_id ?? 0));
+        $todaysTasksByProject = collect($todaysTasksList)->groupBy(fn ($t) => (int) ($t['project_id'] ?? 0));
 
-        $attachTasksToProject = function (Project $project) use ($tasksByProject) {
+        $attachTasksToProject = function (Project $project) use ($tasksByProject, $todaysTasksByProject) {
             $projId = (int) $project->id;
             $projAllTasksModels = $tasksByProject->get($projId, collect());
+            $projTodaysTasks = $todaysTasksByProject->get($projId, collect());
 
             $teamMembers = $project->teamMembers
                 ? $project->teamMembers
@@ -988,6 +1066,7 @@ class MemberDashboardController extends Controller
             $project->setAttribute('team_members_count', count($teamMembers));
             $project->setAttribute('team_members', $teamMembers);
             $project->setAttribute('tasks_count', $projAllTasksModels->count());
+            $project->setAttribute('today_tasks_count', $projTodaysTasks->count());
         };
 
         foreach ($projects as $project) {
@@ -998,7 +1077,10 @@ class MemberDashboardController extends Controller
             $attachTasksToProject($primaryProject);
         }
 
-        $currentProjectCard = $this->getCurrentProject($projects);
+        $currentProjectSource = $requestedProjectId !== null
+            ? $projects->filter(fn ($p) => (int) $p->id === $requestedProjectId)->values()
+            : $projects;
+        $currentProjectCard = $this->getCurrentProject($currentProjectSource->isNotEmpty() ? $currentProjectSource : $projects);
         $quickActionsList = $this->getQuickActions();
         $primaryProj = $primaryProjects->first() ?: $projects->first();
         $fieldActivityCard = $this->getFieldActivity($todayAttendance, $todayVisits, $member, $primaryProj);
@@ -1074,7 +1156,11 @@ class MemberDashboardController extends Controller
                 'primary_projects_count' => $primaryProjects->count(),
                 'survey_plans_count' => $surveyPlans->count(),
                 'pending_surveys' => $pendingSurveyPlans,
+                'today_visits_count' => $todayVisits->count(),
+                'today_visits' => $todayVisits->count(),
                 'tasks_count' => $taskCounts,
+                'pending_tasks' => $taskCounts['open'] ?? (($taskCounts['pending'] ?? 0) + ($taskCounts['in_progress'] ?? 0)),
+                'completed_tasks' => $taskCounts['completed'] ?? 0,
                 'today_tasks_count' => count($todaysTasksList),
                 'attendance' => $attendanceSummary,
                 'drafting_count' => $draftingJobs->count(),
@@ -1551,25 +1637,7 @@ $completed = SurveyPlan::whereHas(
             'supervisor',
             'checklists',
             'surveyVisits.submission.reviewedBy',
-        ])->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                $assignmentOrSupervisor->whereHas('assignees', function (Builder $sub) use ($memberId) {
-                    $sub->where('member_id', $memberId)->where('status', 'active');
-                })
-                ->orWhere('supervisor_member_id', $memberId)
-                ->orWhereHas('surveyVisits.submission.draftingJobs', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to_member_id', $memberId);
-                });
-            });
-            if ($accessibleProjectIds !== []) {
-                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                    $scope->whereNull('project_id')
-                        ->orWhereIn('project_id', $accessibleProjectIds);
-                });
-            } else {
-                $direct->whereNull('project_id');
-            }
-        });
+        ])->where(fn (Builder $q) => $this->applyLegacyTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
         $unifiedQuery = Task::with([
             'project.company',
@@ -1579,40 +1647,7 @@ $completed = SurveyPlan::whereHas(
             'supervisor',
             'checklistItems',
             'surveyVisits.submission.reviewedBy',
-        ])->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                $assignmentOrSupervisor->whereHas('assignments', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to', $memberId)
-                        ->whereNull('deleted_at')
-                        ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                        ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                })
-                ->orWhereHas('assignedMembers', function (Builder $sub) use ($memberId) {
-                    $sub->where('members.id', $memberId);
-                })
-                ->orWhere('assigned_supervisor_member_id', $memberId)
-                ->orWhere(function (Builder $sub) use ($memberId) {
-                    $sub->where('member_id', $memberId)
-                        ->whereDoesntHave('assignments', function (Builder $asg) use ($memberId) {
-                            $asg->where('assigned_to', '!=', $memberId)
-                                ->where('is_primary', true)
-                                ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                                ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                        });
-                })
-                ->orWhereHas('surveyVisits.submission.draftingJobs', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to_member_id', $memberId);
-                });
-            });
-            if ($accessibleProjectIds !== []) {
-                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                    $scope->whereNull('project_id')
-                        ->orWhereIn('project_id', $accessibleProjectIds);
-                });
-            } else {
-                $direct->whereNull('project_id');
-            }
-        });
+        ])->where(fn (Builder $q) => $this->applyUnifiedTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
         if ($requestedProjectId !== null) {
             $legacyQuery->where('project_id', $requestedProjectId);
@@ -1638,64 +1673,12 @@ $completed = SurveyPlan::whereHas(
         $legacyRows = $legacyQuery->latest()->get();
         $unifiedRows = $unifiedQuery->latest()->get();
 
-        $merged = collect();
-        $seenCodes = [];
-        $seenTitleProject = [];
-        $seenVisitIds = [];
-        $sync = $this->taskMirrorSync();
-
-        // 1. Process UNIFIED rows FIRST (Primary source of truth with checklists)
-        foreach ($unifiedRows as $t) {
-            $rawCode = $sync->normalizeCode($t->task_code);
-            $computedCode = $sync->expectedFallbackCodeForUnifiedId((int) $t->id);
-            if ($rawCode) {
-                $seenCodes[$rawCode] = true;
-                $seenCodes[$sync->stripMirrorSuffix($rawCode)] = true;
-            }
-            $seenCodes[$computedCode] = true;
-
-            $key = ($t->project_id ?? 0) . ':' . $sync->normalizeTitle($t->title);
-            $seenTitleProject[$key] = true;
-
-            if ($t->relationLoaded('surveyVisits') && $t->surveyVisits) {
-                foreach ($t->surveyVisits as $visit) {
-                    if ($visit->id) {
-                        $seenVisitIds[(int) $visit->id] = true;
-                    }
-                }
-            }
-
-            $merged->push($this->normalizeUnifiedTaskListItem($t, false));
-        }
-
-        // 2. Process LEGACY rows SECOND (Only include if not already represented in unified)
-        foreach ($legacyRows as $t) {
-            $rawCode = $sync->normalizeCode($t->task_code);
-            $strippedRawCode = $sync->stripMirrorSuffix($t->task_code);
-            $computedCode = $sync->expectedFallbackCodeForUnifiedId((int) $t->id);
-            $isSeenCode = ($rawCode && isset($seenCodes[$rawCode]))
-                || ($strippedRawCode && isset($seenCodes[$strippedRawCode]))
-                || isset($seenCodes[$computedCode]);
-
-            $key = ($t->project_id ?? 0) . ':' . $sync->normalizeTitle($t->title);
-            $isSeenTitleProject = isset($seenTitleProject[$key]);
-
-            $isSeenVisit = false;
-            if ($t->relationLoaded('surveyVisits') && $t->surveyVisits) {
-                foreach ($t->surveyVisits as $visit) {
-                    if ($visit->id && isset($seenVisitIds[(int) $visit->id])) {
-                        $isSeenVisit = true;
-                        break;
-                    }
-                }
-            }
-
-            if ($isSeenCode || $isSeenTitleProject || $isSeenVisit) {
-                continue;
-            }
-
-            $merged->push($this->normalizeExecutionTaskListItem($t, true));
-        }
+        $dedupedModels = $this->deduplicateUnifiedAndLegacyModels($unifiedRows, $legacyRows);
+        $merged = $dedupedModels->map(function ($t) {
+            return $t instanceof Task
+                ? $this->normalizeUnifiedTaskListItem($t, false)
+                : $this->normalizeExecutionTaskListItem($t, true);
+        })->values();
 
         if ($normalizedStatusFilter !== null) {
             $merged = $merged->filter(function (array $row) use ($normalizedStatusFilter) {
@@ -1939,24 +1922,12 @@ $completed = SurveyPlan::whereHas(
             'project.client',
             'executionPlan',
             'supervisor',
-        ])->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                $assignmentOrSupervisor->whereHas('assignees', function (Builder $sub) use ($memberId) {
-                    $sub->where('member_id', $memberId)->where('status', 'active');
-                })->orWhere('supervisor_member_id', $memberId)
-                ->orWhereHas('surveyVisits.submission.draftingJobs', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to_member_id', $memberId);
-                });
-            });
-            if ($accessibleProjectIds !== []) {
-                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                    $scope->whereNull('project_id')
-                        ->orWhereIn('project_id', $accessibleProjectIds);
-                });
-            } else {
-                $direct->whereNull('project_id');
-            }
-        });
+            'surveyVisits',
+            'assignees' => function ($q) use ($memberId) {
+                $q->where('member_id', $memberId)
+                    ->where(fn ($sq) => $sq->whereNull('status')->orWhereIn('status', ['active', '1']));
+            },
+        ])->where(fn (Builder $q) => $this->applyLegacyTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
         $unifiedQuery = Task::with([
             'project.company',
@@ -1964,40 +1935,11 @@ $completed = SurveyPlan::whereHas(
             'executionPlan',
             'assignedSupervisor',
             'supervisor',
-        ])->where(function (Builder $direct) use ($memberId, $accessibleProjectIds) {
-            $direct->where(function (Builder $assignmentOrSupervisor) use ($memberId) {
-                $assignmentOrSupervisor->whereHas('assignments', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to', $memberId)
-                        ->whereNull('deleted_at')
-                        ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                        ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                })
-                ->orWhereHas('assignedMembers', function (Builder $sub) use ($memberId) {
-                    $sub->where('members.id', $memberId);
-                })
-                ->orWhere('assigned_supervisor_member_id', $memberId)
-                ->orWhere(function (Builder $sub) use ($memberId) {
-                    $sub->where('member_id', $memberId)
-                        ->whereDoesntHave('assignments', function (Builder $asg) use ($memberId) {
-                            $asg->where('assigned_to', '!=', $memberId)
-                                ->where('is_primary', true)
-                                ->where(fn ($sq) => $sq->whereNull('is_transferred')->orWhere('is_transferred', 0))
-                                ->whereNotIn('status', ['revoked', 'transferred', 'cancelled']);
-                        });
-                })
-                ->orWhereHas('surveyVisits.submission.draftingJobs', function (Builder $sub) use ($memberId) {
-                    $sub->where('assigned_to_member_id', $memberId);
-                });
-            });
-            if ($accessibleProjectIds !== []) {
-                $direct->where(function (Builder $scope) use ($accessibleProjectIds) {
-                    $scope->whereNull('project_id')
-                        ->orWhereIn('project_id', $accessibleProjectIds);
-                });
-            } else {
-                $direct->whereNull('project_id');
-            }
-        });
+            'surveyVisits',
+            'assignments' => function ($q) use ($memberId) {
+                $q->where('assigned_to', $memberId)->whereNull('deleted_at');
+            },
+        ])->where(fn (Builder $q) => $this->applyUnifiedTaskMemberScope($q, $memberId, $accessibleProjectIds));
 
         if ($requestedProjectId !== null) {
             $legacyQuery->where('project_id', $requestedProjectId);
@@ -2036,49 +1978,7 @@ $completed = SurveyPlan::whereHas(
         $currentDate = $now->copy()->startOfDay();
         $effectiveTargetDate = $targetDate ?? $currentDate;
 
-        $seenCodes = [];
-        $seenTitleProject = [];
-        $dedupedTasks = collect();
-        $sync = $this->taskMirrorSync();
-
-        // 1. Process UNIFIED tasks first (Primary source of truth with checklists)
-        foreach ($unified as $t) {
-            $rawCode = $sync->normalizeCode($t->task_code);
-            $computedCode = $sync->expectedFallbackCodeForUnifiedId((int) $t->id);
-            if ($rawCode) {
-                $seenCodes[$rawCode] = true;
-                $seenCodes[$sync->stripMirrorSuffix($rawCode)] = true;
-            }
-            $seenCodes[$computedCode] = true;
-
-            $key = ($t->project_id ?? 0) . ':' . $sync->normalizeTitle($t->title);
-            $seenTitleProject[$key] = true;
-
-            $dedupedTasks->push($t);
-        }
-
-        // 2. Process LEGACY tasks second (Skip mirrors of unified tasks)
-        foreach ($legacy as $t) {
-            $rawCode = $sync->normalizeCode($t->task_code);
-            $strippedRawCode = $sync->stripMirrorSuffix($t->task_code);
-            $computedCode = $sync->expectedFallbackCodeForUnifiedId((int) $t->id);
-            $isSeenCode = ($rawCode && isset($seenCodes[$rawCode]))
-                || ($strippedRawCode && isset($seenCodes[$strippedRawCode]))
-                || isset($seenCodes[$computedCode]);
-
-            $key = ($t->project_id ?? 0) . ':' . $sync->normalizeTitle($t->title);
-            $isSeenTitleProject = isset($seenTitleProject[$key]);
-
-            if ($isSeenCode || $isSeenTitleProject) {
-                continue;
-            }
-
-            $dedupedTasks->push($t);
-        }
-
-        $tasks = $dedupedTasks
-            ->sortByDesc(fn ($t) => $t->created_at?->timestamp ?? 0)
-            ->values();
+        $tasks = $this->deduplicateUnifiedAndLegacyModels($unified, $legacy);
 
         $todaysTasks = $this->getTodaysTasks($tasks, $requestedProjectId, $effectiveTargetDate);
 
@@ -2429,7 +2329,7 @@ $completed = SurveyPlan::whereHas(
         $perPage = $request->per_page ?? 30;
         $records = $query->latest('attendance_date')->paginate($perPage);
 
-        $today = now()->toDateString();
+        $today = \App\Support\IstTime::today();
         $todayRecord = null;
         try {
             $todayRecord = AttendanceRecord::where('member_id', $memberId)
@@ -2444,7 +2344,7 @@ $completed = SurveyPlan::whereHas(
         $hoursWorked30 = 0;
         try {
             $last30 = AttendanceRecord::where('member_id', $memberId)
-                ->where('attendance_date', '>=', now()->subDays(30)->toDateString())
+                ->where('attendance_date', '>=', \App\Support\IstTime::now()->subDays(30)->toDateString())
                 ->get();
             $hoursWorked30 = (float) $last30->sum('hours_worked');
         } catch (\Throwable $e) {
@@ -2831,11 +2731,43 @@ $completed = SurveyPlan::whereHas(
         }
 
         $request->validate([
-            'status' => 'required|string|in:planned,in_progress,completed,blocked',
+            'status' => 'required|string|in:planned,in_progress,completed,blocked,incomplete,paused,resumed',
+            'reason' => 'nullable|string|max:1000',
         ]);
 
-        $legacyTask->update(['status' => $request->status]);
-        $this->syncLegacyStatusToUnified($legacyTask, $unifiedTask, (string) $request->status);
+        $requestedStatus = (string) $request->status;
+        $persistedStatus = match ($requestedStatus) {
+            'incomplete', 'paused' => 'blocked',
+            'resumed' => 'in_progress',
+            default => $requestedStatus,
+        };
+        $previousStatus = (string) $legacyTask->status;
+
+        $legacyTask->update(['status' => $persistedStatus]);
+        $this->syncLegacyStatusToUnified($legacyTask, $unifiedTask, $persistedStatus);
+
+        try {
+            $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+            $taskProject = ($legacyTask->project_id ?? $unifiedTask?->project_id)
+                ? Project::query()->find($legacyTask->project_id ?? $unifiedTask?->project_id)
+                : null;
+            $targetTask = $unifiedTask ?? $legacyTask;
+            $reason = $request->input('reason');
+
+            if ($requestedStatus === 'paused') {
+                $coordinator->notifyTaskPausedOrResumed($targetTask, 'paused', $reason, $request->user());
+            } elseif ($requestedStatus === 'resumed') {
+                $coordinator->notifyTaskPausedOrResumed($targetTask, 'resumed', $reason, $request->user());
+            } elseif ($requestedStatus === 'in_progress' && $previousStatus !== 'in_progress') {
+                $coordinator->notifyTaskStarted($targetTask, $taskProject, $request->user());
+            } elseif ($requestedStatus === 'completed' && $previousStatus !== 'completed') {
+                $coordinator->notifyTaskCompletedOrIncomplete($targetTask, 'completed', $reason, $taskProject, $request->user());
+            } elseif (in_array($requestedStatus, ['incomplete', 'blocked'], true)) {
+                $coordinator->notifyTaskCompletedOrIncomplete($targetTask, 'incomplete', $reason, $taskProject, $request->user());
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         app(\App\Services\Construction\ConstructionActivityService::class)->log(
             module: 'execution_task',
@@ -3324,7 +3256,7 @@ $completed = SurveyPlan::whereHas(
         $attendanceData = [
             'project_id' => $projectId,
             'execution_task_id' => $executionTaskId,
-            'check_in_at' => now(),
+            'check_in_at' => $nowKolkata,
             'attendance_type' => $attendanceType,
             'notes' => $notes,
             'status' => 'submitted',
@@ -3379,7 +3311,7 @@ $completed = SurveyPlan::whereHas(
                     'date' => $today,
                 ],
                 [
-                    'check_in' => now()->toTimeString(),
+                    'check_in' => $nowKolkata->toTimeString(),
                     'check_in_ip' => $request->ip(),
                     'check_in_notes' => $notes,
                     'role' => $member->roles,
@@ -3517,7 +3449,7 @@ $completed = SurveyPlan::whereHas(
         $notes = $request->input('notes', $request->input('check_out_notes'));
 
         $updateData = [
-            'check_out_at' => $now,
+            'check_out_at' => $nowKolkata,
         ];
 
         if (
@@ -3566,13 +3498,15 @@ $completed = SurveyPlan::whereHas(
                 ->latest('id')
                 ->first();
             if ($checkInOut) {
-                $checkInOut->check_out = now()->toTimeString();
+                $checkInOut->check_out = $nowKolkata->toTimeString();
                 $checkInOut->check_out_ip = $request->ip();
                 if ($notes) {
                     $checkInOut->check_out_notes = $notes;
                 }
                 if ($checkInOut->check_in) {
-                    $checkInOut->total_minutes = \Carbon\Carbon::parse($checkInOut->check_in)->diffInMinutes(now());
+                    $checkInDate = $record->attendance_date ? $record->attendance_date->toDateString() : $today;
+                    $checkInIst = \Carbon\Carbon::parse($checkInDate . ' ' . $checkInOut->check_in, 'Asia/Kolkata');
+                    $checkInOut->total_minutes = (int) max(0, $checkInIst->diffInMinutes($nowKolkata));
                 }
                 $checkInOut->save();
             }
@@ -3786,22 +3720,107 @@ $completed = SurveyPlan::whereHas(
         ];
     }
 
-    protected function getTodaysSummary($projects, $todayTasks, $hoursWorked)
+    protected function extractTaskStringValue(mixed $value): string
+    {
+        if ($value === null) {
+            return '';
+        }
+        if ($value instanceof \BackedEnum) {
+            return strtolower(trim((string) $value->value));
+        }
+        if (is_object($value)) {
+            return strtolower(trim((string) $value));
+        }
+
+        return strtolower(trim((string) $value));
+    }
+
+    protected function isTaskCompletedForOverview(mixed $task): bool
+    {
+        $status = $this->extractTaskStringValue(data_get($task, 'status'));
+        $clientReview = $this->extractTaskStringValue(data_get($task, 'client_review_status'));
+        $isCompletedFlag = !empty(data_get($task, 'is_completed')) || !empty(data_get($task, 'completed_at'));
+        $progress = (float) (data_get($task, 'progress_percent') ?? 0);
+
+        return in_array($status, ['completed', 'approved', 'survey_approved', 'drawing_approved', 'done', 'closed', 'finished'], true)
+            || $clientReview === 'approved'
+            || $isCompletedFlag
+            || $progress >= 100.0;
+    }
+
+    protected function classifyTaskOverviewBucket(mixed $task): string
+    {
+        $status = $this->extractTaskStringValue(data_get($task, 'status'));
+        if (in_array($status, ['cancelled', 'revoked'], true)) {
+            return 'cancelled';
+        }
+        if ($this->isTaskCompletedForOverview($task)) {
+            return 'completed';
+        }
+        if ($status === 'blocked') {
+            return 'blocked';
+        }
+        $progress = (float) (data_get($task, 'progress_percent') ?? 0);
+        if (
+            in_array($status, ['in_progress', 'submitted', 'under_review', 'review', 'drafting_in_progress'], true)
+            || ($progress > 0.0 && $progress < 100.0)
+        ) {
+            return 'in_progress';
+        }
+
+        return 'pending';
+    }
+
+    protected function summarizeTasksCollection(\Illuminate\Support\Collection $tasks): array
+    {
+        $pending = 0;
+        $inProgress = 0;
+        $completed = 0;
+        $blocked = 0;
+        $cancelled = 0;
+
+        foreach ($tasks as $task) {
+            match ($this->classifyTaskOverviewBucket($task)) {
+                'completed' => $completed++,
+                'in_progress' => $inProgress++,
+                'blocked' => $blocked++,
+                'cancelled' => $cancelled++,
+                default => $pending++,
+            };
+        }
+
+        return [
+            'total' => $tasks->count(),
+            'pending' => $pending,
+            'in_progress' => $inProgress,
+            'open' => $pending + $inProgress,
+            'completed' => $completed,
+            'blocked' => $blocked,
+            'cancelled' => $cancelled,
+        ];
+    }
+
+    protected function getTodaysSummary($projects, $todayTasks, $hoursWorked, $allTasks = null, $todayVisits = null)
     {
         $todayCollection = collect($todayTasks);
         $pending = $todayCollection->filter(function ($t) {
-            $status = strtolower(is_array($t) ? ($t['status'] ?? '') : (is_object($t) && isset($t->status) ? (is_object($t->status) ? ($t->status->value ?? (string) $t->status) : (string) $t->status) : ''));
-            return in_array($status, ['planned', 'pending', 'in_progress', 'active', 'draft', ''], true);
+            return in_array($this->classifyTaskOverviewBucket($t), ['pending', 'in_progress'], true);
         })->count();
-        $completed = $todayCollection->filter(function ($t) {
-            $status = strtolower(is_array($t) ? ($t['status'] ?? '') : (is_object($t) && isset($t->status) ? (is_object($t->status) ? ($t->status->value ?? (string) $t->status) : (string) $t->status) : ''));
-            return $status === 'completed';
-        })->count();
+
+        $allTasksCollection = $allTasks !== null ? collect($allTasks) : $todayCollection;
+        $allSummary = $this->summarizeTasksCollection($allTasksCollection);
+
         $pCount = $projects->count();
+        $todayVisitsCount = $todayVisits !== null ? collect($todayVisits)->count() : 0;
+
         return [
             'projects_count' => $pCount,
+            'assigned_projects' => $pCount,
+            'today_visits' => $todayVisitsCount,
+            'todays_visits' => $todayVisitsCount,
             'pending_tasks' => $pending,
-            'completed_tasks' => $completed,
+            'all_pending_tasks' => $allSummary['open'],
+            'completed_tasks' => $allSummary['completed'],
             'working_hours' => round($hoursWorked, 1) . 'h',
         ];
     }
@@ -4118,16 +4137,18 @@ $completed = SurveyPlan::whereHas(
         if ($todayVisits && $todayVisits->isNotEmpty()) {
             $totalDistanceM += (float) $todayVisits->sum('distance_covered_m');
         } elseif ($member) {
-            $today = now()->setTimezone('Asia/Kolkata')->toDateString();
+            $nowKolkata = IstTime::now();
+            $istDayStartUtc = $nowKolkata->copy()->startOfDay()->setTimezone(config('app.timezone', 'UTC'));
+            $istDayEndUtc = $nowKolkata->copy()->endOfDay()->setTimezone(config('app.timezone', 'UTC'));
             try {
                 $visitDistance = (float) SurveyVisit::where(function ($q) use ($member) {
                     $q->where('member_id', $member->id)
                       ->orWhere('checked_in_by_member_id', $member->id);
                 })
-                ->where(function ($q) use ($today) {
-                    $q->whereDate('check_in_at', $today)
-                      ->orWhereDate('created_at', $today)
-                      ->orWhereDate('submitted_at', $today);
+                ->where(function ($q) use ($istDayStartUtc, $istDayEndUtc) {
+                    $q->whereBetween('check_in_at', [$istDayStartUtc, $istDayEndUtc])
+                      ->orWhereBetween('created_at', [$istDayStartUtc, $istDayEndUtc])
+                      ->orWhereBetween('submitted_at', [$istDayStartUtc, $istDayEndUtc]);
                 })
                 ->sum('distance_covered_m');
                 $totalDistanceM += $visitDistance;
@@ -4566,11 +4587,13 @@ $completed = SurveyPlan::whereHas(
         $member = $request->user();
         $nowKolkata = now()->setTimezone('Asia/Kolkata');
         $today = $nowKolkata->toDateString();
+        $istDayStartUtc = $nowKolkata->copy()->startOfDay()->setTimezone(config('app.timezone', 'UTC'));
+        $istDayEndUtc = $nowKolkata->copy()->endOfDay()->setTimezone(config('app.timezone', 'UTC'));
 
         try {
             $activeVisit = SurveyVisit::with(['project', 'surveyPlan'])
                 ->where('checked_in_by_member_id', $member->id)
-                ->whereDate('check_in_at', $today)
+                ->whereBetween('check_in_at', [$istDayStartUtc, $istDayEndUtc])
                 ->whereNull('check_out_at')
                 ->latest()
                 ->first();
@@ -4585,7 +4608,7 @@ $completed = SurveyPlan::whereHas(
             try {
                 $lastVisit = SurveyVisit::with(['project', 'surveyPlan'])
                     ->where('checked_in_by_member_id', $member->id)
-                    ->whereDate('check_in_at', $today)
+                    ->whereBetween('check_in_at', [$istDayStartUtc, $istDayEndUtc])
                     ->latest()
                     ->first();
             } catch (\Throwable $e) {
@@ -4890,6 +4913,22 @@ $completed = SurveyPlan::whereHas(
             ],
             request: $request
         );
+
+        try {
+            if ($project) {
+                $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+                $coordinator->notifyTeamReachedSite($project, $member, [
+                    'last_latitude' => $lat,
+                    'last_longitude' => $long,
+                    'survey_visit_id' => $visit->id,
+                ]);
+                $coordinator->notifyDailyWorkStarted($project, $member, (int) $currentDay, [
+                    'survey_visit_id' => $visit->id,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -5709,6 +5748,18 @@ $completed = SurveyPlan::whereHas(
             request: $request
         );
 
+        try {
+            $tripProjectId = $request->project_id ?? $legacyTask?->project_id;
+            $tripProject = $tripProjectId ? Project::query()->find($tripProjectId) : null;
+            app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                ->notifyTripStatus($tripProject, $member, $isCompleted ? 'completed' : 'started', [
+                    'vehicle_number' => $request->vehicle_number,
+                    'task_id' => $legacyTask?->id ?? $targetTaskId,
+                ]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Driver trip details submitted successfully.',
@@ -6280,6 +6331,25 @@ $completed = SurveyPlan::whereHas(
             request: $request
         );
 
+        try {
+            $notifyProject = $projectObj ?? ($visit->project_id ? Project::query()->find($visit->project_id) : null);
+            if ($notifyProject) {
+                $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+                $coordinator->notifyDailyWorkSubmitted($notifyProject, $member, [
+                    'survey_visit_id' => $visit->id,
+                    'day_number' => $currentDay,
+                ]);
+                $photoCount = is_array($visit->photos) ? count($visit->photos) : 0;
+                if ($photoCount > 0) {
+                    $coordinator->notifySitePhotosUploaded($notifyProject, $photoCount, $member, [
+                        'survey_visit_id' => $visit->id,
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Day ' . $currentDay . ' survey update data, photos, and report submitted successfully.',
@@ -6772,6 +6842,41 @@ $completed = SurveyPlan::whereHas(
             ],
             request: $request
         );
+
+        try {
+            if ($project) {
+                $coordinator = app(\App\Services\Notifications\SurveyNotificationCoordinator::class);
+                $coordinator->notifyDailyWorkSubmitted($project, $member, [
+                    'task_id' => $unifiedTask?->id ?? $legacyTask->id,
+                    'survey_visit_id' => $visit->id,
+                ]);
+                $photoCount = is_array($finalPhotos) ? count($finalPhotos) : 0;
+                if ($photoCount > 0) {
+                    $coordinator->notifySitePhotosUploaded($project, $photoCount, $member, [
+                        'task_id' => $unifiedTask?->id ?? $legacyTask->id,
+                        'survey_visit_id' => $visit->id,
+                    ]);
+                } elseif ($request->boolean('require_photos') || $request->boolean('photos_required_missing')) {
+                    $coordinator->notifyRequiredPhotosMissing($member, $project, [
+                        'task_id' => $unifiedTask?->id ?? $legacyTask->id,
+                        'survey_visit_id' => $visit->id,
+                    ]);
+                }
+                if ($totalFilesUploaded > 0 || trim((string) $remarks) !== '') {
+                    $coordinator->notifyFieldDocumentationSubmitted($project, $member, [
+                        'task_id' => $unifiedTask?->id ?? $legacyTask->id,
+                        'survey_visit_id' => $visit->id,
+                    ]);
+                }
+                if (in_array(strtolower((string) $workStatus), ['incomplete', 'blocked', 'obstructed', 'on_hold'], true)) {
+                    $coordinator->notifyTaskCompletedOrIncomplete($unifiedTask ?? $legacyTask, 'incomplete', $remarks, $project, $member);
+                } elseif (strtolower((string) $workStatus) === 'completed') {
+                    $coordinator->notifyTaskCompletedOrIncomplete($unifiedTask ?? $legacyTask, 'completed', $remarks, $project, $member);
+                }
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return response()->json([
             'success' => true,

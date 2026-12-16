@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ClientApiController;
 use App\Http\Controllers\Api\CompanyApiController;
 use App\Http\Controllers\Api\FcmTokenController;
 use App\Http\Controllers\Api\MemberDashboardController;
+use App\Http\Controllers\Api\NotificationPreferenceController;
 use App\Http\Controllers\Api\Mobile\ConstructionController;
 use App\Http\Controllers\Api\Member\JobController;
 use App\Http\Controllers\Api\Member\NotificationController as MemberNotificationApiController;
@@ -88,7 +89,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::prefix('notifications')->group(function () {
         Route::get('/', [MemberNotificationApiController::class, 'index']);
+        Route::get('/categories', [MemberNotificationApiController::class, 'categories']);
         Route::get('/unread-count', [MemberNotificationApiController::class, 'unreadCount']);
+        Route::get('/preferences', [NotificationPreferenceController::class, 'show']);
+        Route::put('/preferences', [NotificationPreferenceController::class, 'update']);
         Route::patch('/read-all', [MemberNotificationApiController::class, 'markAllRead']);
         Route::delete('/clear-all', [MemberNotificationApiController::class, 'clearAll']);
         Route::patch('/{notification}/read', [MemberNotificationApiController::class, 'markRead']);
@@ -107,6 +111,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/tasks', [TaskController::class, 'index']);
     Route::get('/tasks/{task}', [TaskController::class, 'show']);
+    Route::post('/tasks/{task}/accept', [TaskController::class, 'accept']);
+    Route::post('/tasks/{task}/reject', [TaskController::class, 'reject']);
+    Route::post('/tasks/{task}/pause', [TaskController::class, 'pause']);
+    Route::post('/tasks/{task}/resume', [TaskController::class, 'resume']);
     Route::post('/tasks/{task}/submit', [MemberDashboardController::class, 'submitTaskData']);
     Route::post('/tasks/{task}/revision-reply', [MemberDashboardController::class, 'submitRevisionReply']);
     Route::get('/tasks/{task}/notes', [TaskController::class, 'notesIndex']);
@@ -124,6 +132,10 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:60,1');
     Route::post('/member/locations', [MemberDashboardController::class, 'recordLocation'])
         ->middleware('throttle:60,1');
+    Route::post('/member/location/tracking', [App\Http\Controllers\Api\Member\LocationTelemetryController::class, 'trackingState']);
+    Route::post('/member/location/status', [App\Http\Controllers\Api\Member\LocationTelemetryController::class, 'locationStatus']);
+    Route::post('/uploads/failure', [App\Http\Controllers\Api\Member\DocumentNotificationController::class, 'reportUploadFailure']);
+    Route::get('/app-version/latest', [App\Http\Controllers\Api\SystemNotificationTelemetryController::class, 'latestAppVersion']);
 
     Route::get('/vehicles/history', [MemberDashboardController::class, 'vehicleHistory']);
     Route::get('/vehicle-history', [MemberDashboardController::class, 'vehicleHistory']);
@@ -151,6 +163,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/tasks/{task}/update', [MemberDashboardController::class, 'updateTask']);
         Route::post('/tasks/{task}/toggle', [MemberDashboardController::class, 'toggleTask']);
         Route::post('/tasks/{task}/status', [MemberDashboardController::class, 'updateTaskStatus']);
+        Route::post('/tasks/{task}/accept', [TaskController::class, 'accept']);
+        Route::post('/tasks/{task}/reject', [TaskController::class, 'reject']);
+        Route::post('/tasks/{task}/pause', [TaskController::class, 'pause']);
+        Route::post('/tasks/{task}/resume', [TaskController::class, 'resume']);
         Route::post('/attendance/check-in', [MemberDashboardController::class, 'checkIn']);
         Route::post('/attendance/check-out', [MemberDashboardController::class, 'checkOut']);
         Route::post('/attendance/{attendance}/check-out', [MemberDashboardController::class, 'checkOut']);
@@ -158,7 +174,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/fcm-token', [FcmTokenController::class, 'store']);
         Route::delete('/fcm-token', [FcmTokenController::class, 'destroy']);
         Route::get('/notifications/list', [MemberNotificationApiController::class, 'index']);
+        Route::get('/notifications/categories', [MemberNotificationApiController::class, 'categories']);
         Route::get('/notifications/unread-count', [MemberNotificationApiController::class, 'unreadCount']);
+        Route::get('/notifications/preferences', [NotificationPreferenceController::class, 'show']);
+        Route::put('/notifications/preferences', [NotificationPreferenceController::class, 'update']);
         Route::patch('/notifications/read-all', [MemberNotificationApiController::class, 'markAllRead']);
         Route::delete('/notifications/clear-all', [MemberNotificationApiController::class, 'clearAll']);
         Route::patch('/notifications/{notification}/read', [MemberNotificationApiController::class, 'markRead']);
@@ -174,6 +193,10 @@ Route::middleware('auth:sanctum')->group(function () {
             ->middleware('throttle:60,1');
         Route::post('/ping-location', [MemberDashboardController::class, 'recordLocation'])
             ->middleware('throttle:60,1');
+        Route::post('/location/tracking', [App\Http\Controllers\Api\Member\LocationTelemetryController::class, 'trackingState']);
+        Route::post('/location/status', [App\Http\Controllers\Api\Member\LocationTelemetryController::class, 'locationStatus']);
+        Route::post('/uploads/failure', [App\Http\Controllers\Api\Member\DocumentNotificationController::class, 'reportUploadFailure']);
+    Route::get('/app-version/latest', [App\Http\Controllers\Api\SystemNotificationTelemetryController::class, 'latestAppVersion']);
 
         // Type 2: Survey & Driver Duty Location Check-In & Check-Out APIs (Image 2 & 5)
         Route::get('/survey-duty/status', [MemberDashboardController::class, 'surveyDutyStatus']);
@@ -184,6 +207,12 @@ Route::middleware('auth:sanctum')->group(function () {
         // Driver Duty & Trip Submit APIs (Images 2, 3)
         Route::get('/driver-duty/status', [MemberDashboardController::class, 'surveyDutyStatus']);
         Route::post('/driver-duty/submit-data', [MemberDashboardController::class, 'submitDriverTrip']);
+        Route::post('/driver-duty/trip-status', [App\Http\Controllers\Api\Member\FleetAndTeamTelemetryController::class, 'reportTripStatus']);
+        Route::post('/driver-duty/unavailability', [App\Http\Controllers\Api\Member\FleetAndTeamTelemetryController::class, 'reportDriverUnavailability']);
+        Route::post('/vehicles/{vehicle}/issues', [App\Http\Controllers\Api\Member\FleetAndTeamTelemetryController::class, 'reportVehicleIssue']);
+        Route::post('/leave-unavailability', [App\Http\Controllers\Api\Member\FleetAndTeamTelemetryController::class, 'submitLeaveOrUnavailability']);
+        Route::post('/sync-status', [App\Http\Controllers\Api\SystemNotificationTelemetryController::class, 'reportSyncStatus']);
+        Route::post('/connectivity-status', [App\Http\Controllers\Api\SystemNotificationTelemetryController::class, 'reportConnectivityStatus']);
         Route::post('/tasks/{task}/driver-trip', [MemberDashboardController::class, 'submitDriverTrip']);
 
         // Driver Fuel Entry & History APIs
@@ -232,6 +261,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
 Route::prefix('construction')->middleware('auth:sanctum')->group(function () {
+
+    Route::get('/notification-rules', [App\Http\Controllers\Api\Construction\NotificationRuleApiController::class, 'show']);
+    Route::put('/notification-rules', [App\Http\Controllers\Api\Construction\NotificationRuleApiController::class, 'update']);
+    Route::post('/app-versions/broadcast', [App\Http\Controllers\Api\SystemNotificationTelemetryController::class, 'broadcastAppUpdate']);
+    Route::post('/documents/{document}/review', [App\Http\Controllers\Api\Member\DocumentNotificationController::class, 'reviewDocument']);
 
     Route::prefix('companies')->group(function () {
         Route::get('/all', [CompanyApiController::class, 'all']);
