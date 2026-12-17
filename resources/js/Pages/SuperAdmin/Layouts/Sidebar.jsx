@@ -20,6 +20,7 @@ import {
     FaCalendarCheck,
     FaGasPump,
     FaBell,
+    FaUserTie,
 } from "react-icons/fa";
 
 const navigation = [
@@ -61,6 +62,13 @@ const navigation = [
                 href: route("super.super_admins.index"),
                 active: ["super.super_admins.*"],
                 icon: FaUsers,
+            },
+            {
+                label: "Senior Surveyor / Survey Man",
+                companySuperAdminOnly: true,
+                href: route("super.hod_department.index"),
+                active: ["super.hod_department.*"],
+                icon: FaUserTie,
             },
             {
                 label: "Role Management",
@@ -237,6 +245,10 @@ export default function Sidebar({ isOpen, onClose }) {
         guard === "superadmin" ||
         (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
     );
+    const isCompanySuperAdmin =
+        !isImpersonating &&
+        guard === "superadmin" &&
+        Boolean(user?.company_id);
 
     const roleDisplayName =
         activeRole?.name ||
@@ -321,6 +333,7 @@ export default function Sidebar({ isOpen, onClose }) {
         .map((group) => {
             const items = group.items
                 .filter((item) => {
+                    if (item.companySuperAdminOnly && !isCompanySuperAdmin) return false;
                     if (isProjectOwner) return true;
                     if (item.superAdminOnly && !isSuperAdmin) return false;
                     if (item.superAdminRoleManagerOnly && !canManageRoles) return false;
