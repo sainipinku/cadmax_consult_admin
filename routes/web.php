@@ -22,6 +22,7 @@ use App\Http\Controllers\CallingTeam\AuthController as CallingTeamAuthController
 use App\Http\Controllers\CallingTeam\PortalController as CallingTeamPortalController;
 use App\Http\Controllers\SuperAdmin\Construction\ProjectController;
 use App\Http\Controllers\SuperAdmin\SuperAdminManageController;
+use App\Http\Controllers\SuperAdmin\HodDepartmentController;
 use App\Http\Controllers\SuperAdmin\ApprovalRequestController;
 use App\Http\Controllers\EmulationController;
 use Illuminate\Support\Facades\Artisan;
@@ -74,6 +75,14 @@ Route::prefix('super')->name('super.')->group(function () {
         Route::post('/admins/{member}/password', [SuperAdminManageController::class, 'updatePasswordAdmin'])->name('super_admins.password_admin');
         Route::post('/super-admins/{superAdmin}/role', [SuperAdminManageController::class, 'updateRoleSuperAdmin'])->name('super_admins.role_superadmin');
         Route::post('/admins/{member}/role', [SuperAdminManageController::class, 'updateRoleAdmin'])->name('super_admins.role_admin');
+
+        Route::prefix('hod-department')->name('hod_department.')->group(function () {
+            Route::get('/', [HodDepartmentController::class, 'index'])->name('index');
+            Route::post('/senior-surveyors', [HodDepartmentController::class, 'storeSenior'])->name('senior.store');
+            Route::put('/senior-surveyors/{member}', [HodDepartmentController::class, 'updateSenior'])->name('senior.update');
+            Route::post('/senior-surveyors/{member}/status', [HodDepartmentController::class, 'toggleSeniorStatus'])->name('senior.status');
+            Route::delete('/senior-surveyors/{member}', [HodDepartmentController::class, 'removeSenior'])->name('senior.remove');
+        });
 
         // Admin Delete Approval Request Route
         Route::post('/approval-requests/request-delete', [ApprovalRequestController::class, 'submitDeleteRequest'])->name('approval_requests.submit_delete');
