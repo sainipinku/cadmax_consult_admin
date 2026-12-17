@@ -24,6 +24,7 @@ use App\Models\VehicleAssignment;
 use App\Models\VehicleLocationPing;
 use App\Models\Member;
 use App\Services\Construction\ConstructionActivityService;
+use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionTeamAssignmentService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskManagementService;
@@ -689,11 +690,15 @@ class ProjectController extends Controller
         Project $project,
         Request $request,
         ConstructionActivityService $activityService,
+        ConstructionAuthorizationService $authService,
         \App\Services\Notifications\ProjectNotificationSettingService $notificationSettingService
     ) {
         $actor = $this->constructionActor();
         $this->ensureProjectAccess($project, $actor);
-        abort_if($this->isActingInNonAdminRole($actor), 403, 'Unauthorized.');
+
+        $canManage = ! $this->isActingInNonAdminRole($actor)
+            || $authService->hasAnyPermission($actor, ['notification.manage', 'project.edit', 'project.manage'], (int) $project->id);
+        abort_unless($canManage, 403, 'Unauthorized.');
 
         $validated = $request->validate([
             'settings' => ['required', 'array'],

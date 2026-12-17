@@ -81,6 +81,14 @@ Route::prefix('super')->name('super.')->group(function () {
         // Central System & Project Audit Logs
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
 
+        // SuperAdmin & Project Dynamic Notification Controls
+        Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
+            ->middleware('construction.permission:notification.view,notification.manage')
+            ->name('notifications.settings.index');
+        Route::put('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'update'])
+            ->middleware('construction.permission:notification.manage')
+            ->name('notifications.settings.update');
+
         // Resume Builder routes
         Route::get('/resumes', [SuperResumeController::class, 'index'])->name('resumes.index');
         Route::get('/resumes/create', [SuperResumeController::class, 'create'])->name('resumes.create');
@@ -253,6 +261,12 @@ Route::prefix('admin')->middleware(['admin'])->group(function () {
     Route::redirect('/tasks/dashboard', '/admin/construction/dashboard')->name('admin.task.dashboard');
     Route::redirect('/tasks/tasklist', '/admin/construction/dashboard')->name('admin.task.tasklist');
     Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('admin.audit_logs.index');
+    Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
+        ->middleware('construction.permission:notification.view,notification.manage')
+        ->name('admin.notifications.settings.index');
+    Route::put('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'update'])
+        ->middleware('construction.permission:notification.manage')
+        ->name('admin.notifications.settings.update');
     Route::post('/vehicles/fuel-entries/{id}/verify', [App\Http\Controllers\Admin\Construction\VehiclesController::class, 'verifyFuelEntry'])->name('admin.vehicles.fuel-entries.verify.alias');
 
     Route::redirect('/members/dashboard', '/admin/construction/projects')->name('admin.members.dashboard');
@@ -385,7 +399,7 @@ Route::prefix('super/construction')
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.show');
         Route::put('/projects/{project}/notifications', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'updateNotifications'])
-            ->middleware('construction.permission:project.edit,project.manage')
+            ->middleware('construction.permission:notification.manage,project.edit,project.manage')
             ->name('projects.notifications.update');
 
         Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
@@ -740,6 +754,9 @@ Route::prefix('admin/construction')
         Route::patch('/projects/{project}/scope-of-work', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'updateScopeOfWork'])
             ->middleware('construction.permission:project.edit,project.manage')
             ->name('projects.scope-of-work.update');
+        Route::put('/projects/{project}/notifications', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'updateNotifications'])
+            ->middleware('construction.permission:notification.manage,project.edit,project.manage')
+            ->name('projects.notifications.update');
 
         Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
         Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');

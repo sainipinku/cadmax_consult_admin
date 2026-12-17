@@ -79,8 +79,21 @@ class NotificationDispatcherService
             }
         }
 
+        if ($companyId === null || $companyId <= 0) {
+            if ($actor !== null && ! empty($actor->company_id)) {
+                $companyId = (int) $actor->company_id;
+            } else {
+                foreach ($recipientList as $candidateRecipient) {
+                    if ($candidateRecipient instanceof Model && ! empty($candidateRecipient->company_id)) {
+                        $companyId = (int) $candidateRecipient->company_id;
+                        break;
+                    }
+                }
+            }
+        }
+
         $settingService = $this->projectSettingService ?? app(ProjectNotificationSettingService::class);
-        if (! $settingService->isEnabledForProject($projectId, $eventKey)) {
+        if (! $settingService->isEnabledForProject($projectId, $eventKey, $companyId)) {
             return collect();
         }
 

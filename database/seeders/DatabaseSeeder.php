@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
             FuelPermissionSeeder::class,
             DrawingApprovalAssignPermissionSeeder::class,
             NotificationEventSeeder::class,
+            NotificationPermissionSeeder::class,
         ]);
     }
 }

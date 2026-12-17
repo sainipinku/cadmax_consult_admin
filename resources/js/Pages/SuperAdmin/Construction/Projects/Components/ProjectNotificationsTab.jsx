@@ -17,6 +17,17 @@ const getCsrfToken = () =>
     document?.querySelector('meta[name="csrf-token"]')?.getAttribute("content") || "";
 
 function safeNotificationsUpdateUrl(projectId) {
+    const isAdminPrefix =
+        typeof window !== "undefined" && window.location?.pathname?.startsWith("/admin");
+
+    if (isAdminPrefix) {
+        try {
+            return route("admin.construction.projects.notifications.update", projectId);
+        } catch {
+            return `/admin/construction/projects/${projectId}/notifications`;
+        }
+    }
+
     try {
         return route("super.construction.projects.notifications.update", projectId);
     } catch {
@@ -46,14 +57,19 @@ function priorityBadgeClass(priority) {
 }
 
 /**
- * Per-project dynamic notification configuration tab for SuperAdmin Project Details.
- * All notifications default to enabled (checked). Unchecking any notification prevents
- * that action from firing notifications for this project.
+ * Dynamic notification configuration matrix usable at SuperAdmin/Company ("All Projects")
+ * level or per-project level. All notifications default to enabled (checked). Unchecking any
+ * notification prevents that action from firing notifications for the configured scope.
  */
 export default function ProjectNotificationsTab({
-    project,
+    project = null,
     notificationSettingsData = { sections: [], total_count: 0, enabled_count: 0, seeded_from_db: true },
     canManage = true,
+    saveUrl = null,
+    extraPayload = null,
+    reloadOnly = ["notificationSettingsData"],
+    scopeTitle = null,
+    scopeDescription = null,
 }) {
     const sections = notificationSettingsData?.sections || [];
 
@@ -165,10 +181,21 @@ export default function ProjectNotificationsTab({
 
     const handleSave = async () => {
         if (!canManage || isSaving) return;
+        const targetUrl = saveUrl || (project?.id ? safeNotificationsUpdateUrl(project.id) : null);
+        if (!targetUrl) {
+            toast.error("No target endpoint configured for saving notification settings.");
+            return;
+        }
+
         setIsSaving(true);
 
         try {
-            const response = await fetch(safeNotificationsUpdateUrl(project.id), {
+            const requestBody = {
+                ...(extraPayload || {}),
+                settings: settingsMap,
+            };
+
+            const response = await fetch(targetUrl, {
                 method: "PUT",
                 credentials: "same-origin",
                 headers: {
@@ -176,19 +203,23 @@ export default function ProjectNotificationsTab({
                     "Content-Type": "application/json",
                     "X-CSRF-TOKEN": getCsrfToken(),
                 },
-                body: JSON.stringify({ settings: settingsMap }),
+                body: JSON.stringify(requestBody),
             });
 
             const payload = await response.json().catch(() => ({}));
             if (response.ok && payload?.success !== false) {
                 setSavedMap({ ...settingsMap });
-                toast.success(payload?.message || "Project notification settings saved.");
-                router.reload({ only: ["notificationSettingsData"], preserveScroll: true });
+                toast.success(payload?.message || "Notification settings saved.");
+                if (Array.isArray(reloadOnly) && reloadOnly.length > 0) {
+                    router.reload({ only: reloadOnly, preserveScroll: true });
+                } else {
+                    router.reload({ preserveScroll: true });
+                }
             } else {
                 toast.error(payload?.message || "Failed to save notification settings.");
             }
         } catch {
-            toast.error("Network error while saving project notification settings.");
+            toast.error("Network error while saving notification settings.");
         } finally {
             setIsSaving(false);
         }
@@ -206,11 +237,20 @@ export default function ProjectNotificationsTab({
                             </span>
                             <div>
                                 <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                                    Project Notification Controls
+                                    {scopeTitle || "Project Notification Controls"}
                                 </h2>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    All notifications are enabled by default. Uncheck any notification and save to stop it from firing for{" "}
-                                    <span className="font-semibold text-slate-700 dark:text-slate-200">{project.name}</span>.
+                                    {scopeDescription ? (
+                                        scopeDescription
+                                    ) : (
+                                        <>
+                                            All notifications are enabled by default. Uncheck any notification and save to stop it from firing for{" "}
+                                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                                {project?.name || "this project"}
+                                            </span>
+                                            .
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         </div>

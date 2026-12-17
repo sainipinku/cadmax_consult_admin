@@ -258,6 +258,7 @@ jobs:
             php artisan db:seed --class=FuelPermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=AttendancePermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=DrawingApprovalAssignPermissionSeeder --force --no-interaction || true
+            php artisan db:seed --class=NotificationPermissionSeeder --force --no-interaction
             php artisan db:seed --class=NotificationEventSeeder --force --no-interaction
 
             # 7. Optimize & cache config, routes, views

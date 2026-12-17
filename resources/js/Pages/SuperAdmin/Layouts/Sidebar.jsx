@@ -19,7 +19,16 @@ import {
     FaHistory,
     FaCalendarCheck,
     FaGasPump,
+    FaBell,
 } from "react-icons/fa";
+
+const safeSuperRoute = (routeName, fallback = "#") => {
+    try {
+        return route(routeName);
+    } catch {
+        return fallback;
+    }
+};
 
 const navigation = [
     {
@@ -38,6 +47,13 @@ const navigation = [
                 href: route("super.audit_logs.index"),
                 active: ["super.audit_logs.*"],
                 icon: FaHistory,
+            },
+            {
+                label: "Notifications",
+                permissions: ["notification.manage", "notification.view"],
+                href: safeSuperRoute("super.notifications.settings.index", "/super/notification-controls"),
+                active: ["super.notifications.settings.*", "admin.notifications.settings.*"],
+                icon: FaBell,
             },
             {
                 label: "Location Tracking",

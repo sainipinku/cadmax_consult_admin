@@ -20,6 +20,7 @@ import {
     FaHistory,
     FaCalendarCheck,
     FaGasPump,
+    FaBell,
 } from "react-icons/fa";
 
 const safeRoute = (routeName, fallback = "#") => {
@@ -47,6 +48,17 @@ const navigation = [
                 getHref: () => safeRoute("admin.audit_logs.index", "#"),
                 active: ["admin.audit_logs.*"],
                 icon: FaHistory,
+            },
+            {
+                label: "Notifications",
+                permissions: ["notification.manage", "notification.view"],
+                getHref: () =>
+                    safeRoute(
+                        "admin.notifications.settings.index",
+                        safeRoute("super.notifications.settings.index", "/admin/notification-controls")
+                    ),
+                active: ["admin.notifications.settings.*", "super.notifications.settings.*"],
+                icon: FaBell,
             },
             {
                 label: "Admin & Super Admins",

@@ -400,6 +400,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
     const canTransferTask = hasPerm("execution.edit");
     const canEditScopeOfWork = !isDraftPersonUser && (isAdminUser || hasPerm(["project.edit", "project.manage"]));
+    const canManageNotifications = !isDraftPersonUser && (isAdminUser || hasPerm(["notification.manage", "project.edit", "project.manage"]));
     const [showScopeModal, setShowScopeModal] = useState(false);
     const scopeOfWorkForm = useForm({
         scope_of_work: project.scope_of_work || "",
@@ -1266,7 +1267,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 <ProjectNotificationsTab
                     project={project}
                     notificationSettingsData={notificationSettingsData}
-                    canManage={canEditScopeOfWork}
+                    canManage={canManageNotifications}
                 />
             ) : null}
 

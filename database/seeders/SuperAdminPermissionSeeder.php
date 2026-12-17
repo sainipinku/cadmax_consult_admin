@@ -22,6 +22,8 @@ class SuperAdminPermissionSeeder extends Seeder
             ['name' => 'View ERP Dashboard', 'slug' => 'dashboard.view', 'module' => 'Overview', 'description' => 'View ERP Dashboard analytics and summary widgets'],
             ['name' => 'Export ERP Analytics', 'slug' => 'dashboard.export', 'module' => 'Overview', 'description' => 'Export dashboard metrics and system reports'],
             ['name' => 'View Activity & Audit Logs', 'slug' => 'audit_log.view', 'module' => 'Overview', 'description' => 'View system activity trail and audit logs'],
+            ['name' => 'View Notification Settings', 'slug' => 'notification.view', 'module' => 'Overview', 'description' => 'View dynamic notification controls across all projects and project tabs'],
+            ['name' => 'Manage Notification Settings', 'slug' => 'notification.manage', 'module' => 'Overview', 'description' => 'Enable or disable dynamic notifications for all projects or individual projects'],
             ['name' => 'View Super Admins & Admins', 'slug' => 'super_admin.view', 'module' => 'Overview', 'description' => 'View Super Admin and Admin account listing'],
             ['name' => 'Manage Super Admins & Admins', 'slug' => 'super_admin.manage', 'module' => 'Overview', 'description' => 'Full management access for Super Admin and Admin accounts'],
             ['name' => 'Create Admin Account', 'slug' => 'super_admin.create', 'module' => 'Overview', 'description' => 'Create new Super Admin or Admin account'],
