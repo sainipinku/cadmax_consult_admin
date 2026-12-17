@@ -81,11 +81,6 @@ Route::prefix('super')->name('super.')->group(function () {
         // Central System & Project Audit Logs
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
 
-        // Notification System Rules, Geofencing, App Updates & Delivery Logs
-        Route::get('/notification-settings', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'index'])->name('notification_settings.index');
-        Route::put('/notification-settings/rules', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'updateRules'])->name('notification_settings.update_rules');
-        Route::post('/notification-settings/app-version', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'broadcastAppUpdate'])->name('notification_settings.broadcast_app_update');
-
         // Resume Builder routes
         Route::get('/resumes', [SuperResumeController::class, 'index'])->name('resumes.index');
         Route::get('/resumes/create', [SuperResumeController::class, 'create'])->name('resumes.create');
@@ -389,6 +384,9 @@ Route::prefix('super/construction')
         Route::get('/projects/{project}', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'show'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.show');
+        Route::put('/projects/{project}/notifications', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'updateNotifications'])
+            ->middleware('construction.permission:project.edit,project.manage')
+            ->name('projects.notifications.update');
 
         Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
         Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');

@@ -25,6 +25,7 @@ import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySub
 import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, GsapLoadingBanner, TeamMemberAvatar } from "@/Pages/Construction/Components/AssignedTeamCard";
 import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
 import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
+import ProjectNotificationsTab from "./Components/ProjectNotificationsTab";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -290,7 +291,31 @@ const taskMatchesRole = (task, targetRoleKey, { members = [], projectTeamMembers
     return false;
 };
 
-export default function ProjectShow({ project, members, roles, activityLog, workflowSummary, companyApprovalAdmins = [], canAssignApprovalAdmin = false }) {
+export default function ProjectShow({ project, members, roles, activityLog, workflowSummary, companyApprovalAdmins = [], canAssignApprovalAdmin = false, notificationSettingsData = null }) {
+    const [activeProjectTab, setActiveProjectTab] = useState(() => {
+        if (typeof window !== "undefined") {
+            const tab = new URLSearchParams(window.location.search).get("tab");
+            if (tab === "notifications") return "notifications";
+        }
+        return "overview";
+    });
+
+    const handleProjectTabChange = (nextTab) => {
+        setActiveProjectTab(nextTab);
+        if (typeof window !== "undefined") {
+            try {
+                const url = new URL(window.location.href);
+                if (nextTab === "notifications") {
+                    url.searchParams.set("tab", "notifications");
+                } else {
+                    url.searchParams.delete("tab");
+                }
+                window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+            } catch {
+                // ignore history errors
+            }
+        }
+    };
     const pageProps = usePage().props;
     const { auth } = pageProps;
     const currentUser = auth?.user;
@@ -1198,6 +1223,56 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="super">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
 
+            {/* SuperAdmin Project View Tabs (Overview | Notifications) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => handleProjectTabChange("overview")}
+                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+                            activeProjectTab === "overview"
+                                ? "bg-slate-900 text-white shadow-xs dark:bg-emerald-600"
+                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}
+                    >
+                        <span>Project Overview</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleProjectTabChange("notifications")}
+                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+                            activeProjectTab === "notifications"
+                                ? "bg-slate-900 text-white shadow-xs dark:bg-emerald-600"
+                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}
+                    >
+                        <span>Notifications</span>
+                        {notificationSettingsData ? (
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    activeProjectTab === "notifications"
+                                        ? "bg-white/20 text-white"
+                                        : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800"
+                                }`}
+                            >
+                                {notificationSettingsData.enabled_count}/{notificationSettingsData.total_count}
+                            </span>
+                        ) : null}
+                    </button>
+                </div>
+            </div>
+
+            {activeProjectTab === "notifications" ? (
+                <ProjectNotificationsTab
+                    project={project}
+                    notificationSettingsData={notificationSettingsData}
+                    canManage={canEditScopeOfWork}
+                />
+            ) : null}
+
+            {activeProjectTab === "overview" && (
+                <>
+
             {/* Role-Specific Drafter Banner */}
             {isDraftPersonUser && (
                 <div className="rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/70 p-6 shadow-xl shadow-emerald-950/20 backdrop-blur-md dark:border-emerald-800/60">
@@ -2015,6 +2090,8 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
             {/* Project Activity Log - Placed at Bottom */}
             <ProjectActivityLog activityLog={activityLog} />
+                </>
+            )}
 
             {canEditTask && editingTask ? (
                 <Modal show={true} onClose={() => setEditingTask(null)}>

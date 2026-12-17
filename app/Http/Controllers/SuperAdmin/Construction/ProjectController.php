@@ -464,6 +464,7 @@ class ProjectController extends Controller
                 'roles' => $roles,
                 'companyApprovalAdmins' => $cadApprovalAssignment->getCompanyAdminApprovers($project),
                 'canAssignApprovalAdmin' => $cadApprovalAssignment->canManageApprovalAssignment($cadActor, $project),
+                'notificationSettingsData' => app(\App\Services\Notifications\ProjectNotificationSettingService::class)->getProjectMatrix($project),
                 'activityLog' => ConstructionActivityLog::with('actor')
                     ->where('project_id', $project->id)
                     ->latest('created_at')
@@ -682,6 +683,53 @@ class ProjectController extends Controller
         );
 
         return back()->with('success', 'Scope of work updated successfully.');
+    }
+
+    public function updateNotifications(
+        Project $project,
+        Request $request,
+        ConstructionActivityService $activityService,
+        \App\Services\Notifications\ProjectNotificationSettingService $notificationSettingService
+    ) {
+        $actor = $this->constructionActor();
+        $this->ensureProjectAccess($project, $actor);
+        abort_if($this->isActingInNonAdminRole($actor), 403, 'Unauthorized.');
+
+        $validated = $request->validate([
+            'settings' => ['required', 'array'],
+            'settings.*' => ['required', 'boolean'],
+        ]);
+
+        $updatedMatrix = $notificationSettingService->syncProjectSettings(
+            $project,
+            $validated['settings'],
+            $actor
+        );
+
+        $activityService->log(
+            module: 'project',
+            action: 'updated_notification_settings',
+            actor: $actor,
+            reference: $project,
+            companyId: $project->company_id,
+            projectId: $project->id,
+            meta: [
+                'project_code' => $project->project_code,
+                'enabled_count' => $updatedMatrix['enabled_count'] ?? 0,
+                'total_count' => $updatedMatrix['total_count'] ?? 0,
+            ],
+            request: $request
+        );
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Project notification settings updated.',
+                'notificationSettingsData' => $updatedMatrix,
+            ]);
+        }
+
+        return back()->with('success', 'Project notification settings updated.');
     }
 
     public function storeBudget(

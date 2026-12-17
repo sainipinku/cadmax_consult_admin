@@ -149,10 +149,31 @@ class Step10WebControllersAndCatalogCompletenessTest extends TestCase
             '2026_12_15_000003_create_member_notification_preferences_table.php',
             '2026_12_15_000004_create_notification_dispatch_logs_and_cooldowns_tables.php',
             '2026_12_15_000005_add_notification_domain_support_tables.php',
+            '2026_12_17_000001_create_notification_events_and_project_settings_tables.php',
         ] as $migrationFile) {
             $migration = require database_path('migrations/' . $migrationFile);
             $migration->up();
         }
+
+        Schema::create('construction_activity_logs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('company_id')->nullable();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->string('actor_type')->nullable();
+            $table->unsignedBigInteger('actor_id')->nullable();
+            $table->string('module');
+            $table->string('action');
+            $table->string('reference_type')->nullable();
+            $table->unsignedBigInteger('reference_id')->nullable();
+            $table->unsignedBigInteger('employee_id')->nullable();
+            $table->string('channel')->nullable();
+            $table->string('reference_code')->nullable();
+            $table->text('description')->nullable();
+            $table->json('meta')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->timestamp('created_at')->useCurrent();
+        });
     }
 
     public function test_catalog_every_event_has_valid_section_category_priority_and_copy(): void
@@ -206,29 +227,39 @@ class Step10WebControllersAndCatalogCompletenessTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true);
 
-        // SuperAdmin Web rules save & app update broadcast
+        // Old SuperAdmin Notification Rules UI routes were removed
         $this->actingAs($sa, 'superadmin')
-            ->putJson('/super/notification-settings/rules', [
-                'project_id' => $project->id,
-                'geofence_radius_meters' => 450,
-                'daily_report_cutoff_time' => '18:15',
+            ->get('/super/notification-settings')
+            ->assertNotFound();
+
+        // SuperAdmin Project Notifications Tab update endpoint
+        (new \Database\Seeders\NotificationEventSeeder())->run();
+
+        $this->actingAs($sa, 'superadmin')
+            ->putJson(route('super.construction.projects.notifications.update', $project), [
+                'settings' => [
+                    'task_started' => false,
+                    'project_assigned' => true,
+                ],
             ])
             ->assertOk()
-            ->assertJsonPath('effective.geofence_radius_meters', 450);
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('notificationSettingsData.disabled_count', 1);
 
-        $this->assertSame(450, $project->fresh()->geofence_radius_meters);
-        $this->assertDatabaseHas('notification_rules', [
+        $this->assertDatabaseHas('project_notification_settings', [
             'project_id' => $project->id,
-            'geofence_radius_meters' => 450,
+            'event_key' => 'task_started',
+            'is_enabled' => 0,
         ]);
 
-        $this->actingAs($sa, 'superadmin')
-            ->postJson('/super/notification-settings/app-version', [
+        // API App update broadcast continues working
+        $this->actingAs($sa, 'sanctum')
+            ->postJson('/api/construction/app-versions/broadcast', [
                 'platform' => 'android',
                 'version_code' => '300',
                 'version_name' => '3.0.0',
             ])
-            ->assertOk()
+            ->assertCreated()
             ->assertJsonPath('notified_users', 1);
 
         $this->assertSame(1, NotificationAppVersion::count());

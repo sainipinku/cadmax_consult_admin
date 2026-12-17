@@ -351,4 +351,9 @@ class Project extends Model
     {
         return $this->belongsTo(ConstructionDocument::class, 'accounts_proof_document_id');
     }
+
+    public function notificationSettings(): HasMany
+    {
+        return $this->hasMany(ProjectNotificationSetting::class, 'project_id');
+    }
 }

@@ -9,10 +9,12 @@ use App\Models\Notification;
 use App\Models\NotificationCooldown;
 use App\Models\NotificationDispatchLog;
 use App\Models\SuperAdmin;
+use App\Models\Task;
 use App\Support\NotificationEventCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -31,6 +33,7 @@ class NotificationDispatcherService
     public function __construct(
         private readonly NotificationRuleService $ruleService,
         private readonly NotificationPreferenceService $preferenceService,
+        private readonly ?ProjectNotificationSettingService $projectSettingService = null,
     ) {
     }
 
@@ -68,6 +71,18 @@ class NotificationDispatcherService
         $projectId = isset($context['project_id']) ? (int) $context['project_id'] : null;
         $companyId = isset($context['company_id']) ? (int) $context['company_id'] : null;
         $taskId = isset($context['task_id']) ? (int) $context['task_id'] : null;
+
+        if (($projectId === null || $projectId <= 0) && $taskId !== null && Schema::hasTable('tasks')) {
+            $resolvedTaskProjectId = Task::query()->whereKey($taskId)->value('project_id');
+            if ($resolvedTaskProjectId) {
+                $projectId = (int) $resolvedTaskProjectId;
+            }
+        }
+
+        $settingService = $this->projectSettingService ?? app(ProjectNotificationSettingService::class);
+        if (! $settingService->isEnabledForProject($projectId, $eventKey)) {
+            return collect();
+        }
 
         $rules = $this->ruleService->resolveEffective($companyId, $projectId);
         $cooldownMinutes = array_key_exists('cooldown_minutes', $options)
