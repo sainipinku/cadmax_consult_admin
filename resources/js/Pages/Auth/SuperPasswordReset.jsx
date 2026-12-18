@@ -29,7 +29,7 @@ export default function SuperPasswordReset({ token, user }) {
 
 
                 {/* Password Reset Form */}
-                <div className="bg-white dark:bg-gray-800 shadow-md rounded-lg p-6">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm rounded-2xl p-6">
                     <div className="flex justify-center">
                     <UserProfileRounded
                         user={user}
@@ -110,7 +110,7 @@ export default function SuperPasswordReset({ token, user }) {
 
                         <div className="mt-6">
                             <PrimaryButton
-                                className="w-full justify-center"
+                                className="w-full justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 py-3 font-semibold shadow-sm"
                                 disabled={processing}
                             >
                                 {processing

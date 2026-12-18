@@ -90,12 +90,12 @@ export default function Dashboard({
     return (
         <AuthenticatedLayout>
             <Head title="Task Dashboard" />
-            <div className="min-h-screen bg-gray-100 dark:bg-[#0a0e25] text-gray-900 dark:text-white">
+            <div className="min-h-screen bg-[#F6F7FA] dark:bg-slate-950 text-slate-900 dark:text-white">
                 <div className="pt-20 pb-8 px-4 sm:px-6 lg:px-8">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
                         <a href={route("member.task.dashboard")}>
                             {" "}
-                            <div className="bg-white dark:bg-[#131836] rounded-lg p-6 shadow-sm transition-all hover:shadow-md">
+                            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm transition-all hover:border-emerald-300 hover:shadow-md">
                                 <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                     Total Tasks
                                 </h3>
@@ -113,7 +113,7 @@ export default function Dashboard({
                             </div>
                         </a>
                         <a href={route("member.task.tasklist")}>
-                            <div className="bg-white dark:bg-[#131836] rounded-lg p-6 shadow-sm transition-all hover:shadow-md">
+                            <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm transition-all hover:border-emerald-300 hover:shadow-md">
                                 <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                     Pending Tasks Instances
                                 </h3>
@@ -130,7 +130,7 @@ export default function Dashboard({
                                 </p>
                             </div>
                         </a>
-                        <div className="bg-white dark:bg-[#131836] rounded-lg p-6 shadow-sm transition-all hover:shadow-md">
+                        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm transition-all hover:border-emerald-300 hover:shadow-md">
                             <h3 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                                 Completed Tasks Instances
                             </h3>
@@ -147,7 +147,7 @@ export default function Dashboard({
                             </p>
                         </div>
                     </div>
-                    <div className="flex items-center space-x-4 mb-6 p-4 bg-white dark:bg-[#131836] rounded-lg shadow-sm">
+                    <div className="flex items-center space-x-4 mb-6 p-4 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm">
                         <div className="text-sm font-medium text-gray-700 dark:text-gray-300">
                             Filters:
                         </div>
@@ -203,7 +203,7 @@ export default function Dashboard({
                         )}
                     </div>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-                        <div className="bg-white dark:bg-[#131836] rounded-lg p-6 shadow-sm">
+                        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
                             <h3 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
                                 Tasks Instances Overview
                             </h3>
@@ -251,7 +251,7 @@ export default function Dashboard({
                         {isAdmin &&
                             stats.tasksByDepartment &&
                             stats.tasksByDepartment.length > 0 && (
-                                <div className="bg-white dark:bg-[#131836] rounded-lg p-6 shadow-sm">
+                                <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
                                     <h3 className="text-lg font-semibold mb-4 text-gray-900 dark:text-white">
                                         Tasks by Department
                                     </h3>
@@ -364,7 +364,7 @@ export default function Dashboard({
                             )}
                     </div>
                                         <DoerCalendar  />
-                    <div className="bg-white dark:bg-[#131836] rounded-lg shadow-sm overflow-hidden">
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
                         <div className="px-6 py-4 border-b border-gray-200 dark:border-gray-700">
                             <h3 className="text-lg font-semibold text-gray-900 dark:text-white">
                                 Recent Tasks/Instances
@@ -399,7 +399,7 @@ export default function Dashboard({
                                         </th>
                                     </tr>
                                 </thead>
-                                <tbody className="bg-white dark:bg-[#131836] divide-y divide-gray-200 dark:divide-gray-700">
+                                <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
                                     {recentTasks.map((task) => (
                                         <tr
                                             key={task.id}

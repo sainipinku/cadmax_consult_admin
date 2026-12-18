@@ -1,9 +1,30 @@
+import { Link } from "@inertiajs/react";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import WorkflowTracker from "@/Pages/Construction/Components/WorkflowTracker";
+import {
+    FaArrowLeft,
+    FaUsers,
+    FaTasks,
+    FaFileAlt,
+    FaCalendarCheck,
+    FaRupeeSign,
+    FaHardHat,
+} from "react-icons/fa";
+
+function formatBudgetValue(budget) {
+    const raw = budget?.approved_amount ?? budget?.estimated_amount;
+    if (raw === null || raw === undefined || raw === "") return "-";
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return String(raw);
+    if (num >= 10000000) return "₹" + (num / 10000000).toFixed(2) + " Cr";
+    if (num >= 100000) return "₹" + (num / 100000).toFixed(2) + " L";
+    if (num >= 1000) return "₹" + (num / 1000).toFixed(1) + "K";
+    return "₹" + num.toFixed(0);
+}
 
 export default function ProjectShow({ project, activityLog }) {
     return (
@@ -12,14 +33,38 @@ export default function ProjectShow({ project, activityLog }) {
             description={`${project.project_code} • ${project.company?.name || "-"}`}
             variant="member"
         >
+            <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge value={project.status} />
+                    <StatusBadge value={project.current_stage} />
+                    <StatusBadge value={project.priority} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                        href={route("member.construction.projects.index")}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                        <FaArrowLeft size={12} className="text-emerald-600 dark:text-emerald-400" />
+                        Assigned Projects
+                    </Link>
+                    <Link
+                        href={route("member.construction.execution.index")}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500"
+                    >
+                        <FaHardHat size={13} />
+                        Site Execution
+                    </Link>
+                </div>
+            </div>
+
             <WorkflowTracker currentStage={project.current_stage} />
 
             <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-5">
-                <StatCard label="Team Members" value={project.team_members?.length || 0} />
-                <StatCard label="Execution Tasks" value={project.execution_tasks?.length || 0} />
-                <StatCard label="DPR Records" value={project.daily_progress_reports?.length || 0} />
-                <StatCard label="Attendance Records" value={project.attendance_records?.length || 0} />
-                <StatCard label="Budget" value={project.latest_budget?.approved_amount || project.latest_budget?.estimated_amount || "-"} />
+                <StatCard label="Team Members" value={project.team_members?.length || 0} hint="Assigned project crew" icon={FaUsers} color="teal" />
+                <StatCard label="Execution Tasks" value={project.execution_tasks?.length || 0} hint="Active scope tasks" icon={FaTasks} color="emerald" />
+                <StatCard label="DPR Records" value={project.daily_progress_reports?.length || 0} hint="Submitted field reports" icon={FaFileAlt} color="sky" />
+                <StatCard label="Attendance Records" value={project.attendance_records?.length || 0} hint="GPS attendance entries" icon={FaCalendarCheck} color="amber" />
+                <StatCard label="Budget" value={formatBudgetValue(project.latest_budget)} hint="Approved / estimated" icon={FaRupeeSign} color="slate" />
             </div>
 
             <div className="grid gap-6 xl:grid-cols-[1.4fr,1fr]">

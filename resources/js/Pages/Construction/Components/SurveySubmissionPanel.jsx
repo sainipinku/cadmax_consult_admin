@@ -30,7 +30,7 @@ export default function SurveySubmissionPanel({
             {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="flex items-center gap-2.5">
-                    <span className="p-2 rounded-xl bg-sky-600 text-white shadow-sm">
+                    <span className="p-2 rounded-xl bg-emerald-600 text-white shadow-sm">
                         <FaLocationDot size={18} />
                     </span>
                     <div>
@@ -51,8 +51,8 @@ export default function SurveySubmissionPanel({
             </div>
 
             {/* Strict Audit Notice */}
-            <div className="rounded-xl border border-sky-200/80 bg-sky-50/50 p-3.5 dark:border-sky-900/60 dark:bg-sky-950/20">
-                <p className="text-xs text-sky-800 dark:text-sky-300 font-medium">
+            <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                <p className="text-xs text-emerald-800 dark:text-emerald-300 font-medium">
                     🔒 <strong>Strict Audit Policy:</strong> Survey Team members cannot edit Draft files or Accounts/Payment data.
                 </p>
             </div>
@@ -82,13 +82,13 @@ export default function SurveySubmissionPanel({
             {/* Upload & Submission Form */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 space-y-4">
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <FaLocationDot className="text-sky-600" /> Final Survey Submission
+                    <FaLocationDot className="text-emerald-600" /> Final Survey Submission
                 </h4>
 
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-3">
                         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/50">
-                            <FaImage className="mx-auto text-sky-500 mb-1" size={20} />
+                            <FaImage className="mx-auto text-emerald-500 mb-1" size={20} />
                             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Site Photos</span>
                             <span className="text-[10px] text-slate-400">Captured on-site</span>
                         </div>
@@ -117,7 +117,7 @@ export default function SurveySubmissionPanel({
                             value={form.data.remarks}
                             onChange={(e) => form.setData("remarks", e.target.value)}
                             placeholder="Enter site survey completion notes, benchmark reference details, remarks..."
-                            className="w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-sky-500 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white disabled:bg-slate-100"
+                            className="w-full rounded-xl border border-slate-300 p-2.5 text-xs focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white disabled:bg-slate-100"
                         />
                     </div>
 
@@ -125,7 +125,7 @@ export default function SurveySubmissionPanel({
                         <button
                             type="submit"
                             disabled={!isSurveyRole || isLocked || form.processing}
-                            className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 text-xs font-bold text-white shadow-md hover:bg-sky-700 disabled:opacity-50"
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
                         >
                             <FaPaperPlane size={13} /> Submit Final Survey to Draft Team
                         </button>

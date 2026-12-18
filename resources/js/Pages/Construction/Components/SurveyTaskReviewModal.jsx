@@ -58,7 +58,7 @@ export default function SurveyTaskReviewModal({ project, task, draftsmen, routeN
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-600"
+                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:from-emerald-500 hover:to-teal-500"
             >
                 Review Submission
             </button>
@@ -136,7 +136,7 @@ export default function SurveyTaskReviewModal({ project, task, draftsmen, routeN
                                     <ul className="mt-1 list-inside list-disc">
                                         {files.map((file, index) => (
                                             <li key={`${category}-${index}`}>
-                                                <a className="text-sky-700 underline dark:text-sky-300" href={file.url} target="_blank" rel="noreferrer">
+                                                <a className="text-emerald-600 underline dark:text-emerald-400" href={file.url} target="_blank" rel="noreferrer">
                                                     {file.name || file.file_name || "Open attachment"}
                                                 </a>
                                             </li>

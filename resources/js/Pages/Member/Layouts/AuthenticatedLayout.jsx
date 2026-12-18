@@ -235,10 +235,17 @@ export default function AuthenticatedLayout({ header, children }) {
                                                 onClick={(e) => e.stopPropagation()}
                                             >
                                                 <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-slate-800 dark:to-slate-800">
-                                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                                        {user?.auth?.user?.name || "Site Member"}
-                                                    </p>
-                                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                                            {user?.auth?.user?.name || "Site Member"}
+                                                        </p>
+                                                        {(user?.active_role?.name || auth?.active_role?.name) ? (
+                                                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                                                {user?.active_role?.name || auth?.active_role?.name}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                                                         {user?.auth?.user?.email || user?.auth?.email || "member@cadmax.in"}
                                                     </p>
                                                 </div>
