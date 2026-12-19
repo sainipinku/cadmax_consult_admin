@@ -1051,6 +1051,33 @@ Route::prefix('member')->middleware(['member'])->group(function () {
             Route::get('/projects/{project}', [App\Http\Controllers\Member\ConstructionController::class, 'showProject'])
                 ->middleware('construction.permission:dashboard.view,execution_task.manage,dpr.manage,attendance.manage,drafting.manage,project.view')
                 ->name('projects.show');
+            Route::post('/projects/{project}/tasks/{taskId}/status', [App\Http\Controllers\Member\ConstructionController::class, 'updateProjectTaskStatus'])
+                ->middleware('construction.permission:execution.task.update,execution_task.manage,execution.edit,execution.manage,survey.submit,survey.create,survey_plan.manage,drafting.manage')
+                ->name('projects.tasks.status');
+            Route::put('/projects/{project}/tasks/{taskId}', [App\Http\Controllers\Member\ConstructionController::class, 'updateProjectTask'])
+                ->middleware('construction.permission:execution.edit,execution.task.update,execution_task.manage,execution.manage')
+                ->name('projects.tasks.update');
+            Route::delete('/projects/{project}/tasks/{taskId}', [App\Http\Controllers\Member\ConstructionController::class, 'destroyProjectTask'])
+                ->middleware('construction.permission:execution.delete,execution.manage')
+                ->name('projects.tasks.destroy');
+            Route::post('/projects/{project}/tasks/{taskId}/transfer', [App\Http\Controllers\Member\ConstructionController::class, 'transferProjectTask'])
+                ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
+                ->name('projects.tasks.transfer');
+            Route::post('/projects/{project}/checklists', [App\Http\Controllers\Member\ConstructionController::class, 'storeChecklistItem'])
+                ->middleware('construction.permission:execution.create,execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit')
+                ->name('projects.checklists.store');
+            Route::put('/projects/{project}/checklists/{checklist}', [App\Http\Controllers\Member\ConstructionController::class, 'updateChecklistItem'])
+                ->middleware('construction.permission:execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit')
+                ->name('projects.checklists.update');
+            Route::patch('/projects/{project}/checklists/{checklist}/toggle', [App\Http\Controllers\Member\ConstructionController::class, 'toggleChecklistItem'])
+                ->middleware('construction.permission:execution.create,execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit,drafting.manage')
+                ->name('projects.checklists.toggle');
+            Route::delete('/projects/{project}/checklists/{checklist}', [App\Http\Controllers\Member\ConstructionController::class, 'destroyChecklistItem'])
+                ->middleware('construction.permission:execution.delete,execution.edit,execution_task.manage,execution.manage')
+                ->name('projects.checklists.destroy');
+            Route::patch('/projects/{project}/scope-of-work', [App\Http\Controllers\Member\ConstructionController::class, 'updateScopeOfWork'])
+                ->middleware('construction.permission:project.edit,project.manage')
+                ->name('projects.scope-of-work.update');
 
             Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
             Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');

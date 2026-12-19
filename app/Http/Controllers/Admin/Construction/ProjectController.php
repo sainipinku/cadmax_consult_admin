@@ -121,13 +121,24 @@ class ProjectController extends Controller
         $cadApprovalAssignment = app(\App\Services\Construction\CadApprovalAssignmentService::class);
         $cadActor = $this->constructionActor();
 
+        $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
+        $isRestrictedMemberActor = $activeRoleSlug !== ''
+            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin'], true);
+
+        $activityQuery = ConstructionActivityLog::with('actor')
+            ->where('project_id', $project->id);
+        if ($isRestrictedMemberActor && $actor) {
+            $activityQuery
+                ->where('actor_id', $actor->getKey())
+                ->whereIn('actor_type', array_values(array_unique([$actor->getMorphClass(), Member::class])));
+        }
+
         return Inertia::render('Admin/Construction/Projects/Show', [
             'project' => $project,
             'companyDraftsmen' => $companyDraftsmen,
             'companyApprovalAdmins' => $cadApprovalAssignment->getCompanyAdminApprovers($project),
             'canAssignApprovalAdmin' => $cadApprovalAssignment->canManageApprovalAssignment($cadActor, $project),
-            'activityLog' => ConstructionActivityLog::with('actor')
-                ->where('project_id', $project->id)
+            'activityLog' => $activityQuery
                 ->latest('created_at')
                 ->take(15)
                 ->get(),

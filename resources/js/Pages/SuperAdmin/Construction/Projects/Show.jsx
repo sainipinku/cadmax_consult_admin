@@ -376,6 +376,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     );
 
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
+    const showBillingAndHandover = (isRootSuperAdmin || isAdminUser) && !isEmployeeView && !isRestrictedRole;
 
     const canAddTeamMember = hasPerm(["project_team.create", "project_team.manage"]);
     const canViewTeam = hasPerm(["project_team.view", "project_team.manage", "project.view", "project.manage"]);
@@ -1325,7 +1326,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 </div>
             ) : (
                 <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 items-stretch">
-                    <StatCard compact label="Budget Versions" value={metrics.budgets} />
+                    {showBillingAndHandover && <StatCard compact label="Budget Versions" value={metrics.budgets} />}
                     <StatCard compact label="Team Members" value={metrics.teamMembers} />
                     <StatCard compact label="Survey Plans" value={metrics.surveyPlans} />
                     <StatCard compact label="Survey Submissions" value={metrics.submissions} />
@@ -1335,8 +1336,8 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     <StatCard compact label="Daily Progress" value={metrics.dailyProgressReports} />
                     <StatCard compact label="Attendance" value={metrics.attendanceRecords} />
                     <StatCard compact label="Material Stock" value={metrics.materialStocks} />
-                    <StatCard compact label="Invoices" value={metrics.clientInvoices} />
-                    <StatCard compact label="Handovers" value={metrics.handovers} />
+                    {showBillingAndHandover && <StatCard compact label="Invoices" value={metrics.clientInvoices} />}
+                    {showBillingAndHandover && <StatCard compact label="Handovers" value={metrics.handovers} />}
                 </div>
             )}
 
@@ -1499,7 +1500,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             </div>
 
             {/* Team Assignment (Admin Only) & Assigned Team */}
-            {canAddTeamMember ? (
+            {(canAddTeamMember && !isEmployeeView && !isRestrictedRole) ? (
                 <div className="grid gap-6 xl:grid-cols-2 items-start">
                     <SectionCard title="Team Assignment" description="Assign project admin, surveyor, draft person, and review roles to project members.">
                         <form
@@ -2042,7 +2043,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 />
             </div>
 
-            <div className="grid gap-6 xl:grid-cols-3">
+            <div className={`grid gap-6 ${showBillingAndHandover ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}>
                 <SectionCard title="Daily Progress & Attendance" description="Submissions, attendance and materials snapshot.">
                     <div className="space-y-3">
                         <SnapshotRow
@@ -2074,19 +2075,21 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         <SnapshotRow label="Material Receipts" value={project.material_receipts?.length || 0} />
                     </div>
                 </SectionCard>
-                <SectionCard title="Billing & Handover" description="Billed amounts and handover milestones.">
-                    <div className="space-y-3">
-                        <SnapshotRow label="Invoices Raised" value={project.client_invoices?.length || 0} />
-                        <SnapshotRow label="Payments Received" value={project.client_payments?.length || 0} />
-                        <SnapshotRow label="Handovers" value={project.handovers?.length || 0} />
-                        <SnapshotRow
-                            label="Handover Items"
-                            value={
-                                (project.handovers || []).reduce((acc, handover) => acc + (handover.items?.length || 0), 0)
-                            }
-                        />
-                    </div>
-                </SectionCard>
+                {showBillingAndHandover && (
+                    <SectionCard title="Billing & Handover" description="Billed amounts and handover milestones.">
+                        <div className="space-y-3">
+                            <SnapshotRow label="Invoices Raised" value={project.client_invoices?.length || 0} />
+                            <SnapshotRow label="Payments Received" value={project.client_payments?.length || 0} />
+                            <SnapshotRow label="Handovers" value={project.handovers?.length || 0} />
+                            <SnapshotRow
+                                label="Handover Items"
+                                value={
+                                    (project.handovers || []).reduce((acc, handover) => acc + (handover.items?.length || 0), 0)
+                                }
+                            />
+                        </div>
+                    </SectionCard>
+                )}
             </div>
 
             {/* Project Activity Log - Placed at Bottom */}
