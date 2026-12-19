@@ -47,7 +47,13 @@ function formatDateForInput(value) {
     return normalizeDateForInput(value);
 }
 
-export default function ProjectsIndex({ projects, companies, clients, user_company_id }) {
+export default function ProjectsIndex({
+    projects = [],
+    companies = [],
+    clients = [],
+    user_company_id = null,
+    variant = "super",
+}) {
     const pageProps = usePage().props;
     const { auth } = pageProps;
     const isImpersonating = Boolean(pageProps.is_impersonating || auth?.is_impersonating);
@@ -59,8 +65,9 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
     const isProjectAdmin = activeRoleSlug === "project_admin";
     const isRestrictedRole = Boolean(
-        activeRoleSlug && 
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        variant !== "super" ||
+        (activeRoleSlug &&
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug))
     );
 
     const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
@@ -91,7 +98,10 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
     const isCompanyLocked = Boolean(effectiveCompanyId);
 
     const isRootSuperAdmin = isProjectOwner || isSuperAdmin;
-    const userPermissions = auth?.permissions || auth?.construction_permissions || pageProps?.permissions || [];
+    const userPermissions =
+        variant === "member"
+            ? pageProps?.permissions ?? auth?.permissions ?? auth?.construction_permissions ?? []
+            : auth?.permissions ?? auth?.construction_permissions ?? pageProps?.permissions ?? [];
     const hasPerm = (target) => {
         if (isProjectOwner || isSuperAdmin) return true;
         if (!target) return true;
@@ -99,14 +109,27 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
         return targets.some((slug) => userPermissions.includes(slug) || userPermissions.includes('*'));
     };
 
-    const canCreateProject = isProjectAdmin || hasPerm("project.create");
-    const canViewProject = hasPerm(["project.view", "project.manage"]);
+    const projectShowRouteName =
+        variant === "admin"
+            ? "admin.construction.projects.show"
+            : variant === "member"
+              ? "member.construction.projects.show"
+              : "super.construction.projects.show";
+
+    const canCreateProject = variant !== "member" && (isProjectAdmin || hasPerm("project.create"));
+    const canViewProject =
+        variant === "member"
+            ? true
+            : variant === "admin"
+              ? isCompanyAdmin || isProjectAdmin || hasPerm(["project.view", "project.manage"])
+              : hasPerm(["project.view", "project.manage"]);
 
     // Scoped project permissions:
-    // 1. Company Admin: Strictly CANNOT edit or delete projects. Only sees View Details.
+    // 1. Member / Company Admin: Strictly CANNOT edit or delete projects. Only sees View Details.
     // 2. Company Super Admin: Can edit/delete ONLY their own company's projects.
     // 3. Project Owner: Can edit/delete ANY project across all companies.
     const canEditProjectFor = (project) => {
+        if (variant !== "super") return false;
         if (isCompanyAdmin) return false;
         if (isProjectOwner) return true;
         if (isSuperAdmin) {
@@ -117,6 +140,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
     };
 
     const canDeleteProjectFor = (project) => {
+        if (variant !== "super") return false;
         if (isCompanyAdmin) return false;
         if (isProjectOwner) return true;
         if (isSuperAdmin) {
@@ -279,13 +303,23 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
     useDashboardEntranceGsap(pageRootRef, [filteredProjects.length, stageFilter]);
 
     return (
-        <ConstructionShell title="Projects" description="Every department works around project records. Phase 1 starts here and Phase 2 continues from here." variant="super">
+        <ConstructionShell
+            title={variant === "member" ? "Assigned Projects" : "Projects"}
+            description={
+                variant === "member"
+                    ? "Track your assigned construction projects, checklist progress, and workflow stages."
+                    : "Every department works around project records. Phase 1 starts here and Phase 2 continues from here."
+            }
+            variant={variant}
+        >
             <div ref={pageRootRef} className="space-y-6">
             <div className="erp-stagger-item mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h1 className="text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">Projects & Budget</h1>
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                        Create projects, approve budgets, assign teams, and advance through the 5-stage lifecycle.
+                        {canCreateProject
+                            ? "Create projects, approve budgets, assign teams, and advance through the 5-stage lifecycle."
+                            : "Track assigned projects, monitor checklists, and coordinate through the 5-stage lifecycle."}
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -376,7 +410,11 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                 </div>
             </SectionCard>
 
-            <ChecklistMonitoringDashboard projects={projects} />
+            <ChecklistMonitoringDashboard
+                projects={projects}
+                projectShowRouteName={projectShowRouteName}
+                canViewProject={canViewProject}
+            />
 
             {canCreateProject && (
                 <div className="mt-6">
@@ -510,7 +548,7 @@ export default function ProjectsIndex({ projects, companies, clients, user_compa
                                                 <div className="inline-flex items-center justify-end gap-1.5 flex-nowrap whitespace-nowrap">
                                                     {canViewProject && (
                                                         <Link
-                                                            href={route("super.construction.projects.show", project.id)}
+                                                            href={route(projectShowRouteName, project.id)}
                                                             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950"
                                                         >
                                                             <FaEye size={12} />
@@ -746,7 +784,11 @@ function InputField(props) {
     return <ProjectInputField {...props} type={isDateField ? "date" : props?.type} />;
 }
 
-function ChecklistMonitoringDashboard({ projects }) {
+function ChecklistMonitoringDashboard({
+    projects,
+    projectShowRouteName = "super.construction.projects.show",
+    canViewProject = true,
+}) {
     const containerRef = useRef(null);
 
     const prefersReducedMotion = () =>
@@ -930,7 +972,7 @@ function ChecklistMonitoringDashboard({ projects }) {
                 {needingAttention.map(({ project, total, completed, pct }) => {
                     const rounded = pct < 0 ? 0 : Math.round(pct);
                     const chip = chipForPct(pct);
-                    const deepLink = `${route("super.construction.projects.show", project.id)}?focus=checklist#dynamic-checklist-manager`;
+                    const deepLink = `${route(projectShowRouteName, project.id)}?focus=checklist#dynamic-checklist-manager`;
 
                     return (
                         <article
@@ -977,20 +1019,22 @@ function ChecklistMonitoringDashboard({ projects }) {
                                 <span className="text-[10px] text-slate-400 capitalize">
                                     {String(project.status || "draft").replace(/_/g, " ")}
                                 </span>
-                                <Link
-                                    href={deepLink}
-                                    className="group inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-emerald-500"
-                                >
-                                    <span>Open checklists</span>
-                                    <span className="transition-transform group-hover:translate-x-0.5">→</span>
-                                </Link>
+                                {canViewProject && (
+                                    <Link
+                                        href={deepLink}
+                                        className="group inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white shadow-2xs transition hover:bg-emerald-500"
+                                    >
+                                        <span>Open checklists</span>
+                                        <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                                    </Link>
+                                )}
                             </div>
                         </article>
                     );
                 })}
 
                 {zeroItemProjects.map(({ project }) => {
-                    const deepLink = `${route("super.construction.projects.show", project.id)}?focus=checklist#dynamic-checklist-manager`;
+                    const deepLink = `${route(projectShowRouteName, project.id)}?focus=checklist#dynamic-checklist-manager`;
 
                     return (
                         <article
@@ -1013,15 +1057,17 @@ function ChecklistMonitoringDashboard({ projects }) {
                             <p className="mt-2 text-[10px] sm:text-[11px] leading-snug text-slate-500 dark:text-slate-400">
                                 Seed default survey checklist to start tracking field progress.
                             </p>
-                            <div className="mt-2.5 flex justify-end border-t border-slate-200/60 pt-2 dark:border-slate-800">
-                                <Link
-                                    href={deepLink}
-                                    className="group inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
-                                >
-                                    <span>Go to project</span>
-                                    <span className="transition-transform group-hover:translate-x-0.5">→</span>
-                                </Link>
-                            </div>
+                            {canViewProject && (
+                                <div className="mt-2.5 flex justify-end border-t border-slate-200/60 pt-2 dark:border-slate-800">
+                                    <Link
+                                        href={deepLink}
+                                        className="group inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-600 transition hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-slate-800"
+                                    >
+                                        <span>Go to project</span>
+                                        <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                                    </Link>
+                                </div>
+                            )}
                         </article>
                     );
                 })}

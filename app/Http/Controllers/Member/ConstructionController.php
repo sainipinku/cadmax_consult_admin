@@ -25,6 +25,7 @@ use App\Services\Construction\ConstructionExecutionService;
 use App\Services\Construction\ConstructionMaterialService;
 use App\Services\Construction\ConstructionMemberContextService;
 use App\Services\Construction\MemberDashboardOverviewService;
+use App\Services\Construction\ProjectIndexSummaryService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,17 +50,22 @@ class ConstructionController extends Controller
         ]);
     }
 
-    public function projects(Request $request, ConstructionMemberContextService $contextService): Response
+    public function projects(
+        Request $request,
+        ConstructionMemberContextService $contextService,
+        ProjectIndexSummaryService $projectIndexSummary
+    ): Response
     {
         /** @var Member|null $actor */
         $actor = $this->constructionActor();
         abort_unless($actor, 403);
 
         $context = $this->resolveSafeWebContext($actor, $request, $contextService);
+        $serializedContext = $this->serializeContext($context);
 
         return Inertia::render('Member/Construction/Projects/Index', [
-            ...$this->serializeContext($context),
-            'projects' => $context['projects']->load(['company', 'client', 'latestBudget']),
+            ...$serializedContext,
+            'projects' => $projectIndexSummary->attachWorkflowCounts($context['projects']),
         ]);
     }
 

@@ -46,6 +46,32 @@ class SidebarProjectLifecycleNavigationUnitTest extends TestCase
         );
     }
 
+    public function test_member_sidebar_does_not_contain_site_execution(): void
+    {
+        $sidebarPath = resource_path('js/Pages/Member/Layouts/Sidebar.jsx');
+        $this->assertFileExists($sidebarPath);
+
+        $content = file_get_contents($sidebarPath);
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/label:\s*["\']Site Execution["\']/',
+            $content,
+            'Member sidebar must not contain Site Execution under Project Lifecycle'
+        );
+
+        $this->assertStringNotContainsString(
+            'member.construction.execution.index',
+            $content,
+            'Member sidebar must not link to member.construction.execution.index'
+        );
+
+        $this->assertStringNotContainsString(
+            'FaHardHat',
+            $content,
+            'Member sidebar must not import unused FaHardHat icon'
+        );
+    }
+
     public function test_super_admin_and_admin_authenticated_layouts_do_not_contain_drawing_approval_or_site_execution(): void
     {
         $superAuthLayout = resource_path('js/Pages/SuperAdmin/Layouts/AuthenticatedLayout.jsx');

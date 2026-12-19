@@ -93,13 +93,18 @@ class ResponsiveHeaderAndEmeraldThemeUnitTest extends TestCase
         $memberProjects = file_get_contents(
             base_path('resources/js/Pages/Member/Construction/Projects/Index.jsx')
         );
+        $superProjects = file_get_contents(
+            base_path('resources/js/Pages/SuperAdmin/Construction/Projects/Index.jsx')
+        );
 
         $this->assertNotFalse($memberDashboard);
         $this->assertNotFalse($memberProjects);
+        $this->assertNotFalse($superProjects);
 
         $this->assertStringNotContainsString('indigo-', $memberDashboard);
         $this->assertStringNotContainsString('indigo-', $memberProjects);
-        $this->assertStringContainsString('text-emerald-600', $memberProjects);
+        $this->assertStringContainsString('@/Pages/SuperAdmin/Construction/Projects/Index', $memberProjects);
+        $this->assertStringContainsString('text-emerald-600', $superProjects);
     }
 
     public function test_global_css_and_layout_dropdowns_replace_legacy_purple_with_emerald_theme(): void
@@ -205,6 +210,9 @@ class ResponsiveHeaderAndEmeraldThemeUnitTest extends TestCase
         foreach ($pages as $file) {
             $content = file_get_contents(base_path($file));
             $this->assertNotFalse($content, "Expected {$file} to exist");
+            if (str_contains($content, '@/Pages/SuperAdmin/Construction/Projects/Index')) {
+                $content = file_get_contents(base_path('resources/js/Pages/SuperAdmin/Construction/Projects/Index.jsx'));
+            }
             $this->assertStringContainsString('emerald-', $content, "{$file} must use emerald palette");
             $this->assertStringNotContainsString('indigo-', $content, "{$file} must not retain indigo accents");
             $this->assertStringNotContainsString('purple-', $content, "{$file} must not retain purple accents");
@@ -295,6 +303,9 @@ class ResponsiveHeaderAndEmeraldThemeUnitTest extends TestCase
         ] as $page) {
             $content = file_get_contents(base_path($page));
             $this->assertNotFalse($content, "Expected {$page} to exist");
+            if (str_contains($content, '@/Pages/SuperAdmin/Construction/Projects/Index')) {
+                $content = file_get_contents(base_path('resources/js/Pages/SuperAdmin/Construction/Projects/Index.jsx'));
+            }
             $this->assertStringContainsString('useDashboardEntranceGsap', $content, "{$page} must apply shared GSAP entrance choreography");
         }
     }

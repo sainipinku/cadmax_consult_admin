@@ -11,6 +11,7 @@ use App\Models\ProjectTeamMember;
 use App\Models\Member;
 use App\Models\TaskChecklist;
 use App\Services\Construction\ConstructionActivityService;
+use App\Services\Construction\ProjectIndexSummaryService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskManagementService;
 use App\Services\Construction\TaskMirrorSyncService;
@@ -27,7 +28,7 @@ class ProjectController extends Controller
 {
     use HandlesConstructionProjectCreation, ResolvesConstructionActor;
 
-    public function index(): Response
+    public function index(ProjectIndexSummaryService $projectIndexSummary): Response
     {
         /** @var Member|null $actor */
         $actor = $this->constructionActor();
@@ -35,10 +36,7 @@ class ProjectController extends Controller
         $meta = $this->resolveProjectCreateMeta($actor);
 
         return Inertia::render('Admin/Construction/Projects/Index', array_merge([
-            'projects' => Project::with(['company', 'client', 'latestBudget'])
-                ->whereIn('id', $projectIds)
-                ->latest()
-                ->get(),
+            'projects' => $projectIndexSummary->getProjectsWithWorkflowCounts($projectIds),
         ], $meta));
     }
 

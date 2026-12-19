@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
 import SidebarBrandLogo from "@/Components/SidebarBrandLogo";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     FaBuilding,
     FaUsers,
@@ -214,81 +215,23 @@ const statusColors = {
 
 export default function Sidebar({ isOpen, onClose }) {
     const { props } = usePage();
-    const auth = props?.auth;
-    const user = auth?.user;
-    const guard = auth?.guard;
-    const isImpersonating = Boolean(props?.is_impersonating || auth?.is_impersonating);
+    const {
+        auth,
+        user,
+        isImpersonating,
+        isSuperAdmin,
+        isAdminUser,
+        hasPerm,
+    } = resolvePermissionState(props);
+    const companyName = auth?.company_name || user?.company_name;
     const currentProject = props?.current_project;
-    const userPermissions = auth?.permissions || auth?.construction_permissions || [];
 
     const activeRole = props?.active_role;
     const roleDisplayName = 
         activeRole?.name ||
         (Array.isArray(user?.assigned_roles) && user.assigned_roles[0] ? user.assigned_roles[0].replace(/_/g, ' ') : null);
 
-    const isSuperAdminUnimpersonated = !isImpersonating && (
-        guard === "superadmin" ||
-        user?.email === "superadmin@gmail.com" ||
-        Boolean(user?.is_super_admin) || 
-        user?.slug === "super-admin" || 
-        user?.slug === "super_admin" ||
-        (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("super_admin") || user.assigned_roles.includes("superadmin"))) ||
-        (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
-    );
-    const isAdminUser = 
-        isSuperAdminUnimpersonated ||
-        Boolean(user?.is_admin) || 
-        user?.slug === "admin" || 
-        (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("admin") || user.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(user?.roles) && (user.roles.includes("admin") || user.roles.includes("project_admin") || user.roles.includes(9) || user.roles.includes("9") || user.roles.includes(3) || user.roles.includes("3")));
-    const isSuperAdmin = isSuperAdminUnimpersonated;
-
     const isEmployeeView = isImpersonating && !isAdminUser;
-
-    const permissionAliases = {
-        "drawing_approval.manage": ["drafting.manage", "drafting.view", "document.manage", "drawing_approval.view"],
-        "drafting.manage": ["drawing_approval.manage", "drawing_approval.view", "document.manage", "drafting.view"],
-        "survey_plan.manage": ["survey.manage", "survey_submission.review", "survey_plan.view", "survey.view"],
-        "survey.manage": ["survey_plan.manage", "survey.view", "survey_plan.view"],
-        "vehicle_tracking.manage": ["vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"],
-        "vehicle.manage": ["vehicle_tracking.manage", "vehicle.view"],
-        "equipment_category.manage": ["equipment.manage", "equipment_category.view"],
-        "equipment.manage": ["equipment_category.manage", "equipment_usage.manage", "equipment_allocation.manage", "equipment_tracking.manage", "equipment_tracking.view", "equipment.view"],
-        "equipment_tracking.manage": ["equipment.manage", "equipment_allocation.manage", "equipment_usage.manage", "equipment_tracking.view"],
-        "billing.manage": ["billing_invoice.manage", "billing_payment.manage", "billing.view"],
-        "handover.manage": ["project_closure.manage", "handover.view"],
-        "execution.manage": ["execution_task.manage", "execution.view", "execution.task.view"],
-        "execution_task.manage": ["execution.manage", "execution.task.view", "execution.view"],
-    };
-
-    const hasPerm = (target) => {
-        if (!target) return true;
-        if (isSuperAdmin) return true;
-        if (!Array.isArray(userPermissions) || userPermissions.length === 0) return false;
-
-        const targets = Array.isArray(target) ? target : [target];
-
-        return targets.some((permSlug) => {
-            const permsToCheck = [permSlug, ...(permissionAliases[permSlug] || [])];
-
-            return permsToCheck.some((slug) => {
-                if (userPermissions.includes(slug)) return true;
-                const viewSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".view") : slug;
-                const createSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".create") : slug;
-                const editSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".edit") : slug;
-                const deleteSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".delete") : slug;
-                const manageSlug = slug.endsWith(".view") ? slug.replace(".view", ".manage") : slug;
-
-                return (
-                    userPermissions.includes(viewSlug) ||
-                    userPermissions.includes(createSlug) ||
-                    userPermissions.includes(editSlug) ||
-                    userPermissions.includes(deleteSlug) ||
-                    userPermissions.includes(manageSlug)
-                );
-            });
-        });
-    };
 
     const isProjectOwner = user?.is_project_owner == 1 || (user && (user.id == 1 || user.id === '1'));
 
@@ -330,16 +273,26 @@ export default function Sidebar({ isOpen, onClose }) {
 
                 {/* ── Workspace & User Profile Header (Draft Person parity) ── */}
                 <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
-                        {isSuperAdmin
-                            ? "Super Admin Workspace"
-                            : roleDisplayName
-                              ? `${roleDisplayName} Workspace`
-                              : isAdminUser
-                                ? "Admin ERP Workspace"
-                                : "Employee Workspace"}
-                    </p>
-                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 truncate">
+                            {isSuperAdmin
+                                ? "Super Admin Workspace"
+                                : roleDisplayName
+                                  ? `${roleDisplayName} Workspace`
+                                  : isAdminUser
+                                    ? "Admin ERP Workspace"
+                                    : "Employee Workspace"}
+                        </p>
+                        {companyName && !isEmployeeView ? (
+                            <span
+                                className="max-w-[100px] truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                title={companyName}
+                            >
+                                {companyName}
+                            </span>
+                        ) : null}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                         Assigned projects, survey review, drafting approvals and execution.
                     </p>
                     {user?.name ? (
@@ -361,7 +314,7 @@ export default function Sidebar({ isOpen, onClose }) {
                                 </span>
                                 <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                                     {user.name}
                                 </p>

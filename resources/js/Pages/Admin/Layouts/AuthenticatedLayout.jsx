@@ -23,6 +23,7 @@ import NewProjectModal, {
     useNewProjectModalTrigger,
 } from "@/Pages/Construction/Components/NewProjectModal";
 import { route } from "ziggy-js";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -50,41 +51,16 @@ const safeRouteCurrent = (pattern) => {
 
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props;
-    const authUser = user.auth?.user;
-    const guard = user.auth?.guard;
-    const activeRole = user.auth?.active_role;
-    const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
-    const isProjectAdmin = activeRoleSlug === "project_admin";
-    const isImpersonating = Boolean(user.is_impersonating || user.auth?.is_impersonating);
-    const isSuperAdmin = !isImpersonating && (
-        guard === "superadmin" ||
-        authUser?.email === "superadmin@gmail.com" ||
-        Boolean(authUser?.is_super_admin) ||
-        authUser?.slug === "super-admin" ||
-        authUser?.slug === "super_admin" ||
-        (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("super_admin") || authUser.assigned_roles.includes("superadmin"))) ||
-        (Array.isArray(authUser?.roles) && (authUser.roles.includes("super_admin") || authUser.roles.includes("superadmin")))
-    );
-    const isAdminUser =
-        isSuperAdmin ||
-        Boolean(authUser?.is_admin) ||
-        authUser?.slug === "admin" ||
-        (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("admin") || authUser.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(authUser?.roles) && (authUser.roles.includes("admin") || authUser.roles.includes("project_admin") || authUser.roles.includes(9) || authUser.roles.includes("9") || authUser.roles.includes(3) || authUser.roles.includes("3")));
+    const {
+        user: authUser,
+        guard,
+        isProjectAdmin,
+        isImpersonating,
+        isSuperAdmin,
+        isAdminUser,
+        hasPerm,
+    } = resolvePermissionState(user);
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
-    const userPermissions = user.auth?.permissions || user.auth?.construction_permissions || user.permissions || [];
-
-    const hasPerm = (itemPerms) => {
-        if (isSuperAdmin) return true;
-        if (!itemPerms || itemPerms.length === 0) return true;
-        if (!Array.isArray(userPermissions) || userPermissions.length === 0) return false;
-        const perms = Array.isArray(itemPerms) ? itemPerms : [itemPerms];
-        return perms.some((permSlug) => {
-            if (userPermissions.includes(permSlug) || userPermissions.includes('*')) return true;
-            const prefix = permSlug.split('.')[0];
-            return userPermissions.includes(prefix + '.*');
-        });
-    };
 
     const quickPills = [
         {
@@ -623,7 +599,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             }
                             style={{ display: "none" }}
                         />
-                        <MobileNav />
+                        <MobileNav hasPerm={hasPerm} />
                     </div>
                 </nav>
 
@@ -695,28 +671,40 @@ export default function AuthenticatedLayout({ header, children }) {
     );
 }
 
-function MobileNav() {
+function MobileNav({ hasPerm }) {
     return (
         <div id="admin-mobile-nav-root" className="sm:hidden border-t border-gray-200 dark:border-gray-700 hidden" data-mobile-nav>
             <div className="space-y-1 pb-4 pt-3 px-3">
-                <ResponsiveNavLink href={route("admin.dashboard")} active={route().current("admin.dashboard") || route().current("admin.construction.dashboard")}>
-                    Project Dashboard
-                </ResponsiveNavLink>
-                <ResponsiveNavLink href={route("admin.construction.projects.index")} active={route().current("admin.construction.projects.*")}>
-                    Assigned Projects
-                </ResponsiveNavLink>
-                <ResponsiveNavLink href={route("admin.construction.vehicles.index")} active={route().current("admin.construction.vehicles.*")}>
-                    Vehicle Tracking
-                </ResponsiveNavLink>
-                <ResponsiveNavLink href={route("admin.construction.equipment.index")} active={route().current("admin.construction.equipment.*")}>
-                    Equipment Tracking
-                </ResponsiveNavLink>
-                <ResponsiveNavLink href={route("admin.construction.billing.index")} active={route().current("admin.construction.billing.*")}>
-                    Accounts &amp; Billing
-                </ResponsiveNavLink>
-                <ResponsiveNavLink href={route("admin.construction.handover.index")} active={route().current("admin.construction.handover.*")}>
-                    Handover &amp; Closure
-                </ResponsiveNavLink>
+                {hasPerm(["dashboard.view"]) && (
+                    <ResponsiveNavLink href={route("admin.dashboard")} active={route().current("admin.dashboard") || route().current("admin.construction.dashboard")}>
+                        Project Dashboard
+                    </ResponsiveNavLink>
+                )}
+                {hasPerm(["project.manage", "project.view"]) && (
+                    <ResponsiveNavLink href={route("admin.construction.projects.index")} active={route().current("admin.construction.projects.*")}>
+                        Assigned Projects
+                    </ResponsiveNavLink>
+                )}
+                {hasPerm(["vehicle_tracking.manage", "vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"]) && (
+                    <ResponsiveNavLink href={route("admin.construction.vehicles.index")} active={route().current("admin.construction.vehicles.*")}>
+                        Vehicle Tracking
+                    </ResponsiveNavLink>
+                )}
+                {hasPerm(["equipment_tracking.manage", "equipment_tracking.view", "equipment.manage", "equipment_allocation.manage", "equipment_usage.manage", "equipment.view"]) && (
+                    <ResponsiveNavLink href={route("admin.construction.equipment.index")} active={route().current("admin.construction.equipment.*")}>
+                        Equipment Tracking
+                    </ResponsiveNavLink>
+                )}
+                {hasPerm(["billing.manage", "billing.view", "billing_invoice.manage", "billing_payment.manage"]) && (
+                    <ResponsiveNavLink href={route("admin.construction.billing.index")} active={route().current("admin.construction.billing.*")}>
+                        Accounts &amp; Billing
+                    </ResponsiveNavLink>
+                )}
+                {hasPerm(["handover.manage", "project_closure.manage", "handover.view"]) && (
+                    <ResponsiveNavLink href={route("admin.construction.handover.index")} active={route().current("admin.construction.handover.*")}>
+                        Handover &amp; Closure
+                    </ResponsiveNavLink>
+                )}
                 <ResponsiveNavLink href={route("admin.profile")} active={route().current("admin.profile")}>
                     My Profile
                 </ResponsiveNavLink>

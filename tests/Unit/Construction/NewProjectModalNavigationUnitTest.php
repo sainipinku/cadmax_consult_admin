@@ -98,7 +98,8 @@ class NewProjectModalNavigationUnitTest extends TestCase
 
         // Both SuperAdmin and Admin Projects Index pages must wire New Project button to open the popup
         $this->assertStringContainsString('openNewProjectModal', $superIndex);
-        $this->assertStringContainsString('openNewProjectModal', $adminIndex);
-        $this->assertStringContainsString('New Project', $adminIndex);
+        $this->assertStringContainsString('New Project', $superIndex);
+        $this->assertStringContainsString('@/Pages/SuperAdmin/Construction/Projects/Index', $adminIndex);
+        $this->assertStringContainsString('variant="admin"', $adminIndex);
     }
 }

@@ -1,10 +1,10 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
 import SidebarBrandLogo from "@/Components/SidebarBrandLogo";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     FaTachometerAlt,
     FaProjectDiagram,
-    FaHardHat,
     FaTruck,
     FaCogs,
     FaHandshake,
@@ -34,13 +34,6 @@ const navigation = [
                 active: ["member.construction.projects.*"],
                 icon: FaProjectDiagram,
                 permissions: ["project.manage", "project.view"],
-            },
-            {
-                label: "Site Execution",
-                href: route("member.construction.execution.index"),
-                active: ["member.construction.execution.*"],
-                icon: FaHardHat,
-                permissions: ["execution_task.manage", "execution.task.view", "execution.manage", "execution.view", "dpr.manage", "dpr.view", "attendance.manage"],
             },
         ],
     },
@@ -78,6 +71,7 @@ const navigation = [
                 href: route("member.notifications.index"),
                 active: ["member.notifications.*"],
                 icon: FaBell,
+                permissions: ["notification.manage", "notification.view"],
             },
             {
                 label: "My Profile",
@@ -155,29 +149,13 @@ function resolveWorkspaceMeta(activeRoleSlug, activeRoleName) {
 
 export default function Sidebar({ isOpen, onClose }) {
     const page = usePage();
-    const auth = page.props?.auth;
-    const user = auth?.user;
-    const guard = auth?.guard;
+    const { auth, user, hasPerm } = resolvePermissionState(page.props, { variant: "member" });
     const companyName = auth?.company_name || user?.company_name;
     const activeRole = page.props?.active_role || auth?.active_role;
     const activeRoleSlug = typeof activeRole === "string" ? activeRole : activeRole?.slug;
     const activeRoleName = typeof activeRole === "string" ? activeRole.replace(/_/g, " ") : activeRole?.name;
     const currentProject = page.props?.active_project || page.props?.current_project;
     const workspace = resolveWorkspaceMeta(activeRoleSlug, activeRoleName);
-
-    const isSuperAdmin = guard === 'superadmin' || user?.slug === 'super-admin' || user?.is_super_admin;
-    const userPermissions = auth?.permissions || auth?.construction_permissions || page.props?.permissions || [];
-
-    const hasPerm = (itemPerms) => {
-        if (isSuperAdmin) return true;
-        if (!itemPerms || itemPerms.length === 0) return true;
-
-        return itemPerms.some((permSlug) => {
-            if (userPermissions.includes(permSlug)) return true;
-            const prefix = permSlug.split('.')[0];
-            return userPermissions.some((p) => typeof p === 'string' && (p === permSlug || p.startsWith(prefix + '.')));
-        });
-    };
 
     const visibleGroups = navigation
         .map((group) => ({

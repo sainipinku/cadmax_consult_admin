@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Head, Link, usePage } from "@inertiajs/react";
 import gsap from "gsap";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import SuperAdminLayout from "@/Pages/SuperAdmin/Layouts/AuthenticatedLayout";
 import AdminLayout from "@/Pages/Admin/Layouts/AuthenticatedLayout";
 import MemberLayout from "@/Pages/Member/Layouts/AuthenticatedLayout";
@@ -37,29 +38,13 @@ const variantConfig = {
         layout: MemberLayout,
         items: [
             { label: "Project Dashboard", href: route("member.dashboard"), active: "member.construction.dashboard", permissions: ["dashboard.view"] },
-            { label: "Assigned Projects", href: route("member.construction.projects.index"), active: "member.construction.projects.*", permissions: ["dashboard.view", "project.manage", "project.view"] },
+            { label: "Assigned Projects", href: route("member.construction.projects.index"), active: "member.construction.projects.*", permissions: ["project.manage", "project.view"] },
             { label: "Site Execution", href: route("member.construction.execution.index"), active: "member.construction.execution.*", permissions: ["execution_task.manage", "execution.task.view", "execution.manage", "execution.view", "dpr.manage", "attendance.manage"] },
             { label: "Vehicle Tracking", href: route("member.construction.vehicles.index"), active: "member.construction.vehicles.*", permissions: ["vehicle_tracking.manage", "vehicle.manage"] },
             { label: "Equipment Tracking", href: route("member.construction.equipment.index"), active: "member.construction.equipment.*", permissions: ["equipment_tracking.manage", "equipment_tracking.view", "equipment_allocation.manage", "equipment_usage.manage", "equipment.manage"] },
             { label: "Handover & Closure", href: route("member.construction.handover.index"), active: "member.construction.handover.*", permissions: ["handover.manage", "project_closure.manage"] },
         ],
     },
-};
-
-const permissionAliases = {
-    "drawing_approval.manage": ["drafting.manage", "drafting.view", "document.manage", "drawing_approval.view"],
-    "drafting.manage": ["drawing_approval.manage", "drawing_approval.view", "document.manage", "drafting.view"],
-    "survey_plan.manage": ["survey.manage", "survey_submission.review", "survey_plan.view", "survey.view"],
-    "survey.manage": ["survey_plan.manage", "survey.view", "survey_plan.view"],
-    "vehicle_tracking.manage": ["vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"],
-    "vehicle.manage": ["vehicle_tracking.manage", "vehicle.view"],
-    "equipment_category.manage": ["equipment.manage", "equipment_category.view"],
-    "equipment.manage": ["equipment_category.manage", "equipment_usage.manage", "equipment_allocation.manage", "equipment_tracking.manage", "equipment_tracking.view", "equipment.view"],
-    "equipment_tracking.manage": ["equipment.manage", "equipment_allocation.manage", "equipment_usage.manage", "equipment_tracking.view"],
-    "billing.manage": ["billing_invoice.manage", "billing_payment.manage", "billing.view"],
-    "handover.manage": ["project_closure.manage", "handover.view"],
-    "execution.manage": ["execution_task.manage", "execution.view", "execution.task.view"],
-    "execution_task.manage": ["execution.manage", "execution.task.view", "execution.view"],
 };
 
 export default function ConstructionShell({
@@ -72,50 +57,7 @@ export default function ConstructionShell({
     const Layout = config.layout;
     const page = usePage();
 
-    const user = page.props.auth?.user;
-    const guard = page.props.auth?.guard;
-    const isImpersonating = Boolean(page.props?.is_impersonating || page.props.auth?.is_impersonating);
-    const isSuperAdmin = !isImpersonating && (
-        guard === "superadmin" ||
-        user?.email === "superadmin@gmail.com" ||
-        Boolean(user?.is_super_admin) ||
-        user?.slug === "super-admin" ||
-        user?.slug === "super_admin" ||
-        (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("super_admin") || user.assigned_roles.includes("superadmin"))) ||
-        (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
-    );
-
-    const permissions =
-        variant === "member"
-            ? page.props.permissions ?? page.props.auth?.permissions ?? page.props.auth?.construction_permissions ?? []
-            : page.props.auth?.permissions ?? page.props.auth?.construction_permissions ?? page.props.permissions ?? [];
-
-    const hasPerm = (itemPerms) => {
-        if (isSuperAdmin) return true;
-        if (!itemPerms || itemPerms.length === 0) return true;
-        if (!Array.isArray(permissions) || permissions.length === 0) return false;
-
-        return itemPerms.some((permSlug) => {
-            const permsToCheck = [permSlug, ...(permissionAliases[permSlug] || [])];
-
-            return permsToCheck.some((slug) => {
-                if (permissions.includes(slug)) return true;
-                const viewSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".view") : slug;
-                const createSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".create") : slug;
-                const editSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".edit") : slug;
-                const deleteSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".delete") : slug;
-                const manageSlug = slug.endsWith(".view") ? slug.replace(".view", ".manage") : slug;
-
-                return (
-                    permissions.includes(viewSlug) ||
-                    permissions.includes(createSlug) ||
-                    permissions.includes(editSlug) ||
-                    permissions.includes(deleteSlug) ||
-                    permissions.includes(manageSlug)
-                );
-            });
-        });
-    };
+    const { hasPerm } = resolvePermissionState(page.props, { variant });
 
     const navItems = config.items.filter((item) => hasPerm(item.permissions));
     const shellHeaderRef = useRef(null);
