@@ -1,6 +1,5 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
-import SidebarBrandLogo from "@/Components/SidebarBrandLogo";
 import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     FaBuilding,
@@ -230,7 +229,7 @@ export default function Sidebar({ isOpen, onClose }) {
         isAdminUser,
         hasPerm,
     } = resolvePermissionState(props);
-    const companyName = auth?.company_name || user?.company_name;
+    const companyName = auth?.company_name;
     const currentProject = props?.current_project;
 
     const activeRole = props?.active_role || auth?.active_role;
@@ -298,12 +297,10 @@ export default function Sidebar({ isOpen, onClose }) {
                 className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${isOpen ? "translate-x-0" : "-translate-x-full"
                     }`}
             >
-                <SidebarBrandLogo onClose={onClose} />
-
                 {/* ── Workspace & User Profile Header (Draft Person parity) ── */}
                 <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 truncate">
+                    {/* <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
                             {isProjectOwner
                                 ? "Project Owner Workspace"
                                 : isSuperAdmin
@@ -316,16 +313,16 @@ export default function Sidebar({ isOpen, onClose }) {
                         </p>
                         {companyName && !isEmployeeView ? (
                             <span
-                                className="max-w-[100px] truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                className="max-w-[110px] truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
                                 title={companyName}
                             >
                                 {companyName}
                             </span>
                         ) : null}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                         Portfolio operations, team governance, projects and field tracking.
-                    </p>
+                    </p> */}
                     {user?.name ? (
                         <div className="mt-3 flex items-center gap-2.5">
                             <div className="relative shrink-0">
@@ -345,7 +342,7 @@ export default function Sidebar({ isOpen, onClose }) {
                                 </span>
                                 <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
                             </div>
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                                     {user.name}
                                 </p>
@@ -422,17 +419,6 @@ export default function Sidebar({ isOpen, onClose }) {
                         </div>
                     ))}
                 </nav>
-
-                {/* ── Bottom Emerald Summary Card ──────────────── */}
-                <div className="shrink-0 mt-auto px-4 pt-2 pb-5">
-                    <div className="rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 text-white shadow-md">
-                        <p className="text-[10px] uppercase tracking-wider opacity-80">Portfolio Operations</p>
-                        <p className="mt-1 text-sm font-semibold">Construction ERP Flow</p>
-                        <p className="mt-2 text-[11px] opacity-80 leading-relaxed">
-                            Projects → Survey → Drafting → Execution → Handover
-                        </p>
-                    </div>
-                </div>
 
             </aside>
 

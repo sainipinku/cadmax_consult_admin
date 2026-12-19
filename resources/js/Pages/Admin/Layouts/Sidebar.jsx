@@ -223,7 +223,6 @@ export default function Sidebar({ isOpen, onClose }) {
         isAdminUser,
         hasPerm,
     } = resolvePermissionState(props);
-    const companyName = auth?.company_name || user?.company_name;
     const currentProject = props?.current_project;
 
     const activeRole = props?.active_role;
@@ -273,26 +272,16 @@ export default function Sidebar({ isOpen, onClose }) {
 
                 {/* ── Workspace & User Profile Header (Draft Person parity) ── */}
                 <div className="shrink-0 border-b border-gray-200 px-4 py-3 dark:border-emerald-500/20">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400 truncate">
-                            {isSuperAdmin
-                                ? "Super Admin Workspace"
-                                : roleDisplayName
-                                  ? `${roleDisplayName} Workspace`
-                                  : isAdminUser
-                                    ? "Admin ERP Workspace"
-                                    : "Employee Workspace"}
-                        </p>
-                        {companyName && !isEmployeeView ? (
-                            <span
-                                className="max-w-[100px] truncate rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                title={companyName}
-                            >
-                                {companyName}
-                            </span>
-                        ) : null}
-                    </div>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-emerald-600 dark:text-emerald-400">
+                        {isSuperAdmin
+                            ? "Super Admin Workspace"
+                            : roleDisplayName
+                              ? `${roleDisplayName} Workspace`
+                              : isAdminUser
+                                ? "Admin ERP Workspace"
+                                : "Employee Workspace"}
+                    </p>
+                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-300">
                         Assigned projects, survey review, drafting approvals and execution.
                     </p>
                     {user?.name ? (
@@ -314,7 +303,7 @@ export default function Sidebar({ isOpen, onClose }) {
                                 </span>
                                 <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-950" />
                             </div>
-                            <div className="min-w-0 flex-1">
+                            <div className="min-w-0">
                                 <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                                     {user.name}
                                 </p>
