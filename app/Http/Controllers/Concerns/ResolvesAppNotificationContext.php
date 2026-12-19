@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Models\Member;
 use App\Models\Notification;
 use App\Models\SuperAdmin;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -41,39 +43,98 @@ trait ResolvesAppNotificationContext
         return ['admin', 'member', 'callingteam', 'superadmin'];
     }
 
-    protected function notificationQueryForActor(object $user, string $model): HasMany
+    /**
+     * Notification `model` discriminator values visible to the authenticated actor.
+     *
+     * @return array<int, string>
+     */
+    protected function allowedNotificationModelsForActor(object $user, string $model): array
     {
-        return $user instanceof SuperAdmin
-            ? $user->notifications()
-            : $user->appNotifications($model);
+        if ($user instanceof SuperAdmin) {
+            return ['superadmin'];
+        }
+
+        // Members signed in through the `admin` guard receive domain alerts saved under `'member'`
+        // as well as legacy admin alerts saved under `'admin'`.
+        if ($user instanceof Member && $model === 'admin') {
+            return ['member', 'admin'];
+        }
+
+        return [$model];
+    }
+
+    protected function notificationQueryForActor(object $user, string $model): Builder|HasMany
+    {
+        if ($user instanceof SuperAdmin) {
+            return $user->notifications();
+        }
+
+        $models = $this->allowedNotificationModelsForActor($user, $model);
+        if (count($models) === 1) {
+            return $user->appNotifications($models[0]);
+        }
+
+        return Notification::query()
+            ->where('listing_id', $user->id)
+            ->whereIn('model', $models);
     }
 
     protected function unreadNotificationsCountForActor(object $user, string $model): int
     {
-        return $user instanceof SuperAdmin
-            ? $user->unreadNotificationsCount()
-            : $user->unreadAppNotificationsCount($model);
+        if ($user instanceof SuperAdmin) {
+            return $user->unreadNotificationsCount();
+        }
+
+        return $this->notificationQueryForActor($user, $model)
+            ->where('status', 'unread')
+            ->whereNull('viewed_at')
+            ->count();
     }
 
     protected function markAllNotificationsReadForActor(object $user, string $model): int
     {
-        return $user instanceof SuperAdmin
-            ? $user->markAllNotificationsAsRead()
-            : $user->markAllAppNotificationsAsRead($model);
+        if ($user instanceof SuperAdmin) {
+            return $user->markAllNotificationsAsRead();
+        }
+
+        return $this->notificationQueryForActor($user, $model)
+            ->where('status', 'unread')
+            ->whereNull('viewed_at')
+            ->update([
+                'status' => 'read',
+                'viewed_at' => now(),
+            ]);
     }
 
     protected function markNotificationUnreadForActor(object $user, string $model, string $uuid): bool
     {
-        return $user instanceof SuperAdmin
-            ? $user->markNotificationAsUnread($uuid)
-            : $user->markAppNotificationAsUnread($uuid, $model);
+        if ($user instanceof SuperAdmin) {
+            return $user->markNotificationAsUnread($uuid);
+        }
+
+        $notification = $this->notificationQueryForActor($user, $model)
+            ->where('uuid', $uuid)
+            ->first();
+
+        if (! $notification) {
+            return false;
+        }
+
+        $notification->update([
+            'status' => 'unread',
+            'viewed_at' => null,
+        ]);
+
+        return true;
     }
 
     protected function deleteAllNotificationsForActor(object $user, string $model): int
     {
-        return $user instanceof SuperAdmin
-            ? $user->deleteAllNotifications()
-            : $user->deleteAllAppNotifications($model);
+        if ($user instanceof SuperAdmin) {
+            return $user->deleteAllNotifications();
+        }
+
+        return $this->notificationQueryForActor($user, $model)->delete();
     }
 
     public function notificationsUnreadCount(Request $request): JsonResponse
@@ -173,7 +234,7 @@ trait ResolvesAppNotificationContext
         $model = $context['model'];
         $user = $context['user'];
 
-        if ($notification->model !== $model || (int) $notification->listing_id !== (int) $user->id) {
+        if (! in_array($notification->model, $this->allowedNotificationModelsForActor($user, $model), true) || (int) $notification->listing_id !== (int) $user->id) {
             abort(404);
         }
 
@@ -194,7 +255,7 @@ trait ResolvesAppNotificationContext
         $model = $context['model'];
         $user = $context['user'];
 
-        if ($notification->model !== $model || (int) $notification->listing_id !== (int) $user->id) {
+        if (! in_array($notification->model, $this->allowedNotificationModelsForActor($user, $model), true) || (int) $notification->listing_id !== (int) $user->id) {
             abort(404);
         }
 
@@ -227,7 +288,7 @@ trait ResolvesAppNotificationContext
         $model = $context['model'];
         $user = $context['user'];
 
-        if ($notification->model !== $model || (int) $notification->listing_id !== (int) $user->id) {
+        if (! in_array($notification->model, $this->allowedNotificationModelsForActor($user, $model), true) || (int) $notification->listing_id !== (int) $user->id) {
             abort(404);
         }
 

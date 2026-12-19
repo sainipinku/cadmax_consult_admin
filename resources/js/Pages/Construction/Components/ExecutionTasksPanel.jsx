@@ -5,6 +5,8 @@ import { toast } from "react-hot-toast";
 import Modal from "@/Components/Modal";
 import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
 import FieldNotesDisplay from "@/Pages/Construction/Components/FieldNotesDisplay";
+import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import { isImageDocument, resolveDocumentUrl, toSafePublicUrl } from "@/lib/constructionDocuments";
 import { resolvePermissionState } from "@/lib/constructionPermissions";
@@ -236,6 +238,8 @@ export default function ExecutionTasksPanel({
     roles = [],
     members = [],
     workflowSummary = null,
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin = false,
     variant = "member",
 }) {
     const pageProps = usePage().props;
@@ -279,6 +283,9 @@ export default function ExecutionTasksPanel({
     const hasEditTaskPerm = hasPerm(["execution.edit", "execution.task.update", "execution_task.manage", "execution.manage"]);
     const hasDeleteTaskPerm = hasPerm(["execution.delete", "execution.manage"]);
     const hasTransferTaskPerm = hasPerm(["execution.edit", "execution_task.manage", "execution.manage"]);
+    const hasDraftingManagePerm = hasPerm(["drafting.manage", "document.manage", "execution_task.manage", "execution.manage"]);
+    const hasDrawingApprovalPerm = hasPerm(["drawing_approval.manage", "drawing_approval.approve", "execution_task.manage", "execution.manage"]);
+    const hasReviewSurveyPerm = hasPerm(["survey_submission.review", "execution_task.manage", "execution.manage"]);
 
     const projectTeamMembers = useMemo(() => {
         const list = project?.team_members || project?.teamMembers || [];
@@ -685,7 +692,12 @@ export default function ExecutionTasksPanel({
                                     hasEditTaskPerm,
                                     hasDeleteTaskPerm,
                                     hasTransferTaskPerm,
+                                    hasDraftingManagePerm,
+                                    hasDrawingApprovalPerm,
+                                    hasReviewSurveyPerm,
                                 }}
+                                companyApprovalAdmins={companyApprovalAdmins}
+                                canAssignApprovalAdmin={canAssignApprovalAdmin}
                                 projectPendingCadApprovals={projectPendingCadApprovals}
                                 onPopEnter={handleTaskPopEnter}
                                 onPopLeave={handleTaskPopLeave}
@@ -795,6 +807,8 @@ function MemberTaskCard({
     projectTeamMembers = [],
     canViewDocuments = false,
     taskPermissions = {},
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin = false,
     projectPendingCadApprovals = [],
     onPopEnter,
     onPopLeave,
@@ -818,6 +832,12 @@ function MemberTaskCard({
     const [img2Preview, setImg2Preview] = useState(null);
     const checklistDrawerRef = useRef(null);
     const detailsModalListRef = useRef(null);
+    const draftWorkspaceRef = useRef(null);
+    const [showDraftUploadSection, setShowDraftUploadSection] = useState(false);
+    const [showClarificationBox, setShowClarificationBox] = useState(false);
+    const [clarificationRemarks, setClarificationRemarks] = useState("");
+    const [submittingClarification, setSubmittingClarification] = useState(false);
+    const [cadReviewTarget, setCadReviewTarget] = useState(null);
 
     const isAssignedUser = isCurrentUserAssignedToTask(task, actorMemberId ?? currentUser?.id);
     const canOperateOwnTask = Boolean(taskPermissions.hasTaskManagerPerm || isAssignedUser);
@@ -882,6 +902,32 @@ function MemberTaskCard({
         task_source: task._source,
         legacy_task_id: task.legacy_task_id ?? "",
         unified_task_id: task.unified_task_id ?? "",
+    });
+
+    const draftUploadForm = useForm({
+        drafting_job_id: "",
+        task_id: task.id ?? "",
+        task_source: task._source || "execution",
+        legacy_task_id: task.legacy_task_id ?? "",
+        unified_task_id: task.unified_task_id ?? "",
+        drawing_title: "",
+        drawing_type: "Architectural Plan / CAD",
+        drawing_no: "",
+        revision_no: "1",
+        khasra_number: project?.khasra_number || "",
+        site_area: project?.site_area || "",
+        scope_of_work: project?.scope_of_work || "",
+        changes_made: "",
+        notes: "",
+        dwg_file: null,
+        pdf_file: null,
+    });
+
+    const cadReviewForm = useForm({
+        decision: "approved",
+        remarks: "",
+        drawing_approval_id: "",
+        drawing_revision_id: "",
     });
 
     useEffect(() => {
@@ -1217,9 +1263,11 @@ function MemberTaskCard({
         });
         if (bySub) return bySub;
 
+        const isDraftAssignmentRole = (roleVal) =>
+            ["draft_person", "draftsman", "drafter", "draft_man"].includes(String(roleVal || "").toLowerCase());
         const draftAssignee =
-            (task.assignees || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
-            (task.assignments || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
+            (task.assignees || []).find((a) => isActiveAssignment(a) && isDraftAssignmentRole(a.assignment_role)) ||
+            (task.assignments || []).find((a) => isActiveAssignment(a) && isDraftAssignmentRole(a.assignment_role));
         if (draftAssignee || task.status === "drafting_in_progress" || task.status === "drawing_approval_pending") {
             const targetId = draftAssignee?.member_id || draftAssignee?.assignee_id || task.supervisor_member_id || task.supervisor?.id;
             const byMember = jobs.find((j) => Number(j.assigned_to_member_id) === Number(targetId));
@@ -1231,9 +1279,11 @@ function MemberTaskCard({
     const assignedDraftPerson = useMemo(() => {
         if (taskDraftingJob?.assigned_to) return taskDraftingJob.assigned_to;
         if (taskDraftingJob?.assignedTo) return taskDraftingJob.assignedTo;
+        const isDraftAssignmentRole = (roleVal) =>
+            ["draft_person", "draftsman", "drafter", "draft_man"].includes(String(roleVal || "").toLowerCase());
         const draftAssignee =
-            (task.assignees || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
-            (task.assignments || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
+            (task.assignees || []).find((a) => isActiveAssignment(a) && isDraftAssignmentRole(a.assignment_role)) ||
+            (task.assignments || []).find((a) => isActiveAssignment(a) && isDraftAssignmentRole(a.assignment_role));
         if (draftAssignee) return draftAssignee.member || draftAssignee.assignee || null;
         return null;
     }, [taskDraftingJob, task]);
@@ -1282,6 +1332,161 @@ function MemberTaskCard({
                     Number(latestPendingApproval.assigned_to_id) === Number(currentUser.id)))
     );
 
+    const isDrawingRevisionRequested = Boolean(
+        taskDraftingJob?.status === "revision_requested" ||
+            latestRevision?.status === "revision_requested" ||
+            latestPendingApproval?.decision === "revision_requested" ||
+            latestPendingApproval?.decision === "rejected"
+    );
+
+    const normalizedActiveRole = normalizeRoleStr(activeRoleSlug);
+    const isDraftPersonRoleActive = ["draftperson", "draftsman", "drafter", "draftman"].includes(normalizedActiveRole);
+    const isAssignedDraftPersonActor = Boolean(
+        actorMemberId &&
+            ((taskDraftingJob && Number(taskDraftingJob.assigned_to_member_id) === Number(actorMemberId)) ||
+                (assignedDraftPerson && Number(assignedDraftPerson.id ?? assignedDraftPerson.member_id) === Number(actorMemberId)))
+    );
+    const isCurrentUserDraftPerson = Boolean(
+        isAssignedDraftPersonActor ||
+            (isDraftPersonRoleActive &&
+                Boolean(taskPermissions.hasDraftingManagePerm) &&
+                Boolean(isAssignedUser || isDraftingAssigned))
+    );
+    const canUploadCadDrawing = Boolean(
+        !isDrawingApproved &&
+            (isCurrentUserDraftPerson || (Boolean(taskPermissions.hasTaskManagerPerm) && Boolean(isDraftingAssigned)))
+    );
+    const canApproveCadDrawing = Boolean(
+        !isCurrentUserDraftPerson &&
+            !isDrawingApproved &&
+            taskDraftingJob &&
+            (Boolean(taskPermissions.hasDrawingApprovalPerm) || isAssignedToCurrentUserPendingApproval)
+    );
+    const shouldShowDraftUploadForm = Boolean(
+        canUploadCadDrawing &&
+            (showDraftUploadSection || (isCurrentUserDraftPerson && (drawingRevisions.length === 0 || isDrawingRevisionRequested)))
+    );
+    const showGenericTaskProgressActions = Boolean(canCompleteTask && !isCurrentUserDraftPerson);
+
+    useEffect(() => {
+        if (!showDetailsModal) return;
+        const nextRev = latestRevision?.revision_no
+            ? Number(latestRevision.revision_no) + 1
+            : drawingRevisions.length + 1;
+        draftUploadForm.setData((prev) => ({
+            ...prev,
+            drafting_job_id: taskDraftingJob?.id || "",
+            task_id: task.id ?? "",
+            task_source: task._source || "execution",
+            legacy_task_id: task.legacy_task_id ?? "",
+            unified_task_id: task.unified_task_id ?? "",
+            revision_no: String(nextRev || 1),
+            khasra_number: prev.khasra_number || taskDraftingJob?.khasra_number || project?.khasra_number || "",
+            site_area: prev.site_area || taskDraftingJob?.site_area || project?.site_area || "",
+            scope_of_work: prev.scope_of_work || taskDraftingJob?.scope_of_work || project?.scope_of_work || "",
+        }));
+    }, [showDetailsModal, task.id, taskDraftingJob?.id, latestRevision?.revision_no, drawingRevisions.length]);
+
+    const handleDraftSubmit = (e) => {
+        e.preventDefault();
+        draftUploadForm.post(
+            route("member.construction.projects.tasks-v2.submit-draft", { project: project.id, ...roleQuery }),
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success("CAD Drawing submitted successfully for Approval.");
+                    draftUploadForm.reset("drawing_title", "drawing_no", "changes_made", "notes", "dwg_file", "pdf_file");
+                    setShowDraftUploadSection(false);
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors)[0];
+                    toast.error(firstError || "Failed to submit CAD drawing.");
+                },
+            }
+        );
+    };
+
+    const handleRequestClarification = (e) => {
+        e.preventDefault();
+        const remarks = clarificationRemarks.trim();
+        if (!remarks) {
+            toast.error("Please enter clarification details for the Surveyor.");
+            return;
+        }
+        setSubmittingClarification(true);
+        router.post(
+            route("member.construction.projects.tasks-v2.review-survey", {
+                project: project.id,
+                taskId: task.id,
+                ...roleQuery,
+            }),
+            {
+                decision: "revision_requested",
+                remarks,
+                task_source: task._source,
+                legacy_task_id: task.legacy_task_id ?? "",
+                unified_task_id: task.unified_task_id ?? "",
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success("Clarification request sent back to the Surveyor.");
+                    setClarificationRemarks("");
+                    setShowClarificationBox(false);
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors)[0];
+                    toast.error(firstError || "Failed to send clarification request.");
+                },
+                onFinish: () => setSubmittingClarification(false),
+            }
+        );
+    };
+
+    const openCadReview = (decision) => {
+        if (!taskDraftingJob) return;
+        cadReviewForm.setData({
+            decision,
+            remarks: "",
+            drawing_approval_id: latestPendingApproval?.id || "",
+            drawing_revision_id: latestRevision?.id || "",
+        });
+        setCadReviewTarget({
+            job: taskDraftingJob,
+            latestRev: latestRevision,
+            file_path: latestRevision?.preview_image_path || null,
+        });
+    };
+
+    const handleCadReviewSubmit = (e) => {
+        e.preventDefault();
+        if (!cadReviewTarget?.job?.id) return;
+        cadReviewForm.post(
+            route("member.construction.projects.drafting-jobs.review", {
+                project: project.id,
+                draftingJob: cadReviewTarget.job.id,
+                ...roleQuery,
+            }),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    toast.success(
+                        cadReviewForm.data.decision === "approved"
+                            ? "CAD Drawing approved successfully."
+                            : "Drawing revision requested."
+                    );
+                    setCadReviewTarget(null);
+                    cadReviewForm.reset();
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors)[0];
+                    toast.error(firstError || "Failed to submit CAD review.");
+                },
+            }
+        );
+    };
+
     const primaryAssignee = useMemo(() => {
         if (assignedDraftPerson?.name) return assignedDraftPerson.name;
         if (task.supervisor?.name) return task.supervisor.name;
@@ -1313,6 +1518,8 @@ function MemberTaskCard({
         if (!showDetailsModal) {
             setActiveVisitTab(0);
             setShowModalChecklists(null);
+            setShowDraftUploadSection(false);
+            setShowClarificationBox(false);
             return undefined;
         }
         if (!detailsModalListRef.current || prefersReducedMotion()) return undefined;
@@ -1535,7 +1742,44 @@ function MemberTaskCard({
                             )}
                         </button>
 
-                        {canCompleteTask && (
+                        {isCurrentUserDraftPerson && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowDraftUploadSection(true);
+                                    setShowDetailsModal(true);
+                                }}
+                                onMouseEnter={(e) => onPopEnter?.(e, { scale: 1.04, y: -1 })}
+                                onMouseLeave={(e) => onPopLeave?.(e)}
+                                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold shadow-xs transition-colors ${
+                                    isDrawingApproved
+                                        ? "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                        : isDrawingSubmitted
+                                          ? "border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200"
+                                          : "bg-emerald-600 text-white shadow-emerald-600/15 hover:bg-emerald-500"
+                                }`}
+                                title={
+                                    isDrawingApproved
+                                        ? "CAD drawing approved"
+                                        : drawingRevisions.length > 0
+                                          ? "View or upload next CAD drawing revision"
+                                          : "Open CAD workspace and submit DWG / PDF files"
+                                }
+                            >
+                                <span>📐</span>
+                                <span>
+                                    {isDrawingApproved
+                                        ? "CAD Approved"
+                                        : isDrawingRevisionRequested
+                                          ? "Re-upload CAD Revision"
+                                          : drawingRevisions.length > 0
+                                            ? "Submit CAD Revision"
+                                            : "Submit CAD Drawing"}
+                                </span>
+                            </button>
+                        )}
+
+                        {showGenericTaskProgressActions && (
                             <>
                                 <button
                                     type="button"
@@ -2145,8 +2389,11 @@ function MemberTaskCard({
                                 );
                             })()}
 
-                            {(isDraftingAssigned || drawingRevisions.length > 0) && (
-                                <div className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20 shadow-sm">
+                            {(isDraftingAssigned || drawingRevisions.length > 0 || isCurrentUserDraftPerson) && (
+                                <div
+                                    ref={draftWorkspaceRef}
+                                    className="rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900/60 dark:bg-emerald-950/20 shadow-sm"
+                                >
                                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-3 dark:border-emerald-900/60">
                                         <div className="flex items-center gap-2">
                                             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-600 text-base text-white shadow-xs">
@@ -2162,20 +2409,49 @@ function MemberTaskCard({
                                                             Assigned Draft Person:{" "}
                                                             <strong className="text-emerald-700 dark:text-emerald-300">{assignedDraftPerson.name}</strong>
                                                         </span>
+                                                    ) : isCurrentUserDraftPerson ? (
+                                                        <span>
+                                                            Assigned Draft Person:{" "}
+                                                            <strong className="text-emerald-700 dark:text-emerald-300">{currentUser?.name || "You"}</strong>
+                                                        </span>
                                                     ) : (
                                                         <span>Drafting job linked to this task</span>
                                                     )}
                                                 </p>
                                             </div>
                                         </div>
-                                        <div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {canUploadCadDrawing && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowDraftUploadSection((prev) => !prev)}
+                                                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
+                                                >
+                                                    <span>{shouldShowDraftUploadForm ? "Hide CAD Form" : "+ Upload CAD Drawing"}</span>
+                                                </button>
+                                            )}
+                                            {canAssignApprovalAdmin && taskDraftingJob && companyApprovalAdmins.length > 0 && !isDrawingApproved && (
+                                                <AssignApprovalAdminButton
+                                                    projectId={project.id}
+                                                    draftingJob={taskDraftingJob}
+                                                    latestRevision={latestRevision}
+                                                    pendingApproval={latestPendingApproval}
+                                                    companyAdmins={companyApprovalAdmins}
+                                                    routeName="member.construction.projects.drawing-approvals.assign-admin"
+                                                    authorized={canAssignApprovalAdmin}
+                                                />
+                                            )}
                                             {isDrawingApproved ? (
                                                 <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                                     ✓ CAD Drawing Approved
                                                 </span>
+                                            ) : isDrawingRevisionRequested ? (
+                                                <span className="rounded-full bg-rose-100 px-2.5 py-1 text-[11px] font-bold text-rose-800 dark:bg-rose-950 dark:text-rose-200">
+                                                    ↺ Revision Requested
+                                                </span>
                                             ) : isDrawingSubmitted ? (
                                                 <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                                                    ⏳ Awaiting Drawing Review
+                                                    ⏳ Pending CAD Approval
                                                 </span>
                                             ) : (
                                                 <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
@@ -2184,6 +2460,253 @@ function MemberTaskCard({
                                             )}
                                         </div>
                                     </div>
+
+                                    {isDrawingRevisionRequested && (taskDraftingJob?.rejection_reason || latestPendingApproval?.remarks) && (
+                                        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                                            <p className="font-bold">Revision Remarks from Reviewer:</p>
+                                            <p className="mt-1">{taskDraftingJob?.rejection_reason || latestPendingApproval?.remarks}</p>
+                                        </div>
+                                    )}
+
+                                    {shouldShowDraftUploadForm && (
+                                        <form
+                                            id={`cad-upload-form-${task.id}`}
+                                            onSubmit={handleDraftSubmit}
+                                            className="mt-4 space-y-3 rounded-xl border border-emerald-200/80 bg-white p-4 shadow-2xs dark:border-emerald-900/60 dark:bg-slate-900"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                                                <div>
+                                                    <h5 className="text-xs font-bold text-slate-900 dark:text-white">
+                                                        Submit CAD Drawing Files (DWG / PDF / Image)
+                                                    </h5>
+                                                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                                        Upload CAD drawings and site layout details based on the completed survey submission.
+                                                    </p>
+                                                </div>
+                                                {(taskVisits.length > 0 || isSurveyorTask) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowClarificationBox((prev) => !prev)}
+                                                        className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300"
+                                                    >
+                                                        {showClarificationBox ? "Hide Clarification Box" : "Request Clarification from Surveyor"}
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Drawing Title
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={draftUploadForm.data.drawing_title}
+                                                        onChange={(e) => draftUploadForm.setData("drawing_title", e.target.value)}
+                                                        placeholder="e.g. Plot Topographic & Boundary CAD"
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Drawing No. <span className="text-rose-500">*</span>
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        required
+                                                        value={draftUploadForm.data.drawing_no}
+                                                        onChange={(e) => draftUploadForm.setData("drawing_no", e.target.value)}
+                                                        placeholder="e.g. DWG-001"
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                    {draftUploadForm.errors?.drawing_no && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.drawing_no}</p>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Drawing Type <span className="text-rose-500">*</span>
+                                                    </label>
+                                                    <select
+                                                        required
+                                                        value={draftUploadForm.data.drawing_type}
+                                                        onChange={(e) => draftUploadForm.setData("drawing_type", e.target.value)}
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    >
+                                                        <option value="Architectural Plan / CAD">Architectural Plan / CAD</option>
+                                                        <option value="Topographic Survey Map">Topographic Survey Map</option>
+                                                        <option value="Boundary & Plot Layout">Boundary & Plot Layout</option>
+                                                        <option value="Structural Layout">Structural Layout</option>
+                                                        <option value="Working Drawing">Working Drawing</option>
+                                                        <option value="As-Built Drawing">As-Built Drawing</option>
+                                                    </select>
+                                                    {draftUploadForm.errors?.drawing_type && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.drawing_type}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Khasra No.
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={draftUploadForm.data.khasra_number}
+                                                        onChange={(e) => draftUploadForm.setData("khasra_number", e.target.value)}
+                                                        placeholder="e.g. KH-104/2"
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Site Area
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        value={draftUploadForm.data.site_area}
+                                                        onChange={(e) => draftUploadForm.setData("site_area", e.target.value)}
+                                                        placeholder="e.g. 2400 sq.ft"
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Revision No.
+                                                    </label>
+                                                    <input
+                                                        type="number"
+                                                        min="1"
+                                                        value={draftUploadForm.data.revision_no}
+                                                        onChange={(e) => draftUploadForm.setData("revision_no", e.target.value)}
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        DWG / CAD File
+                                                    </label>
+                                                    <input
+                                                        type="file"
+                                                        accept=".dwg,.dxf,.cad,.pdf,.png,.jpg,.jpeg,.webp,.zip"
+                                                        onChange={(e) => draftUploadForm.setData("dwg_file", e.target.files?.[0] || null)}
+                                                        className="mt-1 block w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100 dark:text-slate-300 dark:file:bg-emerald-950/60 dark:file:text-emerald-300"
+                                                    />
+                                                    {draftUploadForm.errors?.dwg_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.dwg_file}</p>
+                                                    )}
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        PDF / Preview Sheet
+                                                    </label>
+                                                    <input
+                                                        type="file"
+                                                        accept=".pdf,.png,.jpg,.jpeg,.webp"
+                                                        onChange={(e) => draftUploadForm.setData("pdf_file", e.target.files?.[0] || null)}
+                                                        className="mt-1 block w-full text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-emerald-700 hover:file:bg-emerald-100 dark:text-slate-300 dark:file:bg-emerald-950/60 dark:file:text-emerald-300"
+                                                    />
+                                                    {draftUploadForm.errors?.pdf_file && (
+                                                        <p className="mt-1 text-[11px] font-medium text-rose-600">{draftUploadForm.errors.pdf_file}</p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Scope of Work Summary
+                                                    </label>
+                                                    <textarea
+                                                        rows={2}
+                                                        value={draftUploadForm.data.scope_of_work}
+                                                        onChange={(e) => draftUploadForm.setData("scope_of_work", e.target.value)}
+                                                        placeholder="Measured boundary, setbacks, levels..."
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                                <div>
+                                                    <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                                                        Changes Made / Drafting Notes
+                                                    </label>
+                                                    <textarea
+                                                        rows={2}
+                                                        value={draftUploadForm.data.changes_made}
+                                                        onChange={(e) => draftUploadForm.setData("changes_made", e.target.value)}
+                                                        placeholder="Summary of CAD preparation or updates..."
+                                                        className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-emerald-500 focus:ring-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                                                {showDraftUploadSection && drawingRevisions.length > 0 && !isDrawingRevisionRequested && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setShowDraftUploadSection(false)}
+                                                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                )}
+                                                <button
+                                                    type="submit"
+                                                    disabled={draftUploadForm.processing}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
+                                                >
+                                                    {draftUploadForm.processing ? "Uploading Drawing..." : "Submit CAD Drawing for Approval ➔"}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
+
+                                    {showClarificationBox && (
+                                        <form
+                                            onSubmit={handleRequestClarification}
+                                            className="mt-3 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/60 dark:bg-amber-950/30"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <h5 className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                                    Request Survey Clarification / Revision from Surveyor
+                                                </h5>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowClarificationBox(false)}
+                                                    className="text-xs text-amber-700 hover:text-amber-900 dark:text-amber-300"
+                                                >
+                                                    ✕
+                                                </button>
+                                            </div>
+                                            <textarea
+                                                rows={2}
+                                                required
+                                                value={clarificationRemarks}
+                                                onChange={(e) => setClarificationRemarks(e.target.value)}
+                                                placeholder="Describe missing measurements, boundary doubts, or survey photo clarification needed..."
+                                                className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-amber-500 focus:ring-amber-500 dark:border-amber-800 dark:bg-slate-900 dark:text-white"
+                                            />
+                                            <div className="flex justify-end gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowClarificationBox(false)}
+                                                    className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-200"
+                                                >
+                                                    Cancel
+                                                </button>
+                                                <button
+                                                    type="submit"
+                                                    disabled={submittingClarification}
+                                                    className="rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-60"
+                                                >
+                                                    {submittingClarification ? "Sending..." : "Send to Surveyor"}
+                                                </button>
+                                            </div>
+                                        </form>
+                                    )}
 
                                     {drawingRevisions.length > 0 ? (
                                         <div className="mt-3.5 space-y-2.5">
@@ -2217,8 +2740,8 @@ function MemberTaskCard({
                                                                 </span>
                                                                 <StatusBadge value={rev.status || "submitted"} />
                                                             </div>
-                                                            {rev.changes_made && (
-                                                                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Notes: {rev.changes_made}</p>
+                                                            {(rev.changes_made || rev.notes) && (
+                                                                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Notes: {rev.changes_made || rev.notes}</p>
                                                             )}
                                                         </div>
                                                         <div className="flex flex-wrap items-center gap-2">
@@ -2248,45 +2771,134 @@ function MemberTaskCard({
                                                 );
                                             })}
                                         </div>
-                                    ) : (
+                                    ) : !shouldShowDraftUploadForm ? (
                                         <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
                                             No drawing revisions uploaded yet.
                                         </p>
+                                    ) : null}
+
+                                    {canApproveCadDrawing && (isDrawingSubmitted || isDrawingRevisionRequested) && (
+                                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 dark:border-amber-900/60 dark:bg-amber-950/30">
+                                            <div>
+                                                <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                                    CAD Drawing Review & Approval Action
+                                                </p>
+                                                <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                                                    Review the uploaded drawing sheets to approve or request a revision.
+                                                </p>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCadReview("revision_requested")}
+                                                    className="rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-slate-900 dark:text-rose-300"
+                                                >
+                                                    ↺ Request Drawing Revision
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCadReview("approved")}
+                                                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500"
+                                                >
+                                                    ✓ Approve CAD Drawing & Advance Stage
+                                                </button>
+                                            </div>
+                                        </div>
                                     )}
                                 </div>
                             )}
                         </div>
 
-                        {canCompleteTask && (
+                        {(isCurrentUserDraftPerson || showGenericTaskProgressActions) && (
                             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-6 py-3.5 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/60">
-                                <span className="text-xs text-slate-500 dark:text-slate-400">
-                                    Task progress: <strong className="text-slate-800 dark:text-slate-200">{progress}%</strong>
-                                </span>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setShowDetailsModal(false);
-                                            setShowProgressModal(true);
-                                        }}
-                                        className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                    >
-                                        Update Status & Progress
-                                    </button>
-                                    {!isTaskCompleted && (
-                                        <button
-                                            type="button"
-                                            disabled={completingTask}
-                                            onClick={() => {
-                                                setShowDetailsModal(false);
-                                                handleMarkTaskComplete();
-                                            }}
-                                            className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
-                                        >
-                                            {completingTask ? "Completing..." : "✓ Mark Task Complete"}
-                                        </button>
-                                    )}
-                                </div>
+                                {isCurrentUserDraftPerson ? (
+                                    <>
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowDetailsModal(false)}
+                                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                            >
+                                                Close
+                                            </button>
+                                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                                                {drawingRevisions.length > 0
+                                                    ? `${drawingRevisions.length} CAD revision${drawingRevisions.length > 1 ? "s" : ""} uploaded`
+                                                    : "Ready for CAD Drawing upload"}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {!isDrawingApproved && (taskVisits.length > 0 || isSurveyorTask) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setShowClarificationBox(true);
+                                                        draftWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                                    }}
+                                                    className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                                >
+                                                    Need Survey Clarification?
+                                                </button>
+                                            )}
+                                            {isDrawingApproved ? (
+                                                <span className="rounded-xl bg-emerald-100 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                                                    ✓ CAD Drawing Approved
+                                                </span>
+                                            ) : shouldShowDraftUploadForm ? (
+                                                <button
+                                                    type="submit"
+                                                    form={`cad-upload-form-${task.id}`}
+                                                    disabled={draftUploadForm.processing}
+                                                    className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
+                                                >
+                                                    {draftUploadForm.processing ? "Uploading Drawing..." : "Upload & Submit CAD Drawing ➔"}
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setShowDraftUploadSection(true);
+                                                        draftWorkspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                                    }}
+                                                    className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500"
+                                                >
+                                                    Upload & Submit CAD Drawing ➔
+                                                </button>
+                                            )}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                                            Task progress: <strong className="text-slate-800 dark:text-slate-200">{progress}%</strong>
+                                        </span>
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setShowDetailsModal(false);
+                                                    setShowProgressModal(true);
+                                                }}
+                                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                            >
+                                                Update Status & Progress
+                                            </button>
+                                            {!isTaskCompleted && (
+                                                <button
+                                                    type="button"
+                                                    disabled={completingTask}
+                                                    onClick={() => {
+                                                        setShowDetailsModal(false);
+                                                        handleMarkTaskComplete();
+                                                    }}
+                                                    className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
+                                                >
+                                                    {completingTask ? "Completing..." : "✓ Mark Task Complete"}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         )}
                     </div>
@@ -2751,6 +3363,18 @@ function MemberTaskCard({
                         </div>
                     </form>
                 </Modal>
+            )}
+
+            {cadReviewTarget && (
+                <CadReviewModal
+                    reviewTarget={cadReviewTarget}
+                    form={cadReviewForm}
+                    onClose={() => {
+                        setCadReviewTarget(null);
+                        cadReviewForm.reset();
+                    }}
+                    onSubmit={handleCadReviewSubmit}
+                />
             )}
         </>
     );

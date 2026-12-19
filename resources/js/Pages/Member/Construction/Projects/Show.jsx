@@ -40,7 +40,14 @@ function SnapshotRow({ label, value, badge = null }) {
     );
 }
 
-export default function ProjectShow({ project, activityLog = [], roles = [], workflowSummary = null }) {
+export default function ProjectShow({
+    project,
+    activityLog = [],
+    roles = [],
+    workflowSummary = null,
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin = false,
+}) {
     const pageProps = usePage().props;
     const {
         hasPerm,
@@ -101,13 +108,13 @@ export default function ProjectShow({ project, activityLog = [], roles = [], wor
     const canManageChecklists = hasPerm([
         "execution.create",
         "execution.edit",
-        "execution_task.manage",
-        "execution.task.update",
-        "execution.manage",
-        "survey_plan.manage",
-        "survey.create",
-        "survey.submit",
+        "checklist.manage",
+        "checklist.create",
+        "checklist.edit",
     ]);
+    const showDynamicChecklistManager = showRestrictedAdminSections
+        ? (isSuperAdmin || canManageChecklists || hasPerm(["execution_task.manage", "execution.manage"]))
+        : canManageChecklists;
     const canEditScopeOfWork = !isRestrictedRole && showRestrictedAdminSections && hasPerm(["project.edit", "project.manage"]);
 
     const assignedCadAdminName = useMemo(() => {
@@ -291,24 +298,28 @@ export default function ProjectShow({ project, activityLog = [], roles = [], wor
                     project={project}
                     roles={roles}
                     workflowSummary={workflowSummary}
+                    companyApprovalAdmins={companyApprovalAdmins}
+                    canAssignApprovalAdmin={canAssignApprovalAdmin}
                     variant="member"
                 />
             )}
 
-            <div id="project-checklist-workspace" className="scroll-mt-28">
-                <DynamicChecklistManager
-                    project={project}
-                    namespace="member"
-                    variant="project-show"
-                    enableDeltaPoll
-                    canManage={canManageChecklists}
-                    initialCounts={{
-                        total: checklistCounts.total,
-                        completed: checklistCounts.completed,
-                        completion: checklistCompletion,
-                    }}
-                />
-            </div>
+            {showDynamicChecklistManager && (
+                <div id="project-checklist-workspace" className="scroll-mt-28">
+                    <DynamicChecklistManager
+                        project={project}
+                        namespace="member"
+                        variant="project-show"
+                        enableDeltaPoll
+                        canManage={canManageChecklists}
+                        initialCounts={{
+                            total: checklistCounts.total,
+                            completed: checklistCounts.completed,
+                            completion: checklistCompletion,
+                        }}
+                    />
+                </div>
+            )}
 
             <div className="grid gap-6 xl:grid-cols-2">
                 <SectionCard title="Daily Progress & Attendance" description="Submissions, attendance and materials snapshot.">

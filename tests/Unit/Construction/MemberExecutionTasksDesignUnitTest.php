@@ -128,10 +128,16 @@ class MemberExecutionTasksDesignUnitTest extends TestCase
             $this->assertStringContainsString($expectedSection, $memberShow, "Member Show.jsx must include [{$expectedSection}]");
         }
 
-        // Non-admin member project show must never render Team Assignment or Billing & Handover
+        // Non-admin member project show must never render Team Assignment or Billing & Handover,
+        // and must gate Dynamic Checklist Manager strictly by admin/checklist permission
         $this->assertStringNotContainsString('Team Assignment', $memberShow);
         $this->assertStringNotContainsString('Billing & Handover', $memberShow);
         $this->assertStringNotContainsString('indigo-', $memberShow);
+        $this->assertStringContainsString('{showDynamicChecklistManager && (', $memberShow);
+        $this->assertStringContainsString('{showDynamicChecklistManager && (', $superShow);
+        $adminShow = file_get_contents(resource_path('js/Pages/Admin/Construction/Projects/Show.jsx'));
+        $this->assertIsString($adminShow);
+        $this->assertStringContainsString('{showDynamicChecklistManager && (', $adminShow);
 
         // SuperAdmin Show.jsx also gates Team Assignment and Billing & Handover for non-admin / restricted actors
         $this->assertStringContainsString('showBillingAndHandover', $superShow);
@@ -176,5 +182,72 @@ class MemberExecutionTasksDesignUnitTest extends TestCase
         $this->assertStringContainsString('$isRestrictedMemberActor', $adminController);
         $this->assertStringContainsString("where('actor_id', \$actor->getKey())", $superController);
         $this->assertStringContainsString("where('actor_id', \$actor->getKey())", $adminController);
+    }
+
+    public function test_draft_person_cad_submission_clarification_and_approval_flow_is_wired(): void
+    {
+        $routes = file_get_contents(base_path('routes/web.php'));
+        $memberController = file_get_contents(app_path('Http/Controllers/Member/ConstructionController.php'));
+        $memberShow = file_get_contents(resource_path('js/Pages/Member/Construction/Projects/Show.jsx'));
+        $panel = file_get_contents(resource_path('js/Pages/Construction/Components/ExecutionTasksPanel.jsx'));
+
+        $this->assertIsString($routes);
+        $this->assertIsString($memberController);
+        $this->assertIsString($memberShow);
+        $this->assertIsString($panel);
+
+        foreach ([
+            "->name('projects.tasks-v2.submit-draft')",
+            "->name('projects.tasks-v2.review-survey')",
+            "->name('projects.drafting-jobs.review')",
+            "->name('projects.drawing-approvals.assign-admin')",
+        ] as $routeNeedle) {
+            $this->assertStringContainsString($routeNeedle, $routes, "Member route [{$routeNeedle}] must be registered.");
+        }
+
+        foreach ([
+            'public function submitProjectDraftDrawing(',
+            'public function reviewProjectSurvey(',
+            'public function reviewProjectDraftingJob(',
+            'private function ensureDraftingJobForTask(',
+            "'companyApprovalAdmins' => \$companyApprovalAdmins",
+            "'canAssignApprovalAdmin' => \$canAssignApprovalAdmin",
+            "\$decision === 'revision_requested'",
+            "'assignment_role' => \$assignmentRole",
+            "pluck('survey_visit_id')",
+        ] as $ctrlNeedle) {
+            $this->assertStringContainsString($ctrlNeedle, $memberController, "Member controller missing [{$ctrlNeedle}].");
+        }
+
+        $this->assertStringNotContainsString(
+            "SurveySubmission::whereIn('id', \$linkedSubIds)\n                    ->whereNotNull('execution_task_id')",
+            $memberController
+        );
+
+        $this->assertStringContainsString('companyApprovalAdmins={companyApprovalAdmins}', $memberShow);
+        $this->assertStringContainsString('canAssignApprovalAdmin={canAssignApprovalAdmin}', $memberShow);
+
+        foreach ([
+            'isCurrentUserDraftPerson',
+            'shouldShowDraftUploadForm',
+            'Submit CAD Drawing',
+            'Submit CAD Drawing Files (DWG / PDF / Image)',
+            'drawing_title',
+            'drawing_no',
+            'drawing_type',
+            'khasra_number',
+            'site_area',
+            'dwg_file',
+            'pdf_file',
+            'Request Clarification from Surveyor',
+            'member.construction.projects.tasks-v2.submit-draft',
+            'member.construction.projects.tasks-v2.review-survey',
+            'member.construction.projects.drafting-jobs.review',
+            'member.construction.projects.drawing-approvals.assign-admin',
+            '<AssignApprovalAdminButton',
+            '<CadReviewModal',
+        ] as $uiNeedle) {
+            $this->assertStringContainsString($uiNeedle, $panel, "ExecutionTasksPanel missing [{$uiNeedle}].");
+        }
     }
 }

@@ -750,6 +750,72 @@ class Member extends Authenticatable
         return (bool) $this->is_calling_team;
     }
 
+    /**
+     * Check whether this member holds a construction or system role slug.
+     */
+    public function hasRole(string $slug, ?int $projectId = null, bool $includeProjectAssignments = true): bool
+    {
+        $normalized = strtolower(trim($slug));
+        if ($normalized === '') {
+            return false;
+        }
+
+        $aliases = match ($normalized) {
+            'super_admin', 'superadmin', 'super-admin' => ['super_admin', 'superadmin', 'super-admin'],
+            'admin' => ['admin'],
+            'project_admin', 'project-admin' => ['project_admin', 'project-admin'],
+            'driver', 'vehicle_driver', 'vehicle driver' => ['vehicle_driver', 'driver'],
+            'draft_person', 'draftsman', 'draft man', 'draft_man' => ['draft_person', 'draftsman', 'draft_man'],
+            'surveyor', 'survey_man', 'survey-man' => ['surveyor', 'survey_man', 'survey-man'],
+            default => [$normalized],
+        };
+
+        $memberSlug = strtolower(trim((string) ($this->slug ?? '')));
+        if ($memberSlug !== '' && in_array($memberSlug, $aliases, true)) {
+            return true;
+        }
+
+        $constructionCatalog = ReferenceCatalogCache::instance()->constructionRoles()['by_id'] ?? [];
+        foreach ($this->resolveActiveRoleAssignments() as $assignment) {
+            if ($projectId !== null) {
+                if ($assignment->project_id !== null && (int) $assignment->project_id !== $projectId) {
+                    continue;
+                }
+            } elseif (! $includeProjectAssignments && $assignment->project_id !== null) {
+                continue;
+            }
+
+            $cRole = $constructionCatalog[(int) $assignment->role_id] ?? null;
+            $assignedSlug = strtolower(trim((string) ($cRole['slug'] ?? $assignment->role?->slug ?? '')));
+            if ($assignedSlug !== '' && in_array($assignedSlug, $aliases, true)) {
+                return true;
+            }
+        }
+
+        $hasAssignmentHistory = $this->hasRoleAssignmentHistory();
+        $isAdminSlugCheck = array_intersect($aliases, ['super_admin', 'superadmin', 'super-admin', 'admin', 'project_admin', 'project-admin']) !== [];
+
+        if (! $hasAssignmentHistory || $isAdminSlugCheck) {
+            $rawRoles = $this->attributes['roles'] ?? $this->getRawOriginal('roles');
+            $decodedRoles = is_array($rawRoles) ? $rawRoles : (json_decode((string) ($rawRoles ?? ''), true) ?: []);
+            $targetIds = array_values(array_unique(array_filter(array_map(
+                static fn (string $alias): ?int => self::resolveSystemRoleIdForSlug($alias),
+                $aliases
+            ))));
+
+            foreach ($decodedRoles as $entry) {
+                if (is_numeric($entry) && in_array((int) $entry, $targetIds, true)) {
+                    return true;
+                }
+                if (is_string($entry) && in_array(strtolower(trim($entry)), $aliases, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public function getRoleName($roleId)
     {
         // Get role name from relationship

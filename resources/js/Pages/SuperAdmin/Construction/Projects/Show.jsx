@@ -398,6 +398,12 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         "execution.create",
         "execution.edit",
     ]);
+    const showDynamicChecklistManager = isRootSuperAdmin || canManageChecklist || (
+        !isRestrictedRole &&
+        !isEmployeeView &&
+        isAdminUser &&
+        hasPerm(["execution.manage", "execution_task.manage", "checklist.manage"])
+    );
 
     const canTransferTask = hasPerm("execution.edit");
     const canEditScopeOfWork = !isDraftPersonUser && (isAdminUser || hasPerm(["project.edit", "project.manage"]));
@@ -2032,16 +2038,18 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 </div>
             </div>
 
-            <div id="project-checklist-workspace" className="scroll-mt-28">
-                <DynamicChecklistManager
-                    project={project}
-                    namespace="super"
-                    variant="project-show"
-                    enableDeltaPoll
-                    canManage={canManageChecklist}
-                    initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
-                />
-            </div>
+            {showDynamicChecklistManager && (
+                <div id="project-checklist-workspace" className="scroll-mt-28">
+                    <DynamicChecklistManager
+                        project={project}
+                        namespace="super"
+                        variant="project-show"
+                        enableDeltaPoll
+                        canManage={canManageChecklist}
+                        initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
+                    />
+                </div>
+            )}
 
             <div className={`grid gap-6 ${showBillingAndHandover ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}>
                 <SectionCard title="Daily Progress & Attendance" description="Submissions, attendance and materials snapshot.">

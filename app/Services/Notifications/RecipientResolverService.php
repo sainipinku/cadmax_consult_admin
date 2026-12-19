@@ -94,7 +94,7 @@ class RecipientResolverService
     }
 
     /**
-     * Resolve Admin recipients for a company/project (`admin`, `project_admin` Members + company SuperAdmins).
+     * Resolve Admin recipients for a company/project (`admin`, `project_admin` Members + project/company SuperAdmins).
      *
      * @return Collection<int, Model>
      */
@@ -102,6 +102,37 @@ class RecipientResolverService
     {
         $resolvedCompanyId = $companyId ?? ($project?->company_id ? (int) $project->company_id : null);
         $recipients = collect();
+
+        if ($project) {
+            // 1. Project team members explicitly holding admin or project_admin roles on this project
+            $projectTeam = ProjectTeamMember::query()
+                ->with(['member', 'role'])
+                ->where('project_id', $project->id)
+                ->where('status', 'active')
+                ->get();
+
+            foreach ($projectTeam as $ptm) {
+                $slug = strtolower((string) ($ptm->role?->slug ?? $ptm->role ?? ''));
+                if ($ptm->member && in_array($slug, self::ADMIN_ROLE_SLUGS, true)) {
+                    $recipients->push($ptm->member);
+                }
+            }
+
+            // 2. Project-scoped MemberRoleAssignment for admin / project_admin
+            $adminRoleIds = $this->roleIdsForSlugs(self::ADMIN_ROLE_SLUGS, $resolvedCompanyId);
+            if ($adminRoleIds !== []) {
+                $assignedAdminIds = MemberRoleAssignment::query()
+                    ->where('project_id', $project->id)
+                    ->where('status', 1)
+                    ->whereIn('role_id', $adminRoleIds)
+                    ->pluck('member_id')
+                    ->all();
+
+                if ($assignedAdminIds !== []) {
+                    $recipients = $recipients->merge(Member::query()->whereIn('id', $assignedAdminIds)->get());
+                }
+            }
+        }
 
         if ($resolvedCompanyId) {
             $recipients = $recipients->merge($this->membersByRoleSlugsInCompany(self::ADMIN_ROLE_SLUGS, $resolvedCompanyId));
@@ -111,10 +142,24 @@ class RecipientResolverService
                     SuperAdmin::query()->where('company_id', $resolvedCompanyId)->get()
                 );
             }
-        } elseif ($includeSuperAdmin && $project && $project->created_by_type === SuperAdmin::class && $project->created_by_id) {
-            $sa = SuperAdmin::query()->find($project->created_by_id);
-            if ($sa) {
-                $recipients->push($sa);
+        }
+
+        if ($includeSuperAdmin && $project) {
+            if ($project->created_by_type === SuperAdmin::class && $project->created_by_id) {
+                $sa = SuperAdmin::query()->find($project->created_by_id);
+                if ($sa) {
+                    $recipients->push($sa);
+                }
+            }
+
+            if ($project->company_id && \Illuminate\Support\Facades\Schema::hasColumn('construction_companies', 'created_by_id')) {
+                $company = $project->relationLoaded('company') ? $project->company : $project->company()->first();
+                if ($company && ($company->created_by_type ?? null) === SuperAdmin::class && ! empty($company->created_by_id)) {
+                    $companyOwnerSa = SuperAdmin::query()->find($company->created_by_id);
+                    if ($companyOwnerSa) {
+                        $recipients->push($companyOwnerSa);
+                    }
+                }
             }
         }
 
@@ -183,7 +228,7 @@ class RecipientResolverService
         $surveyors = collect();
         foreach ($projectTeam as $ptm) {
             $slug = strtolower((string) ($ptm->role?->slug ?? $ptm->role ?? ''));
-            if ($ptm->member && ($slug === 'surveyor' || $ptm->member->hasRole('surveyor'))) {
+            if ($ptm->member && ($slug === 'surveyor' || $ptm->member->hasRole('surveyor', $project->id))) {
                 $surveyors->push($ptm->member);
             }
         }
@@ -220,12 +265,28 @@ class RecipientResolverService
     public function membersByRoleSlugsInCompany(array $slugs, int $companyId): Collection
     {
         $roleIds = $this->roleIdsForSlugs($slugs, $companyId);
+        $companySpecificRoleIds = ConstructionRole::query()
+            ->whereIn('slug', array_map(static fn (string $s): string => strtolower(trim($s)), $slugs))
+            ->where('company_id', $companyId)
+            ->pluck('id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
         $superAdminIds = SuperAdmin::query()->where('company_id', $companyId)->pluck('id')->all();
 
         $memberIdsFromAssignments = $roleIds !== []
             ? MemberRoleAssignment::query()
                 ->where('status', 1)
+                ->whereNull('project_id')
                 ->whereIn('role_id', $roleIds)
+                ->pluck('member_id')
+                ->all()
+            : [];
+
+        $memberIdsFromCompanyScopedRoles = $companySpecificRoleIds !== []
+            ? MemberRoleAssignment::query()
+                ->where('status', 1)
+                ->whereNull('project_id')
+                ->whereIn('role_id', $companySpecificRoleIds)
                 ->pluck('member_id')
                 ->all()
             : [];
@@ -233,12 +294,14 @@ class RecipientResolverService
         $query = Member::query()->where('status', Member::STATUS_ACTIVE);
 
         if ($superAdminIds !== []) {
-            $query->where(function ($sub) use ($superAdminIds, $memberIdsFromAssignments) {
+            $query->where(function ($sub) use ($superAdminIds, $memberIdsFromCompanyScopedRoles) {
                 $sub->whereIn('created_by', $superAdminIds);
-                if ($memberIdsFromAssignments !== []) {
-                    $sub->orWhereIn('id', $memberIdsFromAssignments);
+                if ($memberIdsFromCompanyScopedRoles !== []) {
+                    $sub->orWhereIn('id', $memberIdsFromCompanyScopedRoles);
                 }
             });
+        } elseif ($memberIdsFromCompanyScopedRoles !== []) {
+            $query->whereIn('id', $memberIdsFromCompanyScopedRoles);
         } elseif ($memberIdsFromAssignments !== []) {
             $query->whereIn('id', $memberIdsFromAssignments);
         } else {
@@ -251,7 +314,7 @@ class RecipientResolverService
             }
 
             foreach ($slugs as $slug) {
-                if ($member->hasRole($slug)) {
+                if ($member->hasRole($slug, null, false)) {
                     return true;
                 }
             }

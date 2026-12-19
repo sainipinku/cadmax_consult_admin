@@ -478,7 +478,12 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                             : x
                                                                     )
                                                                 );
-                                                                if (n.type === "job_applied") {
+                                                                const projectId = n?.project_id || n?.data?.project_id;
+                                                                if (projectId) {
+                                                                    window.location.href = `/admin/construction/projects/${projectId}`;
+                                                                } else if (n?.category) {
+                                                                    window.location.href = safeRoute("admin.construction.dashboard", "/admin/construction");
+                                                                } else if (n.type === "job_applied") {
                                                                     window.location.href = route("admin.job.applications.index");
                                                                 } else {
                                                                     window.location.href = route("admin.job.posts.listing");
@@ -486,16 +491,35 @@ export default function AuthenticatedLayout({ header, children }) {
                                                             }}
                                                         >
                                                             <div className="w-full flex items-start justify-between gap-2">
-                                                                <div
-                                                                    className={
-                                                                        "text-sm " +
-                                                                        (n.status === "unread" && !n.viewed_at ? "font-semibold" : "font-normal")
-                                                                    }
-                                                                >
-                                                                    {notificationText(n)}
+                                                                <div className="min-w-0 flex-1">
+                                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                                        <span
+                                                                            className={
+                                                                                "text-sm " +
+                                                                                (n.status === "unread" && !n.viewed_at ? "font-semibold" : "font-normal")
+                                                                            }
+                                                                        >
+                                                                            {notificationText(n)}
+                                                                        </span>
+                                                                        {n?.priority === "critical" && (
+                                                                            <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                                                                Critical
+                                                                            </span>
+                                                                        )}
+                                                                        {n?.priority === "important" && (
+                                                                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                                                                Important
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                    {n?.data?.message && n.data.message !== notificationText(n) && (
+                                                                        <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                                                                            {n.data.message}
+                                                                        </p>
+                                                                    )}
                                                                 </div>
                                                                 {n.status === "unread" && !n.viewed_at && (
-                                                                    <span className="mt-[6px] w-2 h-2 rounded-full bg-emerald-600" />
+                                                                    <span className="mt-[6px] w-2 h-2 shrink-0 rounded-full bg-emerald-600" />
                                                                 )}
                                                             </div>
                                                             <div className="text-xs text-gray-500">

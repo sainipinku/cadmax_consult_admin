@@ -102,9 +102,16 @@ class GpsEvaluationService
             );
 
             $supervisors = $this->recipients->resolveSupervisors($project, null, $member);
-            if ($supervisors->isEmpty()) {
+            $admins = ! empty($rules['escalate_critical_to_admin'])
+                ? $this->recipients->resolveAdmins($project, null, true, $member)
+                : collect();
+
+            if ($supervisors->isEmpty() && $admins->isEmpty()) {
                 continue;
             }
+
+            $supervisorOrAdminTargets = $supervisors->isNotEmpty() ? $supervisors : $admins;
+            $criticalTargets = $supervisors->merge($admins);
 
             $context = [
                 'project_id' => $project->id,
@@ -130,7 +137,7 @@ class GpsEvaluationService
                 if ($wasOutside || ! $this->hasActiveCooldown($insideKey)) {
                     $this->dispatcher->dispatch(
                         'reached_assigned_site',
-                        $supervisors,
+                        $supervisorOrAdminTargets,
                         $context,
                         $member,
                         [
@@ -144,7 +151,7 @@ class GpsEvaluationService
                 $wasInside = $this->dispatcher->resolveCooldown($insideKey) > 0;
                 $this->dispatcher->dispatch(
                     'outside_assigned_location',
-                    $supervisors,
+                    $criticalTargets,
                     $context,
                     $member,
                     [
@@ -156,7 +163,7 @@ class GpsEvaluationService
                 if ($wasInside) {
                     $this->dispatcher->dispatch(
                         'left_assigned_site',
-                        $supervisors,
+                        $supervisorOrAdminTargets,
                         $context,
                         $member,
                         [
@@ -171,7 +178,7 @@ class GpsEvaluationService
                 if ($distanceMeters >= $deviationThreshold) {
                     $this->dispatcher->dispatch(
                         'location_deviation',
-                        $supervisors,
+                        $criticalTargets,
                         $context,
                         $member,
                         [
@@ -239,7 +246,11 @@ class GpsEvaluationService
 
             if ($minutesSilent >= $lostMinutes) {
                 $supervisors = $this->recipients->resolveSupervisors($project, null, $member);
-                $targets = $supervisors->push($member);
+                $targets = $supervisors->values();
+                if (! empty($rules['escalate_critical_to_admin'])) {
+                    $targets = $targets->merge($this->recipients->resolveAdmins($project, null, true, $member));
+                }
+                $targets = $targets->push($member);
 
                 $sent = $this->dispatcher->dispatch(
                     'gps_signal_lost',

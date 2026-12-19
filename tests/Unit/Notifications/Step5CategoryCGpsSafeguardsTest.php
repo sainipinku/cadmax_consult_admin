@@ -7,6 +7,7 @@ use App\Models\ConstructionRole;
 use App\Models\Employee;
 use App\Models\EmployeeLocation;
 use App\Models\Member;
+use App\Models\MemberRoleAssignment;
 use App\Models\Notification;
 use App\Models\Project;
 use App\Models\ProjectTeamMember;
@@ -106,6 +107,30 @@ class Step5CategoryCGpsSafeguardsTest extends TestCase
             $table->unsignedBigInteger('role_id');
             $table->unsignedBigInteger('project_id')->nullable();
             $table->integer('status')->default(1);
+            $table->timestamps();
+        });
+
+        Schema::create('construction_permissions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->string('slug');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        Schema::create('construction_drafting_jobs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('assigned_to_member_id')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('job_posts', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uuid')->nullable();
+            $table->string('title')->nullable();
+            $table->string('company')->nullable();
+            $table->string('status')->nullable();
+            $table->unsignedBigInteger('created_by')->nullable();
             $table->timestamps();
         });
 
@@ -258,5 +283,125 @@ class Step5CategoryCGpsSafeguardsTest extends TestCase
         $summary = app(ScheduledNotificationEvaluator::class)->evaluateAll(now());
         $this->assertGreaterThan(0, $summary['no_movement_detected']);
         $this->assertTrue(Notification::where('listing_id', $supervisor->id)->where('event_key', 'no_movement_detected')->exists());
+    }
+
+    public function test_critical_location_alerts_escalate_to_project_admin_and_super_admin_and_appear_in_admin_bell(): void
+    {
+        $company = Company::create(['name' => 'Critical Esc Co']);
+        $sa = SuperAdmin::create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'name' => 'Project SuperAdmin',
+            'email' => 'sa-gps@example.com',
+            'status' => 1,
+        ]);
+
+        $projectAdminRole = ConstructionRole::create(['company_id' => $company->id, 'name' => 'Project Admin', 'slug' => 'project_admin']);
+        $draftRole = ConstructionRole::create(['company_id' => $company->id, 'name' => 'Draft Person', 'slug' => 'draft_person']);
+        $reviewerRole = ConstructionRole::create(['company_id' => $company->id, 'name' => 'Review Approver', 'slug' => 'review_approver']);
+
+        $projectAdmin = Member::create(['uuid' => (string) Str::uuid(), 'created_by' => $sa->id, 'name' => 'Project Admin Member', 'status' => 1]);
+        $draftsman = Member::create(['uuid' => (string) Str::uuid(), 'created_by' => $sa->id, 'name' => 'Draft Person Only', 'status' => 1]);
+        $surveyor = Member::create(['uuid' => (string) Str::uuid(), 'created_by' => $sa->id, 'name' => 'Ram ji', 'status' => 1]);
+        Employee::create(['uuid' => (string) Str::uuid(), 'member_id' => $surveyor->id]);
+
+        $projectA = Project::create([
+            'company_id' => $company->id,
+            'name' => 'Site A',
+            'latitude' => 26.9124,
+            'longitude' => 75.7873,
+            'geofence_radius_meters' => 250,
+            'status' => 'active',
+        ]);
+        $projectB = Project::create(['company_id' => $company->id, 'name' => 'Site B', 'status' => 'active']);
+
+        ProjectTeamMember::create(['project_id' => $projectA->id, 'member_id' => $projectAdmin->id, 'role_id' => $projectAdminRole->id, 'status' => 'active']);
+        ProjectTeamMember::create(['project_id' => $projectA->id, 'member_id' => $draftsman->id, 'role_id' => $draftRole->id, 'status' => 'active']);
+
+        // Draftsman holds review_approver ONLY on Project B (must NOT receive Project A's location alerts)
+        MemberRoleAssignment::create([
+            'member_id' => $draftsman->id,
+            'role_id' => $reviewerRole->id,
+            'project_id' => $projectB->id,
+            'status' => 1,
+        ]);
+
+        SurveyVisit::create([
+            'project_id' => $projectA->id,
+            'checked_in_by_member_id' => $surveyor->id,
+            'check_in_at' => now()->subHour(),
+            'status' => SurveyVisit::STATUS_IN_PROGRESS,
+        ]);
+
+        // Surveyor pings far outside configured site boundary -> critical location alerts must reach BOTH Project Admin and SuperAdmin
+        EmployeeLocation::recordIfValid($surveyor, 26.9800, 75.8500, 10, now()->subMinutes(2));
+
+        $this->assertTrue(
+            Notification::where('model', 'member')->where('listing_id', $projectAdmin->id)->where('event_key', 'outside_assigned_location')->exists(),
+            'Project Admin must receive outside_assigned_location critical alert'
+        );
+        $this->assertTrue(
+            Notification::where('model', 'superadmin')->where('listing_id', $sa->id)->where('event_key', 'outside_assigned_location')->exists(),
+            'Project SuperAdmin must receive outside_assigned_location critical alert'
+        );
+        $this->assertTrue(
+            Notification::where('model', 'superadmin')->where('listing_id', $sa->id)->where('event_key', 'location_deviation')->exists(),
+            'Project SuperAdmin must receive location_deviation critical alert'
+        );
+        $this->assertFalse(
+            Notification::where('model', 'member')->where('listing_id', $draftsman->id)->where('event_key', 'outside_assigned_location')->exists(),
+            'Draft Person on Site A must not receive Site A supervisor alerts solely due to a role on Site B'
+        );
+
+        // Critical GPS signal lost also escalates to Project Admin and SuperAdmin
+        $surveyor->forceFill(['location_captured_at' => now()->subMinutes(30)])->save();
+        EmployeeLocation::query()->update(['captured_at' => now()->subMinutes(30)]);
+        app(ScheduledNotificationEvaluator::class)->evaluateAll(now());
+
+        $this->assertTrue(
+            Notification::where('model', 'member')->where('listing_id', $projectAdmin->id)->where('event_key', 'gps_signal_lost')->exists(),
+            'Project Admin must receive gps_signal_lost critical alert'
+        );
+        $this->assertTrue(
+            Notification::where('model', 'superadmin')->where('listing_id', $sa->id)->where('event_key', 'gps_signal_lost')->exists(),
+            'Project SuperAdmin must receive gps_signal_lost critical alert'
+        );
+
+        // Admin authenticated on `admin` guard must see domain alerts stored under `model = member` via /admin/api/notifications/*
+        $adminList = $this->actingAs($projectAdmin, 'admin')
+            ->getJson('/admin/api/notifications/list?category=location_gps&priority=critical&per_page=10')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('unread_by_category.location_gps', 3);
+
+        $initialAdminUnread = (int) $adminList->json('unread');
+        $adminEventKeys = collect($adminList->json('data.data'))->pluck('event_key')->all();
+        $this->assertEqualsCanonicalizing(
+            ['outside_assigned_location', 'location_deviation', 'gps_signal_lost'],
+            $adminEventKeys
+        );
+
+        // SuperAdmin authenticated on `superadmin` guard must also see critical location alerts via /super/notifications/api/list
+        $superList = $this->actingAs($sa, 'superadmin')
+            ->getJson('/super/notifications/api/list?category=location_gps&priority=critical&per_page=10')
+            ->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('unread_by_category.location_gps', 3);
+
+        $superEventKeys = collect($superList->json('data.data'))->pluck('event_key')->all();
+        $this->assertEqualsCanonicalizing(
+            ['outside_assigned_location', 'location_deviation', 'gps_signal_lost'],
+            $superEventKeys
+        );
+
+        $outsideNotif = Notification::where('model', 'member')
+            ->where('listing_id', $projectAdmin->id)
+            ->where('event_key', 'outside_assigned_location')
+            ->firstOrFail();
+
+        $this->actingAs($projectAdmin, 'admin')
+            ->patchJson("/admin/api/notifications/{$outsideNotif->uuid}/read")
+            ->assertOk()
+            ->assertJson(['success' => true, 'unread' => $initialAdminUnread - 1]);
     }
 }

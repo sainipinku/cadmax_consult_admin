@@ -1078,6 +1078,18 @@ Route::prefix('member')->middleware(['member'])->group(function () {
             Route::patch('/projects/{project}/scope-of-work', [App\Http\Controllers\Member\ConstructionController::class, 'updateScopeOfWork'])
                 ->middleware('construction.permission:project.edit,project.manage')
                 ->name('projects.scope-of-work.update');
+            Route::post('/projects/{project}/tasks-v2/submit-draft', [App\Http\Controllers\Member\ConstructionController::class, 'submitProjectDraftDrawing'])
+                ->middleware('construction.permission:drafting.manage,document.manage,execution_task.manage,execution.manage')
+                ->name('projects.tasks-v2.submit-draft');
+            Route::post('/projects/{project}/tasks-v2/{taskId}/review-survey', [App\Http\Controllers\Member\ConstructionController::class, 'reviewProjectSurvey'])
+                ->middleware('construction.permission:drafting.manage,survey_submission.review,execution_task.manage,execution.manage')
+                ->name('projects.tasks-v2.review-survey');
+            Route::post('/projects/{project}/drafting-jobs/{draftingJob}/review', [App\Http\Controllers\Member\ConstructionController::class, 'reviewProjectDraftingJob'])
+                ->middleware('construction.permission:drawing_approval.manage,drawing_approval.approve,execution_task.manage,execution.manage')
+                ->name('projects.drafting-jobs.review');
+            Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
+                ->middleware('construction.permission:drawing_approval.assign_admin,drawing_approval.manage')
+                ->name('projects.drawing-approvals.assign-admin');
 
             Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
             Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');

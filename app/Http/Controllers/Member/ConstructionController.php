@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Member;
 
 use App\Http\Controllers\Concerns\ResolvesConstructionActor;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController;
 use App\Enums\TaskAssignmentStatus;
 use App\Models\ConstructionActivityLog;
 use App\Models\AttendanceRecord;
@@ -20,6 +21,7 @@ use App\Models\Project;
 use App\Models\ProjectTeamMember;
 use App\Models\SurveyPlan;
 use App\Models\SurveySubmission;
+use App\Models\SurveyVisit;
 use App\Models\Task;
 use App\Models\TaskAssignment;
 use App\Models\TaskChecklist;
@@ -29,6 +31,7 @@ use App\Models\VehicleAssignment;
 use App\Models\Member;
 use App\Models\MemberRoleAssignment;
 use App\Services\Auth\MemberRoleRedirectResolver;
+use App\Services\Construction\CadApprovalAssignmentService;
 use App\Services\Construction\ConstructionActivityService;
 use App\Services\Construction\ConstructionAuthorizationService;
 use App\Services\Construction\ConstructionExecutionService;
@@ -46,6 +49,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -274,12 +278,13 @@ class ConstructionController extends Controller
             'draftingJobs' => fn ($query) => $this->withPermission(
                 $query->with([
                     'assignedTo',
-                    'surveySubmission',
+                    'surveySubmission.surveyVisit',
                     'drawingRevisions.uploadedBy',
                     'drawingRevisions.dwgDocument',
                     'drawingRevisions.pdfDocument',
                     'drawingRevisions.approvals.approvedBy',
                     'drawingRevisions.approvals.assignedTo',
+                    'drawingRevisions.approvals.assignedBy',
                 ])->latest(),
                 $draftingViewPermissions,
                 $permissions
@@ -352,11 +357,18 @@ class ConstructionController extends Controller
             ->get();
 
         $firstSurveyPlan = $project->surveyPlans->first();
+        $cadApprovalAssignment = app(CadApprovalAssignmentService::class);
+        $canAssignApprovalAdmin = $cadApprovalAssignment->canManageApprovalAssignment($actor, $project);
+        $companyApprovalAdmins = ($canAssignApprovalAdmin || array_intersect(['drawing_approval.manage', 'drawing_approval.approve'], $permissions) !== [])
+            ? $cadApprovalAssignment->getCompanyAdminApprovers($project)
+            : [];
 
         return Inertia::render('Member/Construction/Projects/Show', [
             ...$this->serializeContext($context),
             'project' => $project,
             'roles' => $roles,
+            'companyApprovalAdmins' => $companyApprovalAdmins,
+            'canAssignApprovalAdmin' => $canAssignApprovalAdmin,
             'workflowSummary' => [
                 'total_survey_days' => $surveyData->getTotalSurveyDays($firstSurveyPlan, $project),
                 'default_shift' => $surveyData->getShiftConfig(),
@@ -808,7 +820,18 @@ class ConstructionController extends Controller
         $dueDate = !empty($validated['due_date']) ? Carbon::parse($validated['due_date']) : null;
         $notes = trim((string) ($validated['notes'] ?? ''));
 
-        DB::transaction(function () use ($project, $legacyTask, $unifiedTask, $memberId, $dueDate, $notes, $actor) {
+        $requestedTransferRole = strtolower(trim((string) ($validated['role'] ?? '')));
+        $draftRoleSlugs = ['draft_person', 'draftsman', 'drafter', 'draft_man'];
+        $targetHasDraftRole = in_array($requestedTransferRole, $draftRoleSlugs, true)
+            || MemberRoleAssignment::query()
+                ->where('member_id', $memberId)
+                ->where('status', 1)
+                ->where(fn ($q) => $q->where('project_id', $project->id)->orWhereNull('project_id'))
+                ->whereHas('role', fn ($rq) => $rq->whereIn('slug', $draftRoleSlugs))
+                ->exists();
+        $assignmentRole = $targetHasDraftRole ? 'draft_person' : 'executor';
+
+        DB::transaction(function () use ($project, $legacyTask, $unifiedTask, $memberId, $dueDate, $notes, $actor, $assignmentRole, $targetHasDraftRole) {
             if ($legacyTask) {
                 $legacyTask->supervisor_member_id = $memberId;
                 if ($dueDate) {
@@ -830,7 +853,7 @@ class ConstructionController extends Controller
                     ['execution_task_id' => $legacyTask->id, 'member_id' => $memberId],
                     [
                         'project_id' => $project->id,
-                        'assignment_role' => 'executor',
+                        'assignment_role' => $assignmentRole,
                         'is_primary' => true,
                         'assigned_from' => now()->toDateString(),
                         'assigned_to' => $dueDate?->toDateString(),
@@ -869,7 +892,7 @@ class ConstructionController extends Controller
                     ['task_id' => $unifiedTask->id, 'assigned_to' => $memberId],
                     [
                         'project_id' => $project->id,
-                        'assignment_role' => 'executor',
+                        'assignment_role' => $assignmentRole,
                         'is_primary' => true,
                         'assigned_from' => now(),
                         'assigned_until' => $dueDate,
@@ -881,6 +904,14 @@ class ConstructionController extends Controller
                         'uuid' => (string) Str::uuid(),
                     ]
                 );
+            }
+
+            if ($targetHasDraftRole) {
+                $assigneeMember = Member::find($memberId);
+                if ($assigneeMember) {
+                    $this->ensureDraftingJobForTask($project, $legacyTask, $unifiedTask, $assigneeMember, $actor, $dueDate?->toDateString());
+                    $project->update(['current_stage' => 'drafting_in_progress']);
+                }
             }
         });
 
@@ -919,6 +950,138 @@ class ConstructionController extends Controller
         }
 
         return back()->with('success', 'Task successfully assigned / transferred.');
+    }
+
+    public function submitProjectDraftDrawing(
+        Project $project,
+        Request $request,
+        ConstructionMemberContextService $contextService,
+        CadApprovalAssignmentService $cadApprovalAssignment,
+        TaskMirrorSyncService $sync
+    ): RedirectResponse {
+        [$actor, $permissions, $isOwner] = $this->authorizeAndResolvePermissions(
+            $request,
+            $contextService,
+            $project,
+            ['drafting.manage', 'document.manage', 'execution_task.manage', 'execution.manage']
+        );
+
+        $isManager = $isOwner || array_intersect(['execution_task.manage', 'execution.manage'], $permissions) !== [];
+        $draftingJobId = $request->filled('drafting_job_id') ? (int) $request->input('drafting_job_id') : null;
+        $draftingJob = $draftingJobId
+            ? DraftingJob::where('project_id', $project->id)->findOrFail($draftingJobId)
+            : null;
+
+        $taskIdInput = $request->input('task_id')
+            ?? $request->input('execution_task_id')
+            ?? $request->input('legacy_task_id')
+            ?? $request->input('unified_task_id');
+        $legacyTask = null;
+        $unifiedTask = null;
+
+        if ($taskIdInput !== null && $taskIdInput !== '') {
+            $pair = $this->resolveProjectTaskPairOrAbort($project, (int) $taskIdInput, $request, $sync);
+            $legacyTask = $pair['legacy'];
+            $unifiedTask = $pair['unified'];
+        }
+
+        if ($draftingJob) {
+            $assignedToJob = (int) $draftingJob->assigned_to_member_id === (int) $actor->getKey();
+            $assignedToTask = ($legacyTask || $unifiedTask)
+                && $this->memberAssignedToResolvedPair($legacyTask, $unifiedTask, $actor);
+
+            abort_unless($isManager || $assignedToJob || $assignedToTask, 403, 'You are not assigned to submit drawings for this task.');
+        } else {
+            if ($legacyTask || $unifiedTask) {
+                abort_unless(
+                    $isManager || $this->memberAssignedToResolvedPair($legacyTask, $unifiedTask, $actor),
+                    403,
+                    'You are not assigned to this task.'
+                );
+                $draftingJob = $this->ensureDraftingJobForTask($project, $legacyTask, $unifiedTask, $actor, $actor);
+            } else {
+                $draftingJob = DraftingJob::where('project_id', $project->id)
+                    ->when(!$isManager, fn ($q) => $q->where('assigned_to_member_id', $actor->getKey()))
+                    ->latest()
+                    ->first();
+
+                if (!$draftingJob) {
+                    $draftingJob = $this->ensureDraftingJobForTask($project, null, null, $actor, $actor);
+                }
+            }
+
+            if ($draftingJob) {
+                $request->merge(['drafting_job_id' => $draftingJob->id]);
+            }
+        }
+
+        return app(ProjectTaskController::class)->submitDraftDrawing($request, $project, $cadApprovalAssignment);
+    }
+
+    public function reviewProjectSurvey(
+        Project $project,
+        int|string $taskId,
+        Request $request,
+        ConstructionMemberContextService $contextService,
+        TaskMirrorSyncService $sync
+    ): RedirectResponse {
+        [$actor, $permissions, $isOwner] = $this->authorizeAndResolvePermissions(
+            $request,
+            $contextService,
+            $project,
+            ['drafting.manage', 'survey_submission.review', 'execution_task.manage', 'execution.manage']
+        );
+
+        $pair = $this->resolveProjectTaskPairOrAbort($project, (int) $taskId, $request, $sync);
+        $legacyTask = $pair['legacy'];
+        $unifiedTask = $pair['unified'];
+
+        $canReviewSurvey = $isOwner
+            || array_intersect(['survey_submission.review', 'execution_task.manage', 'execution.manage'], $permissions) !== [];
+        $decision = strtolower(trim((string) $request->input('decision', '')));
+
+        if (!$canReviewSurvey) {
+            abort_unless(
+                $decision === 'revision_requested',
+                403,
+                'Only authorized reviewers can approve or reject survey submissions.'
+            );
+            $hasDraftJob = DraftingJob::where('project_id', $project->id)
+                ->where('assigned_to_member_id', $actor->getKey())
+                ->exists();
+            abort_unless(
+                $this->memberAssignedToResolvedPair($legacyTask, $unifiedTask, $actor) || $hasDraftJob,
+                403,
+                'You are not assigned to this task.'
+            );
+        }
+
+        return app(ProjectTaskController::class)->reviewSurvey($request, $project, $taskId);
+    }
+
+    public function reviewProjectDraftingJob(
+        Project $project,
+        DraftingJob $draftingJob,
+        Request $request,
+        ConstructionMemberContextService $contextService,
+        CadApprovalAssignmentService $cadApprovalAssignment
+    ): RedirectResponse {
+        [$actor, $permissions, $isOwner] = $this->authorizeAndResolvePermissions(
+            $request,
+            $contextService,
+            $project,
+            ['drawing_approval.manage', 'drawing_approval.approve', 'execution_task.manage', 'execution.manage']
+        );
+
+        abort_unless((int) $draftingJob->project_id === (int) $project->id, 404);
+
+        $isManager = $isOwner
+            || array_intersect(['execution_task.manage', 'execution.manage', 'drawing_approval.manage'], $permissions) !== [];
+        $isAssignedApprover = $cadApprovalAssignment->canActorReviewAssignedApproval($actor, $project, $draftingJob, null);
+
+        abort_unless($isManager || $isAssignedApprover, 403, 'You are not authorized to review this CAD drawing.');
+
+        return app(ProjectTaskController::class)->reviewDraftingJob($request, $project, $draftingJob);
     }
 
     public function storeChecklistItem(
@@ -1501,8 +1664,28 @@ class ConstructionController extends Controller
         }
 
         if (in_array($roleSlug, ['draft_person', 'draftsman', 'drafter', 'draft_man', 'draftperson'], true)) {
-            return $query->whereHas('assignees', fn ($assignmentQuery) => $assignments($assignmentQuery)
-                ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+            $linkedSubIds = DraftingJob::where('assigned_to_member_id', $member->getKey())
+                ->whereNotNull('survey_submission_id')
+                ->pluck('survey_submission_id');
+            $linkedVisitIds = $linkedSubIds->isNotEmpty()
+                ? SurveySubmission::whereIn('id', $linkedSubIds)
+                    ->whereNotNull('survey_visit_id')
+                    ->pluck('survey_visit_id')
+                : collect();
+            $linkedExecIds = ($linkedVisitIds->isNotEmpty() && Schema::hasColumn('construction_survey_visits', 'execution_task_id'))
+                ? SurveyVisit::whereIn('id', $linkedVisitIds)
+                    ->whereNotNull('execution_task_id')
+                    ->pluck('execution_task_id')
+                : collect();
+
+            return $query->where(function ($q) use ($assignments, $linkedExecIds) {
+                $q->whereHas('assignees', fn ($assignmentQuery) => $assignments($assignmentQuery)
+                    ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+
+                if ($linkedExecIds->isNotEmpty()) {
+                    $q->orWhereIn('id', $linkedExecIds);
+                }
+            });
         }
 
         if (in_array($roleSlug, ['driver', 'vehicle_driver', 'car_driver', 'truck_driver'], true)) {
@@ -1535,8 +1718,28 @@ class ConstructionController extends Controller
         }
 
         if (in_array($roleSlug, ['draft_person', 'draftsman', 'drafter', 'draft_man', 'draftperson'], true)) {
-            return $query->whereHas('activeAssignments', fn ($assignmentQuery) => $assignments($assignmentQuery)
-                ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+            $linkedSubIds = DraftingJob::where('assigned_to_member_id', $member->getKey())
+                ->whereNotNull('survey_submission_id')
+                ->pluck('survey_submission_id');
+            $linkedVisitIds = $linkedSubIds->isNotEmpty()
+                ? SurveySubmission::whereIn('id', $linkedSubIds)
+                    ->whereNotNull('survey_visit_id')
+                    ->pluck('survey_visit_id')
+                : collect();
+            $linkedTaskIds = ($linkedVisitIds->isNotEmpty() && Schema::hasColumn('construction_survey_visits', 'task_id'))
+                ? SurveyVisit::whereIn('id', $linkedVisitIds)
+                    ->whereNotNull('task_id')
+                    ->pluck('task_id')
+                : collect();
+
+            return $query->where(function ($q) use ($assignments, $linkedTaskIds) {
+                $q->whereHas('activeAssignments', fn ($assignmentQuery) => $assignments($assignmentQuery)
+                    ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+
+                if ($linkedTaskIds->isNotEmpty()) {
+                    $q->orWhereIn('id', $linkedTaskIds);
+                }
+            });
         }
 
         if (in_array($roleSlug, ['driver', 'vehicle_driver', 'car_driver', 'truck_driver'], true)) {
@@ -1561,6 +1764,99 @@ class ConstructionController extends Controller
                 ->where('status', 'active')
                 ->exists(),
             403
+        );
+    }
+
+    /**
+     * Resolve an existing task-linked DraftingJob or create its prerequisite SurveySubmission + DraftingJob.
+     */
+    private function ensureDraftingJobForTask(
+        Project $project,
+        ?ExecutionTask $legacyTask,
+        ?Task $unifiedTask,
+        Member $draftsman,
+        ?Member $assignedBy = null,
+        ?string $dueDate = null
+    ): DraftingJob {
+        $taskIds = array_values(array_unique(array_filter([$legacyTask?->id, $unifiedTask?->id])));
+        $assignedByActor = $assignedBy ?? $draftsman;
+        $hasVisitExecCol = Schema::hasColumn('construction_survey_visits', 'execution_task_id');
+        $hasVisitTaskCol = Schema::hasColumn('construction_survey_visits', 'task_id');
+
+        $surveyVisit = null;
+        if ($taskIds !== [] && ($hasVisitExecCol || $hasVisitTaskCol)) {
+            $surveyVisit = SurveyVisit::where('project_id', $project->id)
+                ->where(function ($q) use ($taskIds, $hasVisitExecCol, $hasVisitTaskCol) {
+                    if ($hasVisitExecCol) {
+                        $q->whereIn('execution_task_id', $taskIds);
+                    }
+                    if ($hasVisitTaskCol) {
+                        $hasVisitExecCol
+                            ? $q->orWhereIn('task_id', $taskIds)
+                            : $q->whereIn('task_id', $taskIds);
+                    }
+                })
+                ->latest()
+                ->first();
+        }
+
+        if (!$surveyVisit) {
+            $surveyVisit = SurveyVisit::where('project_id', $project->id)->latest()->first();
+        }
+
+        if (!$surveyVisit) {
+            $visitPayload = [
+                'project_id' => $project->id,
+                'checked_in_by_member_id' => $legacyTask?->supervisor_member_id ?? $draftsman->id,
+                'check_in_at' => now(),
+                'check_out_at' => now(),
+                'status' => SurveyVisit::STATUS_APPROVED,
+                'notes' => 'Auto-created for drafting workflow.',
+            ];
+            if ($hasVisitTaskCol) {
+                $visitPayload['task_id'] = $unifiedTask?->id ?? $legacyTask?->id;
+            }
+            if ($hasVisitExecCol) {
+                $visitPayload['execution_task_id'] = $legacyTask?->id;
+            }
+            $surveyVisit = SurveyVisit::create($visitPayload);
+        }
+
+        $surveySubmission = SurveySubmission::where('project_id', $project->id)
+            ->where('survey_visit_id', $surveyVisit->id)
+            ->latest()
+            ->first();
+
+        if (!$surveySubmission) {
+            $surveySubmission = SurveySubmission::create([
+                'project_id' => $project->id,
+                'survey_visit_id' => $surveyVisit->id,
+                'submitted_by_member_id' => $surveyVisit->checked_in_by_member_id ?? $draftsman->id,
+                'submitted_at' => now(),
+                'status' => SurveySubmission::STATUS_APPROVED,
+                'review_notes' => 'Auto-approved for CAD drafting.',
+                'reviewed_by_member_id' => $assignedByActor->id,
+                'reviewed_at' => now(),
+            ]);
+        } elseif ((int) $surveySubmission->status !== SurveySubmission::STATUS_APPROVED) {
+            $surveySubmission->status = SurveySubmission::STATUS_APPROVED;
+            $surveySubmission->reviewed_at = now();
+            $surveySubmission->saveQuietly();
+        }
+
+        return DraftingJob::updateOrCreate(
+            [
+                'project_id' => $project->id,
+                'survey_submission_id' => $surveySubmission->id,
+            ],
+            [
+                'assigned_to_member_id' => $draftsman->id,
+                'assigned_by_type' => $assignedByActor->getMorphClass(),
+                'assigned_by_id' => $assignedByActor->getKey(),
+                'assigned_at' => now(),
+                'due_date' => $dueDate,
+                'status' => 'queued',
+            ]
         );
     }
 

@@ -77,6 +77,19 @@ export default function ProjectShow({
     };
 
     const canManageChecklist = hasPerm("execution.create") || hasPerm("execution.edit");
+    const isAdminActor = !isRestrictedRole && (
+        isRootSuperAdmin ||
+        activeRoleSlug === "admin" ||
+        activeRoleSlug === "project_admin" ||
+        userRole === "admin" ||
+        userRole === "project_admin" ||
+        (Array.isArray(auth?.user?.roles) && (auth.user.roles.includes("admin") || auth.user.roles.includes("project_admin"))) ||
+        (Array.isArray(auth?.user?.assigned_roles) && (auth.user.assigned_roles.includes("admin") || auth.user.assigned_roles.includes("project_admin")))
+    );
+    const showDynamicChecklistManager = isRootSuperAdmin || canManageChecklist || (
+        isAdminActor &&
+        (userPermissions.includes("execution.manage") || userPermissions.includes("execution_task.manage") || userPermissions.includes("checklist.manage"))
+    );
     const canAssignDraftsman = isRootSuperAdmin || hasPerm("execution.edit") || hasPerm("execution.manage");
     const canAssignApprovalAdminPerm =
         Boolean(canAssignApprovalAdmin) &&
@@ -887,16 +900,18 @@ export default function ProjectShow({
                 />
             </div>
 
-            <div id="project-checklist-workspace" className="scroll-mt-28">
-                <DynamicChecklistManager
-                    project={project}
-                    namespace="admin"
-                    variant="project-show"
-                    enableDeltaPoll
-                    canManage={canManageChecklist}
-                    initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
-                />
-            </div>
+            {showDynamicChecklistManager && (
+                <div id="project-checklist-workspace" className="scroll-mt-28">
+                    <DynamicChecklistManager
+                        project={project}
+                        namespace="admin"
+                        variant="project-show"
+                        enableDeltaPoll
+                        canManage={canManageChecklist}
+                        initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
+                    />
+                </div>
+            )}
 
             <ProjectActivityLog activityLog={activityLog} />
         </ConstructionShell>
