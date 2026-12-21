@@ -244,7 +244,7 @@ export default function Sidebar({ isOpen, onClose }) {
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
     );
 
     const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(

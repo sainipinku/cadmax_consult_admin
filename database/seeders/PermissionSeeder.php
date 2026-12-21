@@ -267,6 +267,11 @@ class PermissionSeeder extends Seeder
             ['name' => 'Project Admin', 'description' => 'Project Administration Access', 'is_system_role' => true, 'status' => 'active']
         );
 
+        $seniorSurveyMenRole = ConstructionRole::firstOrCreate(
+            ['slug' => 'senior_survey_men', 'company_id' => null],
+            ['name' => 'Senior Survey Men', 'description' => 'Senior Survey Men Administration Access (excluding project creation)', 'is_system_role' => true, 'status' => 'active']
+        );
+
         foreach ($allPermissionIds as $slug => $permId) {
             DB::table('construction_role_permissions')->updateOrInsert(
                 ['role_id' => $superAdminRole->id, 'permission_id' => $permId],
@@ -288,6 +293,26 @@ class PermissionSeeder extends Seeder
                     ['role_id' => $adminRole->id, 'permission_id' => $permId],
                     ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
                 );
+            }
+        }
+
+        $seniorSurveyMenPermissionIds = Permission::where('slug', 'not like', 'company.%')
+            ->where('slug', 'not like', 'approval_request.%')
+            ->where('slug', '!=', 'project.create')
+            ->pluck('id');
+        $projectCreatePermissionId = $allPermissionIds['project.create'] ?? null;
+        foreach (ConstructionRole::where('slug', 'senior_survey_men')->get() as $seniorRole) {
+            foreach ($seniorSurveyMenPermissionIds as $permId) {
+                DB::table('construction_role_permissions')->updateOrInsert(
+                    ['role_id' => $seniorRole->id, 'permission_id' => $permId],
+                    ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
+                );
+            }
+            if ($projectCreatePermissionId) {
+                DB::table('construction_role_permissions')
+                    ->where('role_id', $seniorRole->id)
+                    ->where('permission_id', $projectCreatePermissionId)
+                    ->delete();
             }
         }
 

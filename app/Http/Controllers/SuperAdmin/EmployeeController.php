@@ -215,7 +215,7 @@ class EmployeeController extends Controller
 
             $roles = Role::accessibleFor($currentUser)
                 ->where('status', 1)
-                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'member'])
+                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'member'])
                 ->orderBy('name')
                 ->get(['id', 'slug', 'name']);
 
@@ -476,8 +476,8 @@ class EmployeeController extends Controller
                 $assignedSlugs = [];
                 $assignedNames = [];
 
-                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
-                $excludedNames = ['super admin', 'admin', 'project admin'];
+                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
+                $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men'];
 
                 foreach ($assignments as $assignment) {
                     if ($assignment->role) {
@@ -829,8 +829,8 @@ class EmployeeController extends Controller
         }
 
         $companyId = $this->resolveMemberCompanyId($member);
-        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'member'];
-        $excludedNames = ['super admin', 'admin', 'project admin', 'member'];
+        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'member'];
+        $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'member'];
 
         $targetConstructionRoleIds = [];
         $activeRoleIds = [];
@@ -874,7 +874,7 @@ class EmployeeController extends Controller
 
         // Deactivate ALL unselected employee role assignments for this member (across company, global, and custom roles)
         $protectedAdminRoleIds = ConstructionRole::withTrashed()
-            ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'])
+            ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'])
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();

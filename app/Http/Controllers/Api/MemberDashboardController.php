@@ -4361,6 +4361,17 @@ $completed = SurveyPlan::whereHas(
         ]);
 
         $member = $request->user();
+        if (
+            $member instanceof Member
+            && $member->hasRole('senior_survey_men')
+            && ! app(\App\Services\Construction\ConstructionAuthorizationService::class)->hasAnyPermission($member, ['project.create'])
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized: You do not have permission (project.create) to create projects.',
+            ], 403);
+        }
+
         $code = 'PRJ-' . str_pad(random_int(1, 9999), 4, '0', STR_PAD_LEFT);
 
         $project = Project::create([

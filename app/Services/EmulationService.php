@@ -295,7 +295,7 @@ class EmulationService
                     'site_employee', 'execution' => route('member.construction.execution.index'),
                     'vehicle_driver', 'driver' => route('member.construction.vehicles.index'),
                     'draft_person', 'draft_man' => route('member.construction.projects.index'),
-                    'admin', 'project_admin', 'super_admin' => route('admin.dashboard'),
+                    'admin', 'project_admin', 'senior_survey_men', 'super_admin' => route('admin.dashboard'),
                     default => route('member.construction.dashboard', ['role' => $activeRole]),
                 };
             }

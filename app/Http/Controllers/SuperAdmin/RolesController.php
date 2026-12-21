@@ -323,7 +323,7 @@ class RolesController extends Controller
         if (!$companyId
             && !$hasExplicitCompanyTarget
             && $cRole->company_id === null
-            && in_array($role->slug, ['admin', 'project_admin', 'super_admin', 'superadmin'], true)
+            && in_array($role->slug, ['admin', 'project_admin', 'senior_survey_men', 'super_admin', 'superadmin'], true)
         ) {
             $tenantSafePermissionIds = empty($permissionIds)
                 ? []

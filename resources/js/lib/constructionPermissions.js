@@ -4,6 +4,7 @@ export const RESTRICTED_NON_ADMIN_EXCLUDED_ROLES = [
     "crm_super_admin",
     "admin",
     "project_admin",
+    "senior_survey_men",
 ];
 
 export const PERMISSION_ALIASES = {
@@ -134,11 +135,15 @@ export function resolvePermissionState(pageProps, { variant = null, excludeProje
         (isSuperAdmin ||
             Boolean(user?.is_admin) ||
             user?.slug === "admin" ||
+            activeRoleSlug === "senior_survey_men" ||
             (Array.isArray(user?.assigned_roles) &&
-                (user.assigned_roles.includes("admin") || user.assigned_roles.includes("project_admin"))) ||
+                (user.assigned_roles.includes("admin") ||
+                    user.assigned_roles.includes("project_admin") ||
+                    user.assigned_roles.includes("senior_survey_men"))) ||
             (Array.isArray(user?.roles) &&
                 (user.roles.includes("admin") ||
                     user.roles.includes("project_admin") ||
+                    user.roles.includes("senior_survey_men") ||
                     user.roles.includes(9) ||
                     user.roles.includes("9") ||
                     user.roles.includes(3) ||

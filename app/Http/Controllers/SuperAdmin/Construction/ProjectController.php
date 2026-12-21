@@ -335,7 +335,7 @@ class ProjectController extends Controller
 
         $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
         $isRestrictedMemberActor = $activeRoleSlug !== ''
-            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin'], true);
+            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin', 'senior_survey_men'], true);
 
         $activityQuery = ConstructionActivityLog::with('actor')
             ->where('project_id', $project->id);
@@ -2677,7 +2677,7 @@ class ProjectController extends Controller
         $systemRolesBySlug = $systemRolesById->keyBy(fn ($role) => strtolower(trim((string) $role->slug)));
 
         $superAdminSlugs = ['super_admin', 'superadmin'];
-        $adminOnlySlugs = ['admin', 'project_admin', 'project-admin'];
+        $adminOnlySlugs = ['admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
         $adminRoleSlugs = array_merge($superAdminSlugs, $adminOnlySlugs);
 
         $dbSuperAdminRoleIds = $systemRolesById
@@ -2716,6 +2716,7 @@ class ProjectController extends Controller
                 'super_admin', 'superadmin' => 'Super Admin',
                 'admin' => 'Admin',
                 'project_admin', 'project-admin' => 'Project Admin',
+                'senior_survey_men', 'senior-survey-men' => 'Senior Survey Men',
                 'surveyor' => 'Surveyor',
                 'draft_person', 'draftsman', 'draft_man' => 'Draft Person',
                 'vehicle_driver' => 'Vehicle Driver',

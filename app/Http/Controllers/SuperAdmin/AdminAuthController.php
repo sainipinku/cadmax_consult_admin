@@ -204,6 +204,13 @@ class AdminAuthController extends Controller
         if (in_array(3, $roles) || in_array('project_admin', $roles)) {
             return 3;
         }
+        if (in_array('senior_survey_men', $roles, true)) {
+            return (int) (\App\Models\Role::where('slug', 'senior_survey_men')->value('id') ?: 3);
+        }
+        $seniorSurveyRoleId = \App\Models\Role::where('slug', 'senior_survey_men')->value('id');
+        if ($seniorSurveyRoleId && in_array((int) $seniorSurveyRoleId, array_map('intval', array_filter($roles, 'is_numeric')), true)) {
+            return (int) $seniorSurveyRoleId;
+        }
         if (in_array(5, $roles) || in_array('draft_person', $roles)) {
             return 5;
         }

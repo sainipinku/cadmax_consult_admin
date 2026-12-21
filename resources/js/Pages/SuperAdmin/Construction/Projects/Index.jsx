@@ -67,7 +67,7 @@ export default function ProjectsIndex({
     const isRestrictedRole = Boolean(
         variant !== "super" ||
         (activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug))
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug))
     );
 
     const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
@@ -92,7 +92,7 @@ export default function ProjectsIndex({
     );
 
     const isCompanyAdmin = !isProjectOwner && !isSuperAdmin && (
-        auth?.guard === "admin" || isProjectAdmin || activeRoleSlug === "admin"
+        auth?.guard === "admin" || isProjectAdmin || activeRoleSlug === "admin" || activeRoleSlug === "senior_survey_men"
     );
     const effectiveCompanyId = user_company_id ?? auth?.user?.company_id ?? null;
     const isCompanyLocked = Boolean(effectiveCompanyId);

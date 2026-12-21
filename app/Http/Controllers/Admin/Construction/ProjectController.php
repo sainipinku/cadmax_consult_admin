@@ -123,7 +123,7 @@ class ProjectController extends Controller
 
         $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
         $isRestrictedMemberActor = $activeRoleSlug !== ''
-            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin'], true);
+            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin', 'senior_survey_men'], true);
 
         $activityQuery = ConstructionActivityLog::with('actor')
             ->where('project_id', $project->id);

@@ -235,9 +235,32 @@ class ConstructionDefaultRolePermissions
             'manager' => self::ALL_MODULES,
             'project_admin' => self::ALL_MODULES,
             'admin' => self::ALL_MODULES,
+            'senior_survey_men' => self::ALL_MODULES,
             'super_admin' => self::ALL_MODULES,
             'superadmin' => self::ALL_MODULES,
         ];
+    }
+
+    /**
+     * Per-role excluded canonical permission slugs (removed from module defaults).
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function roleExcludedSlugsMap(): array
+    {
+        return [
+            'senior_survey_men' => ['project.create'],
+        ];
+    }
+
+    /**
+     * Return excluded permission slugs for a given role slug.
+     *
+     * @return array<int, string>
+     */
+    public static function excludedPermissionSlugsForRole(string $roleSlug): array
+    {
+        return self::roleExcludedSlugsMap()[self::normalizeSlug($roleSlug)] ?? [];
     }
 
     /**
@@ -269,7 +292,13 @@ class ConstructionDefaultRolePermissions
             }
         }
 
-        return array_values(array_unique($slugs));
+        $unique = array_values(array_unique($slugs));
+        $excluded = self::excludedPermissionSlugsForRole($normalized);
+        if ($excluded !== []) {
+            $unique = array_values(array_diff($unique, $excluded));
+        }
+
+        return $unique;
     }
 
     /**

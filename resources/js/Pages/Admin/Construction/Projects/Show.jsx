@@ -51,7 +51,7 @@ export default function ProjectShow({
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
     );
 
     const isProjectOwner = !isRestrictedRole && Boolean(
@@ -81,10 +81,12 @@ export default function ProjectShow({
         isRootSuperAdmin ||
         activeRoleSlug === "admin" ||
         activeRoleSlug === "project_admin" ||
+        activeRoleSlug === "senior_survey_men" ||
         userRole === "admin" ||
         userRole === "project_admin" ||
-        (Array.isArray(auth?.user?.roles) && (auth.user.roles.includes("admin") || auth.user.roles.includes("project_admin"))) ||
-        (Array.isArray(auth?.user?.assigned_roles) && (auth.user.assigned_roles.includes("admin") || auth.user.assigned_roles.includes("project_admin")))
+        userRole === "senior_survey_men" ||
+        (Array.isArray(auth?.user?.roles) && (auth.user.roles.includes("admin") || auth.user.roles.includes("project_admin") || auth.user.roles.includes("senior_survey_men"))) ||
+        (Array.isArray(auth?.user?.assigned_roles) && (auth.user.assigned_roles.includes("admin") || auth.user.assigned_roles.includes("project_admin") || auth.user.assigned_roles.includes("senior_survey_men")))
     );
     const showDynamicChecklistManager = isRootSuperAdmin || canManageChecklist || (
         isAdminActor &&

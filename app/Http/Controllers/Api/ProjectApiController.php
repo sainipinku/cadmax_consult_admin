@@ -163,6 +163,14 @@ class ProjectApiController extends Controller
     {
         $actor = $this->apiActor($request);
 
+        if (! $this->authz->hasAnyPermission($actor, ['project.create'])) {
+            return response()->json([
+                'success' => false,
+                'error_code' => 'FORBIDDEN',
+                'message' => 'Unauthorized: You do not have permission (project.create) to create projects.',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'company_id' => ['required', 'exists:construction_companies,id'],
             'client_id' => ['nullable', 'exists:construction_clients,id'],

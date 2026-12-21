@@ -349,6 +349,55 @@ class SuperAdminPermissionSeeder extends Seeder
             }
         }
 
+        // 4c. Ensure senior_survey_men role exists and receives all non-tenant admin permissions except project.create
+        ConstructionRole::firstOrCreate(
+            ['slug' => 'senior_survey_men', 'company_id' => null],
+            [
+                'name' => 'Senior Survey Men',
+                'description' => 'Senior Survey Men Administration Access (excluding project creation)',
+                'is_system_role' => true,
+                'status' => 'active',
+            ]
+        );
+        Role::firstOrCreate(
+            ['slug' => 'senior_survey_men'],
+            [
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+                'created_by' => $superAdminId,
+            ]
+        );
+
+        $projectCreatePermId = Permission::where('slug', 'project.create')->value('id');
+        $seniorSurveyPermIds = $projectCreatePermId
+            ? array_values(array_diff($adminPermIds, [(int) $projectCreatePermId]))
+            : $adminPermIds;
+
+        foreach (ConstructionRole::where('slug', 'senior_survey_men')->get() as $sSurveyRole) {
+            foreach ($seniorSurveyPermIds as $pId) {
+                DB::table('construction_role_permissions')->updateOrInsert(
+                    [
+                        'role_id' => $sSurveyRole->id,
+                        'permission_id' => $pId,
+                    ],
+                    [
+                        'surface' => 'both',
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+
+            if ($projectCreatePermId) {
+                DB::table('construction_role_permissions')
+                    ->where('role_id', $sSurveyRole->id)
+                    ->where('permission_id', (int) $projectCreatePermId)
+                    ->delete();
+            }
+        }
+
         if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
             $provisioningService = app(\App\Services\Construction\CompanyRoleProvisioningService::class);
             $provisioningService->syncGlobalTemplateRolePermissions();

@@ -30,6 +30,7 @@ class CompanyRoleProvisioningService
         'site_employee' => 'Site Employee',
         'super_admin' => 'Super Admin',
         'admin' => 'Admin',
+        'senior_survey_men' => 'Senior Survey Men',
     ];
 
     /**
@@ -99,6 +100,17 @@ class CompanyRoleProvisioningService
         if (in_array($slug, ['project_admin', 'admin'], true)) {
             $corePermIds = $this->coreAdminPermissionsQuery()->pluck('id')->map(fn ($id) => (int) $id)->all();
             return array_values(array_unique(array_merge($corePermIds, $matrixPermIds)));
+        }
+
+        $excludedSlugs = ConstructionDefaultRolePermissions::excludedPermissionSlugsForRole($slug);
+        if ($excludedSlugs !== []) {
+            $excludedIds = array_values(array_filter(array_map(
+                static fn (string $exSlug): ?int => isset($lookup[$exSlug]) ? (int) $lookup[$exSlug] : null,
+                $excludedSlugs
+            )));
+            if ($excludedIds !== []) {
+                $matrixPermIds = array_values(array_diff($matrixPermIds, $excludedIds));
+            }
         }
 
         return array_values(array_unique($matrixPermIds));
@@ -239,7 +251,11 @@ class CompanyRoleProvisioningService
         }
 
         // Ensure default roles exist cleanly in `roles` table for Role Management visibility
-        foreach (['account' => 'Account', 'manager' => 'Manager'] as $slug => $name) {
+        foreach ([
+            'account' => 'Account',
+            'manager' => 'Manager',
+            'senior_survey_men' => 'Senior Survey Men',
+        ] as $slug => $name) {
             Role::firstOrCreate(
                 ['slug' => $slug],
                 [
@@ -316,6 +332,31 @@ class CompanyRoleProvisioningService
                     ['role_id' => $role->id, 'permission_id' => $permId],
                     ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
                 );
+            }
+        }
+
+        // 3. Sync all senior_survey_men roles (same non-tenant permissions as admin, strictly excluding project.create)
+        $seniorSurveyRoles = ConstructionRole::where('slug', 'senior_survey_men')->get();
+        if ($seniorSurveyRoles->isNotEmpty()) {
+            $projectCreateId = Permission::where('slug', 'project.create')->value('id');
+            $seniorPermIds = $projectCreateId
+                ? array_values(array_diff($coreAdminPermIds, [(int) $projectCreateId]))
+                : $coreAdminPermIds;
+
+            foreach ($seniorSurveyRoles as $role) {
+                foreach ($seniorPermIds as $permId) {
+                    DB::table('construction_role_permissions')->updateOrInsert(
+                        ['role_id' => $role->id, 'permission_id' => $permId],
+                        ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
+                    );
+                }
+
+                if ($projectCreateId) {
+                    DB::table('construction_role_permissions')
+                        ->where('role_id', $role->id)
+                        ->where('permission_id', (int) $projectCreateId)
+                        ->delete();
+                }
             }
         }
 

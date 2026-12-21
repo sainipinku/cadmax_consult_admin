@@ -67,6 +67,7 @@ class Role extends Model
                 'review_approver',
                 'site_employee',
                 'admin',
+                'senior_survey_men',
             ], true);
     }
 

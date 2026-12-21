@@ -77,6 +77,7 @@ trait ResolvesConstructionActor
             'project_owner',
             'admin',
             'project_admin',
+            'senior_survey_men',
         ], true);
     }
 
@@ -91,7 +92,7 @@ trait ResolvesConstructionActor
             return true;
         }
 
-        $adminSlugs = ['admin', 'project_admin', 'super_admin', 'superadmin', 'super-admin'];
+        $adminSlugs = ['admin', 'project_admin', 'senior_survey_men', 'super_admin', 'superadmin', 'super-admin'];
 
         // Active company-wide (project_id IS NULL) role assignments take precedence cleanly over project-scoped roles
         $hasCompanyWideAdmin = \App\Models\MemberRoleAssignment::query()

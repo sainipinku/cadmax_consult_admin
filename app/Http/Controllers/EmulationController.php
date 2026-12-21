@@ -79,7 +79,7 @@ class EmulationController extends Controller
             'site_employee', 'execution' => route('member.construction.execution.index'),
             'vehicle_driver', 'driver' => route('member.construction.vehicles.index'),
             'draft_person', 'draft_man' => route('member.construction.projects.index'),
-            'admin', 'project_admin' => route('admin.dashboard'),
+            'admin', 'project_admin', 'senior_survey_men' => route('admin.dashboard'),
             'superadmin', 'super_admin' => route('super.dashboard'),
             default => route('member.construction.dashboard', ['role' => $role]),
         };

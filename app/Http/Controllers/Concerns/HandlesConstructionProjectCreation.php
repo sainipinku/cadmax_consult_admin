@@ -72,6 +72,11 @@ trait HandlesConstructionProjectCreation
         ConstructionActivityService $activityService
     ) {
         $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
         $userCompanyId = $this->getAccessibleCompanyId($actor);
 
         if ($userCompanyId) {

@@ -325,7 +325,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
 
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
     );
 
     const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
@@ -371,8 +371,9 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     const isAdminUser = isSuperAdmin || Boolean(
         currentUser?.is_admin ||
         currentUser?.slug === "admin" ||
-        (Array.isArray(currentUser?.assigned_roles) && (currentUser.assigned_roles.includes("admin") || currentUser.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(currentUser?.roles) && (currentUser.roles.includes("admin") || currentUser.roles.includes("project_admin") || currentUser.roles.includes(9) || currentUser.roles.includes("9") || currentUser.roles.includes(3) || currentUser.roles.includes("3")))
+        activeRoleSlug === "senior_survey_men" ||
+        (Array.isArray(currentUser?.assigned_roles) && (currentUser.assigned_roles.includes("admin") || currentUser.assigned_roles.includes("project_admin") || currentUser.assigned_roles.includes("senior_survey_men"))) ||
+        (Array.isArray(currentUser?.roles) && (currentUser.roles.includes("admin") || currentUser.roles.includes("project_admin") || currentUser.roles.includes("senior_survey_men") || currentUser.roles.includes(9) || currentUser.roles.includes("9") || currentUser.roles.includes(3) || currentUser.roles.includes("3")))
     );
 
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
@@ -2235,7 +2236,7 @@ function TaskRow({
 
     const isRestrictedRoleModal = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
     );
 
     const isProjectOwnerModal = !isImpersonating && !isRestrictedRoleModal && Boolean(

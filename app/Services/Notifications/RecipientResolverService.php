@@ -27,7 +27,7 @@ class RecipientResolverService
     public const SUPERVISOR_ROLE_SLUGS = ['manager', 'project_admin', 'review_approver'];
 
     /** @var array<int, string> */
-    public const ADMIN_ROLE_SLUGS = ['admin', 'project_admin'];
+    public const ADMIN_ROLE_SLUGS = ['admin', 'project_admin', 'senior_survey_men'];
 
     /**
      * Resolve Supervisor recipients for a project/company:

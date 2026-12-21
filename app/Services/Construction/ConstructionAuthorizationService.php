@@ -405,7 +405,22 @@ class ConstructionAuthorizationService
         }
 
         if (empty($allRoleIds)) {
-            if ($actor instanceof Member && ($actor->slug === 'admin' || $actor->slug === 'super-admin' || $actor->isAdmin())) {
+            if ($actor instanceof Member && $actor->hasRole('senior_survey_men')) {
+                $seniorRole = null;
+                if ($companyId) {
+                    $seniorRole = ConstructionRole::where('company_id', $companyId)
+                        ->where('slug', 'senior_survey_men')
+                        ->first();
+                }
+                if (!$seniorRole) {
+                    $seniorRole = ConstructionRole::whereNull('company_id')
+                        ->where('slug', 'senior_survey_men')
+                        ->first();
+                }
+                if ($seniorRole) {
+                    $allRoleIds = [$seniorRole->id];
+                }
+            } elseif ($actor instanceof Member && ($actor->slug === 'admin' || $actor->slug === 'super-admin' || $actor->isAdmin())) {
                 $adminRole = null;
                 if ($companyId) {
                     $adminRole = ConstructionRole::where('company_id', $companyId)
@@ -562,6 +577,11 @@ class ConstructionAuthorizationService
         ];
 
         $matchesManage = static function (string $perm) use ($userPerms, $manageableSuffixes): bool {
+            // Creating a new project requires explicit project.create; project.manage must not grant it
+            // so senior_survey_men can manage projects without being able to create new projects.
+            if ($perm === 'project.create') {
+                return false;
+            }
             $dotPos = strpos($perm, '.');
             if ($dotPos === false) {
                 return false;

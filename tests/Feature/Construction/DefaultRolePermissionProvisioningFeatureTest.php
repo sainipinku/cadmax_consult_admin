@@ -70,6 +70,7 @@ class DefaultRolePermissionProvisioningFeatureTest extends TestCase
             'manager' => 177,
             'project_admin' => 177,
             'admin' => 177,
+            'senior_survey_men' => 176,
             'super_admin' => Permission::count(),
         ];
 
@@ -96,8 +97,8 @@ class DefaultRolePermissionProvisioningFeatureTest extends TestCase
             }
         }
 
-        // System Role rows for account and manager must exist as default roles
-        foreach (['account', 'manager'] as $defaultSlug) {
+        // System Role rows for account, manager, and senior_survey_men must exist as default roles
+        foreach (['account', 'manager', 'senior_survey_men'] as $defaultSlug) {
             $sysRole = Role::where('slug', $defaultSlug)->first();
             $this->assertNotNull($sysRole);
             $this->assertTrue($sysRole->isDefaultRole());

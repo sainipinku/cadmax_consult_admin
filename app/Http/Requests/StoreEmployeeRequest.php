@@ -90,7 +90,7 @@ class StoreEmployeeRequest extends FormRequest
                 'string',
                 function (string $attribute, mixed $value, \Closure $fail): void {
                     $slug = strtolower(trim((string) $value));
-                    if (in_array($slug, ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'], true)) {
+                    if (in_array($slug, ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'], true)) {
                         $fail('Select only active employee roles.');
                         return;
                     }
