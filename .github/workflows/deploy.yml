@@ -115,15 +115,119 @@ jobs:
           test -s "frontend-build-${{ github.run_id }}.tar.gz"
 
       - name: Transfer Pre-Built Assets to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.SSH_HOST }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          password: ${{ secrets.SSH_PASSWORD }}
-          port: ${{ secrets.SSH_PORT || 22 }}
-          source: "frontend-build-${{ github.run_id }}.tar.gz"
-          target: "/tmp"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_PASSWORD: ${{ secrets.SSH_PASSWORD }}
+          ARCHIVE_FILE: frontend-build-${{ github.run_id }}.tar.gz
+        run: |
+          set -euo pipefail
+
+          HOST="$(echo "${SSH_HOST:-}" | xargs)"
+          USER="$(echo "${SSH_USER:-}" | xargs)"
+          PORT="$(echo "${SSH_PORT:-22}" | xargs)"
+          [ -z "$PORT" ] && PORT="22"
+
+          if [ -z "$HOST" ] || [ -z "$USER" ]; then
+            echo "❌ FATAL: SSH_HOST or SSH_USER secret is empty."
+            exit 1
+          fi
+
+          KEY_FILE=""
+          cleanup() {
+            if [ -n "$KEY_FILE" ] && [ -f "$KEY_FILE" ]; then
+              rm -f "$KEY_FILE"
+            fi
+          }
+          trap cleanup EXIT
+
+          AUTH_MODE=""
+          if printf '%s' "${SSH_PRIVATE_KEY:-}" | grep -q "BEGIN "; then
+            KEY_FILE="$(mktemp)"
+            printf '%s\n' "$SSH_PRIVATE_KEY" > "$KEY_FILE"
+            chmod 600 "$KEY_FILE"
+            AUTH_MODE="key"
+            echo "🔑 Using SSH_PRIVATE_KEY authentication."
+          elif [ -n "${SSH_PASSWORD:-}" ]; then
+            if ! command -v sshpass >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+            fi
+            AUTH_MODE="password"
+            echo "🔐 Using SSH_PASSWORD authentication (no valid PEM/OpenSSH SSH_PRIVATE_KEY found)."
+          else
+            echo "❌ FATAL: Neither valid SSH_PRIVATE_KEY nor SSH_PASSWORD secret is configured."
+            exit 1
+          fi
+
+          echo "🔎 Checking TCP reachability on ${HOST}:${PORT} (IPv4)..."
+          if command -v nc >/dev/null 2>&1; then
+            if ! nc -4 -z -w 10 "$HOST" "$PORT" >/dev/null 2>&1; then
+              echo "⚠️ Warning: TCP check to ${HOST}:${PORT} failed or timed out."
+              echo "   Check: direct VPS IP (not Cloudflare proxy), UFW/firewall/security group, Fail2Ban, and SSH_PORT."
+            else
+              echo "✅ Port ${PORT} is reachable on ${HOST}."
+            fi
+          elif ! timeout 10 bash -c "cat < /dev/null > /dev/tcp/${HOST}/${PORT}" >/dev/null 2>&1; then
+            echo "⚠️ Warning: TCP check to ${HOST}:${PORT} failed or timed out."
+            echo "   Check: direct VPS IP (not Cloudflare proxy), UFW/firewall/security group, Fail2Ban, and SSH_PORT."
+          else
+            echo "✅ Port ${PORT} is reachable on ${HOST}."
+          fi
+
+          SCP_BASE_OPTS=(
+            -4
+            -P "$PORT"
+            -o StrictHostKeyChecking=no
+            -o UserKnownHostsFile=/dev/null
+            -o ConnectTimeout=30
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=4
+          )
+
+          run_scp() {
+            local extra_flag="${1:-}"
+            local opts=("${SCP_BASE_OPTS[@]}")
+            [ -n "$extra_flag" ] && opts+=("$extra_flag")
+
+            if [ "$AUTH_MODE" = "key" ]; then
+              scp "${opts[@]}" -i "$KEY_FILE" -o IdentitiesOnly=yes -o BatchMode=yes \
+                "$ARCHIVE_FILE" "${USER}@${HOST}:/tmp/${ARCHIVE_FILE}"
+            else
+              SSHPASS="$SSH_PASSWORD" sshpass -e scp "${opts[@]}" -o PubkeyAuthentication=no \
+                "$ARCHIVE_FILE" "${USER}@${HOST}:/tmp/${ARCHIVE_FILE}"
+            fi
+          }
+
+          MAX_ATTEMPTS=3
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "📤 Upload attempt ${attempt}/${MAX_ATTEMPTS}: ${ARCHIVE_FILE} -> ${USER}@${HOST}:/tmp/${ARCHIVE_FILE}"
+            if run_scp ""; then
+              echo "✅ Frontend build archive transferred successfully."
+              exit 0
+            fi
+
+            echo "⚠️ Standard scp failed — retrying with legacy SCP protocol (-O)..."
+            if run_scp "-O"; then
+              echo "✅ Frontend build archive transferred successfully (legacy -O)."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              SLEEP_SECS=$((attempt * 5))
+              echo "⏳ Waiting ${SLEEP_SECS}s before retry..."
+              sleep "$SLEEP_SECS"
+            fi
+          done
+
+          echo "❌ FATAL: Failed to transfer ${ARCHIVE_FILE} after ${MAX_ATTEMPTS} attempts."
+          echo "   Verify:"
+          echo "   1) SSH_HOST is the VPS direct IP (not a Cloudflare-proxied orange-cloud domain)."
+          echo "   2) SSH_PORT matches the VPS sshd port (default 22)."
+          echo "   3) VPS firewall (UFW/security group) & Fail2Ban allow incoming SSH from GitHub Actions."
+          echo "   4) SSH_PRIVATE_KEY (full BEGIN..END key) or SSH_PASSWORD secret is valid."
+          exit 1
 
       - name: Execute Remote Zero-Downtime Deployment via SSH
         uses: appleboy/ssh-action@v1.2.0
@@ -133,6 +237,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SSH_PORT || 22 }}
+          timeout: 60s
           script_stop: true
           command_timeout: 30m
           script: |
