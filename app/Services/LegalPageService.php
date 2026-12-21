@@ -65,6 +65,7 @@ class LegalPageService
             : $definition['default_html'];
 
         $isFullDocument = $this->isFullHtmlDocument($contentHtml);
+        $sanitizedBodyHtml = $this->buildInlineBodyHtml($contentHtml, $isFullDocument);
 
         return [
             'key' => $key,
@@ -78,6 +79,7 @@ class LegalPageService
             'is_full_document' => $isFullDocument,
             'content_html' => $contentHtml,
             'document_html' => $this->buildDocumentHtml($contentHtml, $title, $isFullDocument),
+            'sanitized_body_html' => $sanitizedBodyHtml,
             'content_text' => $this->extractPlainText($contentHtml),
         ];
     }
@@ -164,6 +166,29 @@ class LegalPageService
 </body>
 </html>
 HTML;
+    }
+
+    /**
+     * Build sanitized body markup suitable for direct semantic DOM rendering without iframe isolation,
+     * demoting nested H1 tags to H2 so the outer page keeps a single H1.
+     */
+    private function buildInlineBodyHtml(string $contentHtml, bool $isFullDocument): string
+    {
+        $working = $contentHtml;
+        if ($isFullDocument && preg_match('/<body\b[^>]*>(.*?)<\/body>/is', $working, $matches)) {
+            $working = $matches[1];
+        } else {
+            $working = preg_replace('/<(head|style)\b[^>]*>.*?<\/\1>/is', '', $working) ?? $working;
+        }
+
+        $sanitized = $this->sanitizeHtml($working);
+        if ($sanitized === strip_tags($sanitized)) {
+            return '<p>' . nl2br(e($sanitized)) . '</p>';
+        }
+
+        $demoted = preg_replace('/<(\/?)h1\b([^>]*)>/i', '<$1h2$2>', $sanitized) ?? $sanitized;
+
+        return trim($demoted);
     }
 
     /**

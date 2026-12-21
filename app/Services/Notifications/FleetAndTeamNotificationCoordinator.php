@@ -330,6 +330,6 @@ class FleetAndTeamNotificationCoordinator
 
     private function isReady(): bool
     {
-        return Schema::hasTable('notifications') && Schema::hasTable('notification_cooldowns');
+        return Schema::hasTable('notifications');
     }
 }

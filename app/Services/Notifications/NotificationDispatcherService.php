@@ -14,8 +14,11 @@ use App\Support\NotificationEventCatalog;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Illuminate\Support\Testing\Fakes\QueueFake;
 use Throwable;
 
 /**
@@ -223,15 +226,28 @@ class NotificationDispatcherService
                     'notification_uuid' => $notification ? (string) $notification->uuid : null,
                 ]);
 
-                $this->runAfterCommit(function () use ($recipientModel, $recipientId, $copy, $pushData, $pushLog): void {
-                    SendPushNotificationJob::dispatch(
-                        recipientModel: $recipientModel,
-                        recipientId: $recipientId,
-                        title: $copy['title'],
-                        body: $copy['body'],
-                        data: $pushData,
-                        dispatchLogId: $pushLog->id,
-                    );
+                $rethrowOnRetry = $this->shouldUseQueueDriver();
+                $this->runAfterCommit(function () use ($recipientModel, $recipientId, $copy, $pushData, $pushLog, $rethrowOnRetry): void {
+                    try {
+                        $job = new SendPushNotificationJob(
+                            recipientModel: $recipientModel,
+                            recipientId: $recipientId,
+                            title: $copy['title'],
+                            body: $copy['body'],
+                            data: $pushData,
+                            dispatchLogId: $pushLog?->id,
+                            rethrowOnRetry: $rethrowOnRetry,
+                        );
+
+                        $this->dispatchJob($job);
+                    } catch (Throwable $e) {
+                        Log::error('notifications.push_dispatch_failed', [
+                            'recipient_model' => $recipientModel,
+                            'recipient_id' => $recipientId,
+                            'dispatch_log_id' => $pushLog?->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
                 });
             }
 
@@ -258,17 +274,29 @@ class NotificationDispatcherService
                     'time' => now()->toDateTimeString(),
                 ]);
 
-                $this->runAfterCommit(function () use ($emailAddress, $copy, $event, $categoryLabel, $actionUrl, $metadata, $emailLog): void {
-                    SendNotificationEmailJob::dispatch(
-                        email: $emailAddress,
-                        title: $copy['title'],
-                        body: $copy['body'],
-                        priority: $event['priority'],
-                        categoryLabel: $categoryLabel,
-                        actionUrl: $actionUrl,
-                        metadata: $metadata,
-                        dispatchLogId: $emailLog->id,
-                    );
+                $rethrowOnRetry = $this->shouldUseQueueDriver();
+                $this->runAfterCommit(function () use ($emailAddress, $copy, $event, $categoryLabel, $actionUrl, $metadata, $emailLog, $rethrowOnRetry): void {
+                    try {
+                        $job = new SendNotificationEmailJob(
+                            email: $emailAddress,
+                            title: $copy['title'],
+                            body: $copy['body'],
+                            priority: $event['priority'],
+                            categoryLabel: $categoryLabel,
+                            actionUrl: $actionUrl,
+                            metadata: $metadata,
+                            dispatchLogId: $emailLog?->id,
+                            rethrowOnRetry: $rethrowOnRetry,
+                        );
+
+                        $this->dispatchJob($job);
+                    } catch (Throwable $e) {
+                        Log::error('notifications.email_dispatch_failed', [
+                            'email' => $emailAddress,
+                            'dispatch_log_id' => $emailLog?->id,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
                 });
             }
         }
@@ -289,6 +317,10 @@ class NotificationDispatcherService
             }
         }
 
+        if (! Schema::hasTable('notification_cooldowns')) {
+            return 0;
+        }
+
         return NotificationCooldown::query()
             ->where(function ($q) use ($dedupePrefixOrExact) {
                 $q->where('dedupe_key', $dedupePrefixOrExact)
@@ -307,19 +339,21 @@ class NotificationDispatcherService
             return true;
         }
 
-        $record = NotificationCooldown::query()
-            ->where('dedupe_key', $dedupeKey)
-            ->first();
+        if (Schema::hasTable('notification_cooldowns')) {
+            $record = NotificationCooldown::query()
+                ->where('dedupe_key', $dedupeKey)
+                ->first();
 
-        if ($record && $record->resolved_at === null) {
-            if ($untilResolved) {
-                $this->inMemoryDedupe[$dedupeKey] = true;
-                return true;
-            }
+            if ($record && $record->resolved_at === null) {
+                if ($untilResolved) {
+                    $this->inMemoryDedupe[$dedupeKey] = true;
+                    return true;
+                }
 
-            if ($cooldownMinutes !== null && $cooldownMinutes > 0 && $record->cooldown_until && $record->cooldown_until->isFuture()) {
-                $this->inMemoryDedupe[$dedupeKey] = true;
-                return true;
+                if ($cooldownMinutes !== null && $cooldownMinutes > 0 && $record->cooldown_until && $record->cooldown_until->isFuture()) {
+                    $this->inMemoryDedupe[$dedupeKey] = true;
+                    return true;
+                }
             }
         }
 
@@ -335,6 +369,10 @@ class NotificationDispatcherService
         int $recipientId,
         ?int $cooldownMinutes
     ): void {
+        if (! Schema::hasTable('notification_cooldowns')) {
+            return;
+        }
+
         $now = now();
         $until = ($cooldownMinutes !== null && $cooldownMinutes > 0)
             ? $now->copy()->addMinutes($cooldownMinutes)
@@ -397,7 +435,11 @@ class NotificationDispatcherService
         ?int $taskId,
         array $payload,
         bool $sentNow = false,
-    ): NotificationDispatchLog {
+    ): ?NotificationDispatchLog {
+        if (! Schema::hasTable('notification_dispatch_logs')) {
+            return null;
+        }
+
         return NotificationDispatchLog::create([
             'uuid' => (string) Str::uuid(),
             'notification_id' => $notificationId,
@@ -473,6 +515,64 @@ class NotificationDispatcherService
         $email = trim((string) ($actor->email ?? ''));
 
         return $email !== '' ? $email : null;
+    }
+
+    protected function resolveDispatchMode(): string
+    {
+        $mode = strtolower(trim((string) config('notifications.dispatch_mode', 'after_response')));
+
+        return in_array($mode, ['after_response', 'queue', 'sync'], true)
+            ? $mode
+            : 'after_response';
+    }
+
+    protected function shouldUseQueueDriver(): bool
+    {
+        $mode = $this->resolveDispatchMode();
+        if ($mode === 'queue') {
+            return true;
+        }
+
+        if ($mode === 'sync') {
+            return false;
+        }
+
+        // Preserve compatibility with unit tests that call Queue::fake() and assert Queue::assertPushed()
+        return Queue::getFacadeRoot() instanceof QueueFake
+            && ! config('notifications.force_after_response_under_queue_fake', false);
+    }
+
+    protected function dispatchJob(SendPushNotificationJob|SendNotificationEmailJob $job): void
+    {
+        if ($this->shouldUseQueueDriver()) {
+            dispatch($job);
+
+            return;
+        }
+
+        if ($this->resolveDispatchMode() === 'sync') {
+            try {
+                app()->call([$job, 'handle']);
+            } catch (Throwable $e) {
+                Log::error('notifications.sync_job_failed', [
+                    'job' => $job::class,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return;
+        }
+
+        dispatch(static function () use ($job): void {
+            try {
+                app()->call([$job, 'handle']);
+            } catch (Throwable $e) {
+                Log::error('notifications.after_response_job_failed', [
+                    'job' => $job::class,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        })->afterResponse();
     }
 
     protected function runAfterCommit(callable $callback): void

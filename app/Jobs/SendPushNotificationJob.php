@@ -12,6 +12,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class SendPushNotificationJob implements ShouldQueue
@@ -33,12 +34,13 @@ class SendPushNotificationJob implements ShouldQueue
         public readonly string $body,
         public readonly array $data = [],
         public readonly ?int $dispatchLogId = null,
+        public readonly bool $rethrowOnRetry = true,
     ) {
     }
 
     public function handle(FirebaseNotificationService $firebase): void
     {
-        $log = $this->dispatchLogId
+        $log = ($this->dispatchLogId && Schema::hasTable('notification_dispatch_logs'))
             ? NotificationDispatchLog::query()->find($this->dispatchLogId)
             : null;
 
@@ -68,7 +70,7 @@ class SendPushNotificationJob implements ShouldQueue
             }
 
             if (($result['failed'] ?? 0) > 0) {
-                $willRetry = $this->attempts() < $this->tries;
+                $willRetry = $this->rethrowOnRetry && $this->attempts() < $this->tries;
                 $log?->update([
                     'status' => $willRetry ? NotificationDispatchLog::STATUS_RETRYING : NotificationDispatchLog::STATUS_FAILED,
                     'failed_at' => $willRetry ? null : now(),
@@ -88,7 +90,7 @@ class SendPushNotificationJob implements ShouldQueue
                 'error_message' => 'No active FCM device tokens registered.',
             ]);
         } catch (Throwable $e) {
-            $willRetry = $this->attempts() < $this->tries;
+            $willRetry = $this->rethrowOnRetry && $this->attempts() < $this->tries;
             $log?->update([
                 'status' => $willRetry ? NotificationDispatchLog::STATUS_RETRYING : NotificationDispatchLog::STATUS_FAILED,
                 'failed_at' => $willRetry ? null : now(),

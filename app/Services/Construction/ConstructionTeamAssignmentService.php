@@ -88,12 +88,16 @@ class ConstructionTeamAssignmentService
             );
 
             if ($teamStatus === 'active') {
-                $assignedMember = \App\Models\Member::query()->find((int) $validated['member_id']);
-                if ($assignedMember) {
-                    app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
-                        ->notifyProjectAssigned($project, $assignedMember, $actor);
-                    app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
-                        ->notifyTeamMemberAddedOrRemoved($project, $assignedMember, 'added', $actor);
+                try {
+                    $assignedMember = \App\Models\Member::query()->find((int) $validated['member_id']);
+                    if ($assignedMember) {
+                        app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                            ->notifyProjectAssigned($project, $assignedMember, $actor);
+                        app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
+                            ->notifyTeamMemberAddedOrRemoved($project, $assignedMember, 'added', $actor);
+                    }
+                } catch (\Throwable $e) {
+                    report($e);
                 }
             }
 
@@ -107,14 +111,16 @@ class ConstructionTeamAssignmentService
         array $validated,
         ?Model $actor
     ): ProjectTeamMember {
+        $oldMemberId = (int) $teamMember->member_id;
+        $oldStatus = (string) $teamMember->status;
+
         $updated = DB::transaction(function () use (
             $project,
             $teamMember,
             $validated,
-            $actor
+            $actor,
+            $oldMemberId
         ) {
-            $oldMemberId = (int) $teamMember->member_id;
-
             $oldRoleId = $teamMember->role_id
                 ? (int) $teamMember->role_id
                 : null;
@@ -199,8 +205,16 @@ class ConstructionTeamAssignmentService
         });
 
         try {
+            if ($updated->status === 'active' && ((int) $updated->member_id !== $oldMemberId || $oldStatus !== 'active')) {
+                $assignedMember = \App\Models\Member::query()->find((int) $updated->member_id);
+                if ($assignedMember) {
+                    app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                        ->notifyProjectAssigned($project, $assignedMember, $actor);
+                }
+            }
+
             app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
-                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $teamMember->member_id]);
+                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $updated->member_id]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -259,8 +273,16 @@ class ConstructionTeamAssignmentService
         });
 
         try {
+            if ($updated->status === 'active' && ((int) $updated->member_id !== $oldMemberId || $oldStatus !== 'active')) {
+                $assignedMember = \App\Models\Member::query()->find((int) $updated->member_id);
+                if ($assignedMember) {
+                    app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                        ->notifyProjectAssigned($project, $assignedMember, $actor);
+                }
+            }
+
             app(\App\Services\Notifications\FleetAndTeamNotificationCoordinator::class)
-                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $teamMember->member_id]);
+                ->notifyTeamCompositionChanged($project, $actor, ['member_id' => $updated->member_id]);
         } catch (\Throwable $e) {
             report($e);
         }

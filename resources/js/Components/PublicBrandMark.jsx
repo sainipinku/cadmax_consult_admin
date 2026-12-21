@@ -26,6 +26,10 @@ export default function PublicBrandMark({
                 <img
                     src={INNER_PROJECT_LOGO_FALLBACK_SRC}
                     alt="Track My Survey Logo"
+                    width={isSmall ? 120 : 140}
+                    height={isSmall ? 32 : 40}
+                    decoding="async"
+                    fetchPriority="high"
                     className={`w-auto object-contain ${
                         isSmall ? "h-8 max-w-[120px]" : "h-10 max-w-[140px]"
                     }`}

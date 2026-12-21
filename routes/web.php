@@ -1174,6 +1174,7 @@ Route::prefix('member')->middleware(['member'])->group(function () {
 /** MEMBER ROUTES END HERE **/
 
 /** PUBLIC ROUTES START HERE **/
+Route::get('/sitemap.xml', [App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
 Route::get('/', [HomeController::class, 'authShowPage'])->name('home');
 Route::get('/homepage', [HomeController::class, 'showHomepage'])->name('homepage');
 Route::get('/jobs', [HomeController::class, 'jobs'])->name('jobs.index');
@@ -1185,6 +1186,16 @@ Route::get('/privacy', [HomeController::class, 'privacyPolicy'])->name('privacy'
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy.policy');
 Route::get('/terms', [HomeController::class, 'termsAndConditions'])->name('terms');
 Route::get('/terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('terms.conditions');
+
+// Hindi (hi) public routes
+Route::redirect('/hi', '/hi/homepage', 301)->name('hi.home');
+Route::get('/hi/homepage', [HomeController::class, 'showHomepage'])->name('hi.homepage');
+Route::get('/hi/jobs', [HomeController::class, 'jobs'])->name('hi.jobs.index');
+Route::get('/hi/companies', [HomeController::class, 'companies'])->name('hi.companies.index');
+Route::get('/hi/about', [HomeController::class, 'about'])->name('hi.about');
+Route::get('/hi/contact', [HomeController::class, 'contact'])->name('hi.contact.show');
+Route::get('/hi/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('hi.privacy.policy');
+Route::get('/hi/terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('hi.terms.conditions');
 Route::get('/register', function() {
     return Inertia::render('Register');
 })->name('register');

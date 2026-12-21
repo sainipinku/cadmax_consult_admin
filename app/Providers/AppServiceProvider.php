@@ -120,6 +120,7 @@ class AppServiceProvider extends ServiceProvider
 
         SurveySubmission::observe(\App\Observers\Notifications\SurveySubmissionObserver::class);
         Task::observe(\App\Observers\Notifications\TaskNotificationObserver::class);
+        ExecutionTask::observe(\App\Observers\Notifications\ExecutionTaskNotificationObserver::class);
         DailyProgressReport::observe(\App\Observers\Notifications\DailyProgressReportObserver::class);
         ConstructionDocument::observe(\App\Observers\Notifications\ConstructionDocumentObserver::class);
         VehicleAssignment::observe(\App\Observers\Notifications\VehicleAssignmentObserver::class);

@@ -175,9 +175,8 @@ export default function Sidebar({ isOpen, onClose }) {
             )}
 
             <aside
-                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${
-                    isOpen ? "translate-x-0" : "-translate-x-full"
-                }`}
+                className={`fixed left-0 top-0 z-40 flex h-screen w-[288px] flex-col bg-white text-slate-900 shadow-md transition-transform duration-300 ease-in-out dark:bg-slate-950 dark:text-white ${isOpen ? "translate-x-0" : "-translate-x-full"
+                    }`}
             >
                 <SidebarBrandLogo onClose={onClose} />
 
@@ -271,11 +270,10 @@ export default function Sidebar({ isOpen, onClose }) {
                                         <Link
                                             key={item.label}
                                             href={item.href}
-                                            className={`flex items-center gap-3 rounded-xl px-[12px] py-[11px] text-[14px] font-medium transition-all duration-200 ${
-                                                isActive
+                                            className={`flex items-center gap-3 rounded-xl px-[12px] py-[11px] text-[14px] font-medium transition-all duration-200 ${isActive
                                                     ? "bg-emerald-600 text-white shadow-md shadow-emerald-500/20"
                                                     : "text-[#52525B] hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-emerald-300"
-                                            }`}
+                                                }`}
                                         >
                                             <Icon className="w-[17px] h-[17px] shrink-0" />
                                             <span className="flex-1 truncate">{item.label}</span>

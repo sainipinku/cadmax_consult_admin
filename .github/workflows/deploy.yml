@@ -263,9 +263,14 @@ jobs:
 
             # 7. Optimize & cache config, routes, views
             echo "⚡ Clearing and caching Laravel configuration..."
+            php artisan optimize:clear
             php artisan config:cache
             php artisan route:cache || { echo "⚠️ Route cache failed — clearing route cache to allow normal dynamic routing"; php artisan route:clear; }
             php artisan view:cache
+
+            # 7b. Verify notification subsystem health (non-blocking diagnostic summary)
+            echo "🩺 Running notification health check..."
+            php artisan notifications:doctor || true
 
             # 8. Restart queue workers (if any)
             echo "🔄 Restarting queue workers..."

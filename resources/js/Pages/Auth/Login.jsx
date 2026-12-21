@@ -53,7 +53,9 @@ export default function Login({ status,  roles: initialRoles, routeName }) {
 
     return (
         <GuestLayout>
-            <Head title="Log in" />
+            <Head title="Log in">
+                <meta head-key="robots" name="robots" content="noindex, nofollow" />
+            </Head>
 
             {status && (
                 <div className="mb-4 text-sm font-medium text-green-600">

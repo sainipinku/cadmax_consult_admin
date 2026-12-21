@@ -5,6 +5,7 @@ namespace App\Services\Notifications;
 use App\Models\NotificationRule;
 use App\Models\Project;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Resolves effective notification rules with precedence: Project -> Company -> System Defaults.
@@ -20,39 +21,43 @@ class NotificationRuleService
     {
         $resolved = NotificationRule::DEFAULTS;
 
-        if ($projectId && ! $companyId) {
+        if ($projectId && ! $companyId && Schema::hasTable('construction_projects')) {
             $project = Project::query()->select(['id', 'company_id', 'geofence_radius_meters'])->find($projectId);
             if ($project) {
                 $companyId = $project->company_id ? (int) $project->company_id : null;
             }
         }
 
-        $globalRule = NotificationRule::query()
-            ->whereNull('company_id')
-            ->whereNull('project_id')
-            ->first();
-        if ($globalRule) {
-            $resolved = $this->mergeRuleAttributes($resolved, $globalRule);
-        }
-
-        if ($companyId) {
-            $companyRule = NotificationRule::query()
-                ->where('company_id', $companyId)
+        if (Schema::hasTable('notification_rules')) {
+            $globalRule = NotificationRule::query()
+                ->whereNull('company_id')
                 ->whereNull('project_id')
                 ->first();
-            if ($companyRule) {
-                $resolved = $this->mergeRuleAttributes($resolved, $companyRule);
+            if ($globalRule) {
+                $resolved = $this->mergeRuleAttributes($resolved, $globalRule);
+            }
+
+            if ($companyId) {
+                $companyRule = NotificationRule::query()
+                    ->where('company_id', $companyId)
+                    ->whereNull('project_id')
+                    ->first();
+                if ($companyRule) {
+                    $resolved = $this->mergeRuleAttributes($resolved, $companyRule);
+                }
+            }
+
+            if ($projectId) {
+                $projectRule = NotificationRule::query()
+                    ->where('project_id', $projectId)
+                    ->first();
+                if ($projectRule) {
+                    $resolved = $this->mergeRuleAttributes($resolved, $projectRule);
+                }
             }
         }
 
-        if ($projectId) {
-            $projectRule = NotificationRule::query()
-                ->where('project_id', $projectId)
-                ->first();
-            if ($projectRule) {
-                $resolved = $this->mergeRuleAttributes($resolved, $projectRule);
-            }
-
+        if ($projectId && Schema::hasTable('construction_projects')) {
             $projectRadius = Project::query()->whereKey($projectId)->value('geofence_radius_meters');
             if (is_numeric($projectRadius) && (int) $projectRadius > 0) {
                 $resolved['geofence_radius_meters'] = (int) $projectRadius;

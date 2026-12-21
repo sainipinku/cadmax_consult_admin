@@ -4,6 +4,8 @@ namespace App\Services\Notifications;
 
 use App\Models\Construction\Project as ConstructionProject;
 use App\Models\ConstructionRole;
+use App\Models\ExecutionTask;
+use App\Models\ExecutionTaskAssignee;
 use App\Models\Member;
 use App\Models\MemberRoleAssignment;
 use App\Models\Project;
@@ -191,18 +193,32 @@ class RecipientResolverService
      *
      * @return Collection<int, Member>
      */
-    public function resolveTaskAssignees(Task $task, ?Model $excludeActor = null): Collection
+    public function resolveTaskAssignees(Task|ExecutionTask $task, ?Model $excludeActor = null): Collection
     {
-        $memberIds = TaskAssignment::query()
-            ->where('task_id', $task->id)
-            ->whereNotIn('status', ['revoked', 'rejected', 'transferred'])
-            ->pluck('assigned_to')
-            ->filter()
-            ->unique()
-            ->all();
+        if ($task instanceof ExecutionTask) {
+            $memberIds = ExecutionTaskAssignee::query()
+                ->where('execution_task_id', $task->id)
+                ->where('status', 'active')
+                ->pluck('member_id')
+                ->filter()
+                ->unique()
+                ->all();
 
-        if ($memberIds === [] && $task->assigned_to) {
-            $memberIds = [(int) $task->assigned_to];
+            if ($memberIds === [] && $task->supervisor_member_id) {
+                $memberIds = [(int) $task->supervisor_member_id];
+            }
+        } else {
+            $memberIds = TaskAssignment::query()
+                ->where('task_id', $task->id)
+                ->whereNotIn('status', ['revoked', 'rejected', 'transferred'])
+                ->pluck('assigned_to')
+                ->filter()
+                ->unique()
+                ->all();
+
+            if ($memberIds === [] && $task->assigned_to) {
+                $memberIds = [(int) $task->assigned_to];
+            }
         }
 
         $members = $memberIds !== []
