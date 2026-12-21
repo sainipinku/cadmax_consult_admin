@@ -22,6 +22,7 @@ import {
 import LoginDropdown from '@/Components/LoginDropdown';
 import PublicBrandMark from '@/Components/PublicBrandMark';
 import BookDemoModal from '@/Components/Homepage/BookDemoModal';
+import LanguageSelectorModal from '@/Components/Homepage/LanguageSelectorModal';
 import Footer from '@/Components/Homepage/Footer';
 import { RollButtonContent, ScrollProgressCircle } from '@/Components/PublicMotion';
 import { useLenisGsap } from '@/lib/useLenisGsap';
@@ -44,7 +45,15 @@ export function useBookDemo() {
  */
 export default function HomepageLayout({ children, showFooter = true }) {
     const { toggleTheme, isDark } = useTheme();
-    const { locale, copy, localizedPath, switchLocale } = useLanguage();
+    const {
+        locale,
+        copy,
+        localizedPath,
+        switchLocale,
+        showLanguagePrompt,
+        selectInitialLocale,
+        dismissLanguagePrompt,
+    } = useLanguage();
     const t = copy.nav;
     const [isScrolled, setIsScrolled] = useState(false);
     const [isNavigating, setIsNavigating] = useState(false);
@@ -54,7 +63,7 @@ export default function HomepageLayout({ children, showFooter = true }) {
     const { auth } = usePage().props;
     const isAuthenticated = !!auth?.user;
 
-    useLenisGsap({ disabled: demoModalOpen || mobileMenuOpen });
+    useLenisGsap({ disabled: demoModalOpen || mobileMenuOpen || showLanguagePrompt });
 
     const openDemo = () => {
         setMobileMenuOpen(false);
@@ -422,6 +431,14 @@ export default function HomepageLayout({ children, showFooter = true }) {
 
                 {/* Global Demo Modal */}
                 <BookDemoModal show={demoModalOpen} onClose={closeDemo} />
+
+                {/* First-Visit Language Selector Modal */}
+                <LanguageSelectorModal
+                    show={showLanguagePrompt && !demoModalOpen}
+                    currentLocale={locale}
+                    onSelect={selectInitialLocale}
+                    onClose={dismissLanguagePrompt}
+                />
 
                 {/* Floating Scroll Progress Ring */}
                 <ScrollProgressCircle />

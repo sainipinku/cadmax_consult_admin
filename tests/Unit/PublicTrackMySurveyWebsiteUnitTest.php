@@ -122,4 +122,30 @@ class PublicTrackMySurveyWebsiteUnitTest extends TestCase
         $this->assertStringContainsString('Track My Survey', $aboutCode);
         $this->assertStringNotContainsString('candidates', strtolower($aboutCode));
     }
+
+    public function test_first_visit_language_selector_modal_is_wired_with_persistence_and_seo_safety(): void
+    {
+        $modalPath = resource_path('js/Components/Homepage/LanguageSelectorModal.jsx');
+        $this->assertFileExists($modalPath, 'LanguageSelectorModal.jsx must exist');
+        $modalCode = file_get_contents($modalPath);
+        $this->assertStringContainsString('English', $modalCode);
+        $this->assertStringContainsString('हिंदी', $modalCode);
+        $this->assertStringContainsString('Dialog.Title', $modalCode);
+        $this->assertStringContainsString('as="h2"', $modalCode);
+        $this->assertStringNotContainsString('<h1', $modalCode);
+        $this->assertStringContainsString('onSelect', $modalCode);
+
+        $contextCode = file_get_contents(resource_path('js/Contexts/LanguageContext.jsx'));
+        $this->assertStringContainsString('tms_preferred_locale', $contextCode);
+        $this->assertStringContainsString('showLanguagePrompt', $contextCode);
+        $this->assertStringContainsString('selectInitialLocale', $contextCode);
+        $this->assertStringContainsString('dismissLanguagePrompt', $contextCode);
+        $this->assertStringContainsString('isAutomatedCrawler', $contextCode);
+
+        $layoutCode = file_get_contents(resource_path('js/Layouts/HomepageLayout.jsx'));
+        $this->assertStringContainsString('LanguageSelectorModal', $layoutCode);
+        $this->assertStringContainsString('showLanguagePrompt', $layoutCode);
+        $this->assertStringContainsString('selectInitialLocale', $layoutCode);
+        $this->assertStringContainsString('dismissLanguagePrompt', $layoutCode);
+    }
 }

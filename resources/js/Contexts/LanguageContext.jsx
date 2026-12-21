@@ -1,8 +1,45 @@
-import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { PUBLIC_COPY } from '@/lib/publicTranslations';
 
+export const LANGUAGE_PREFERENCE_STORAGE_KEY = 'tms_preferred_locale';
+
 const LanguageContext = createContext(null);
+
+function readStoredLocale() {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+    try {
+        const raw = window.localStorage.getItem(LANGUAGE_PREFERENCE_STORAGE_KEY);
+        return raw === 'en' || raw === 'hi' ? raw : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeStoredLocale(nextLocale) {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    try {
+        window.localStorage.setItem(
+            LANGUAGE_PREFERENCE_STORAGE_KEY,
+            nextLocale === 'hi' ? 'hi' : 'en'
+        );
+    } catch {
+        // Ignore storage quota or privacy-mode errors.
+    }
+}
+
+function isAutomatedCrawler() {
+    if (typeof navigator === 'undefined') {
+        return false;
+    }
+    return /bot|crawler|spider|crawling|googlebot|bingbot|yandex|baiduspider|duckduckbot|slurp|lighthouse/i.test(
+        navigator.userAgent || ''
+    );
+}
 
 function detectLocale(seoLocale) {
     if (seoLocale === 'hi' || seoLocale === 'en') {
@@ -47,11 +84,22 @@ export function LanguageProvider({ children }) {
     const isHindi = locale === 'hi';
     const copy = PUBLIC_COPY[locale] || PUBLIC_COPY.en;
 
+    const [showLanguagePrompt, setShowLanguagePrompt] = useState(false);
+
     useEffect(() => {
         if (typeof document !== 'undefined') {
             document.documentElement.lang = locale;
         }
     }, [locale]);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || isAutomatedCrawler()) {
+            return;
+        }
+        if (readStoredLocale() === null) {
+            setShowLanguagePrompt(true);
+        }
+    }, []);
 
     const localizedPath = useCallback(
         (rawPath) => {
@@ -89,6 +137,9 @@ export function LanguageProvider({ children }) {
     const switchLocale = useCallback(
         (targetLocale) => {
             const nextLocale = targetLocale === 'hi' ? 'hi' : 'en';
+            writeStoredLocale(nextLocale);
+            setShowLanguagePrompt(false);
+
             if (typeof window === 'undefined' || nextLocale === locale) {
                 return;
             }
@@ -103,9 +154,45 @@ export function LanguageProvider({ children }) {
         [locale]
     );
 
+    const selectInitialLocale = useCallback(
+        (targetLocale) => {
+            const nextLocale = targetLocale === 'hi' ? 'hi' : 'en';
+            writeStoredLocale(nextLocale);
+            setShowLanguagePrompt(false);
+
+            if (nextLocale !== locale) {
+                switchLocale(nextLocale);
+            }
+        },
+        [locale, switchLocale]
+    );
+
+    const dismissLanguagePrompt = useCallback(() => {
+        writeStoredLocale(locale);
+        setShowLanguagePrompt(false);
+    }, [locale]);
+
     const value = useMemo(
-        () => ({ locale, isHindi, copy, localizedPath, switchLocale }),
-        [locale, isHindi, copy, localizedPath, switchLocale]
+        () => ({
+            locale,
+            isHindi,
+            copy,
+            localizedPath,
+            switchLocale,
+            showLanguagePrompt,
+            selectInitialLocale,
+            dismissLanguagePrompt,
+        }),
+        [
+            locale,
+            isHindi,
+            copy,
+            localizedPath,
+            switchLocale,
+            showLanguagePrompt,
+            selectInitialLocale,
+            dismissLanguagePrompt,
+        ]
     );
 
     return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
@@ -127,6 +214,9 @@ export function useLanguage() {
         copy: PUBLIC_COPY.en,
         localizedPath: (p) => p || '/homepage',
         switchLocale: () => {},
+        showLanguagePrompt: false,
+        selectInitialLocale: () => {},
+        dismissLanguagePrompt: () => {},
     };
 }
 
