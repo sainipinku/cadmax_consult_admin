@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -99,7 +99,9 @@ jobs:
     name: Zero-Downtime Deploy to VPS
     needs: [test_and_build]
     runs-on: ubuntu-latest
-    if: (github.ref == 'refs/heads/abhishek' || github.ref == 'refs/heads/main') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (github.ref == 'refs/heads/abhishek' || github.ref == 'refs/heads/main')) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'abhishek' || github.head_ref == 'main'))
     timeout-minutes: 20
 
     steps:
@@ -269,8 +271,8 @@ jobs:
             php artisan up || true
 
             # 3. Pull latest code for the active branch dynamically
-            TARGET_BRANCH="${{ github.ref_name }}"
-            if [ -z "$TARGET_BRANCH" ] || [ "$TARGET_BRANCH" = "HEAD" ]; then
+            TARGET_BRANCH="${{ github.head_ref || github.ref_name }}"
+            if [ -z "$TARGET_BRANCH" ] || [ "$TARGET_BRANCH" = "HEAD" ] || echo "$TARGET_BRANCH" | grep -q "/merge$"; then
               TARGET_BRANCH="abhishek"
             fi
             echo "📥 Fetching latest commits for branch '$TARGET_BRANCH' from GitHub..."
