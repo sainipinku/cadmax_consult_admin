@@ -242,20 +242,24 @@ export default function Sidebar({ isOpen, onClose }) {
 
     const activeRole = props?.active_role || auth?.active_role;
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const seniorSurveyBlocked =
+        activeRoleSlug === "senior_survey_men" ||
+        activeRoleSlug === "senior-survey-men" ||
+        activeRoleSlug === "senior_survey_man" ||
+        activeRoleSlug === "senior-survey-man";
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
     );
 
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         user?.is_project_owner == 1 ||
         user?.is_project_owner === true ||
-        user?.id == 1 ||
-        user?.id === '1' ||
+        (guard === "superadmin" && (user?.id == 1 || user?.id === '1')) ||
         (!user?.company_id && guard === "superadmin")
     );
 
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         guard === "superadmin" ||
         (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))

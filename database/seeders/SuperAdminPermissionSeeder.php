@@ -268,14 +268,27 @@ class SuperAdminPermissionSeeder extends Seeder
         $superAdminId = $superAdminUser ? $superAdminUser->id : 1;
 
         // Also sync in legacy/system roles table
-        Role::firstOrCreate(
-            ['slug' => 'super_admin'],
-            [
+        $legacySuperAdminRole = Role::withTrashed()->where('slug', 'super_admin')->first();
+        if ($legacySuperAdminRole) {
+            if ($legacySuperAdminRole->trashed()) {
+                $legacySuperAdminRole->restore();
+            }
+            $legacySuperAdminRole->update([
                 'name' => 'Super Admin',
                 'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'super_admin',
+                'name' => 'Super Admin',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
                 'created_by' => $superAdminId,
-            ]
-        );
+            ]);
+        }
 
         // 4. Attach ALL permissions to EVERY Super Admin role (global template + all companies)
         $attachedCount = 0;
@@ -359,16 +372,27 @@ class SuperAdminPermissionSeeder extends Seeder
                 'status' => 'active',
             ]
         );
-        Role::firstOrCreate(
-            ['slug' => 'senior_survey_men'],
-            [
+        $legacySeniorRole = Role::withTrashed()->where('slug', 'senior_survey_men')->first();
+        if ($legacySeniorRole) {
+            if ($legacySeniorRole->trashed()) {
+                $legacySeniorRole->restore();
+            }
+            $legacySeniorRole->update([
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'senior_survey_men',
                 'name' => 'Senior Survey Men',
                 'status' => 1,
                 'is_default' => 1,
                 'super_admin_id' => null,
                 'created_by' => $superAdminId,
-            ]
-        );
+            ]);
+        }
 
         $projectCreatePermId = Permission::where('slug', 'project.create')->value('id');
         $seniorSurveyPermIds = $projectCreatePermId

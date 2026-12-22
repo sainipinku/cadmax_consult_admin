@@ -476,8 +476,8 @@ class EmployeeController extends Controller
                 $assignedSlugs = [];
                 $assignedNames = [];
 
-                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
-                $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men'];
+                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
+                $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'senior survey man'];
 
                 foreach ($assignments as $assignment) {
                     if ($assignment->role) {
@@ -829,8 +829,8 @@ class EmployeeController extends Controller
         }
 
         $companyId = $this->resolveMemberCompanyId($member);
-        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'member'];
-        $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'member'];
+        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'member'];
+        $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'senior survey man', 'member'];
 
         $targetConstructionRoleIds = [];
         $activeRoleIds = [];

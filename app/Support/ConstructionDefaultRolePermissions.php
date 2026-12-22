@@ -313,6 +313,15 @@ class ConstructionDefaultRolePermissions
 
     protected static function normalizeSlug(string $slug): string
     {
-        return strtolower(trim($slug));
+        $normalized = strtolower(trim($slug));
+
+        return match ($normalized) {
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'senior survey men',
+            'senior survey man' => 'senior_survey_men',
+            default => $normalized,
+        };
     }
 }

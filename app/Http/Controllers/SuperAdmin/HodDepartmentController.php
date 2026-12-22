@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\SuperAdmin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ConstructionRole;
 use App\Models\HodDepartment;
 use App\Models\Member;
+use App\Models\Role;
 use App\Models\SuperAdmin;
+use App\Services\Construction\CompanyRoleProvisioningService;
+use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +49,77 @@ class HodDepartmentController extends Controller
         return $hod;
     }
 
+    /**
+     * Ensure the company's default senior_survey_men role exists and return [Role, ConstructionRole].
+     *
+     * @return array{0: Role, 1: ConstructionRole}
+     */
+    private function ensureSeniorSurveyRoleForCompany(SuperAdmin $actor): array
+    {
+        $companyId = (int) $actor->company_id;
+        app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+
+        $legacyRole = Role::where('slug', 'senior_survey_men')->firstOrFail();
+        $companyRole = ConstructionRole::where('company_id', $companyId)
+            ->where('slug', 'senior_survey_men')
+            ->first()
+            ?? ConstructionRole::whereNull('company_id')
+                ->where('slug', 'senior_survey_men')
+                ->firstOrFail();
+
+        return [$legacyRole, $companyRole];
+    }
+
+    private function assignSeniorSurveyMenRole(Member $member, Role $legacyRole, ConstructionRole $companyRole): void
+    {
+        $member->roles = [$legacyRole->id];
+        $member->save();
+
+        DB::table('construction_member_role_assignments')->updateOrInsert(
+            [
+                'member_id' => $member->id,
+                'role_id' => $companyRole->id,
+                'project_id' => null,
+            ],
+            [
+                'status' => 1,
+                'updated_at' => now(),
+                'created_at' => now(),
+            ]
+        );
+
+        ReferenceCatalogCache::forgetSystemRoles();
+        ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
+    }
+
+    private function isSeniorSurveyorMember(SuperAdmin $actor, Member $member, Role $legacyRole, ConstructionRole $companyRole): bool
+    {
+        $roles = is_array($member->roles) ? $member->roles : [];
+        if (
+            in_array($legacyRole->id, array_map('intval', array_filter($roles, 'is_numeric')), true)
+            || in_array('senior_survey_men', $roles, true)
+            || in_array('senior_surveyor', $roles, true)
+            || str_starts_with((string) $member->slug, 'senior-survey')
+        ) {
+            return true;
+        }
+
+        $hasAssignment = DB::table('construction_member_role_assignments')
+            ->where('member_id', $member->id)
+            ->where('role_id', $companyRole->id)
+            ->where('status', 1)
+            ->exists();
+        if ($hasAssignment) {
+            return true;
+        }
+
+        return DB::table('hod_senior_surveyors')
+            ->where('hod_member_id', $actor->id)
+            ->where('senior_surveyor_member_id', $member->id)
+            ->exists();
+    }
+
     private function syncSeniorSurveyorTeamRow(SuperAdmin $actor, Member $member): void
     {
         DB::table('hod_senior_surveyors')->updateOrInsert(
@@ -70,15 +146,42 @@ class HodDepartmentController extends Controller
     public function index(Request $request)
     {
         $actor = $this->companySuperAdmin();
+        [$legacyRole, $companyRole] = $this->ensureSeniorSurveyRoleForCompany($actor);
         $search = trim((string) $request->input('search', ''));
+
+        $seniorRoleIds = ConstructionRole::where('slug', 'senior_survey_men')
+            ->where(function ($q) use ($actor) {
+                $q->where('company_id', $actor->company_id)->orWhereNull('company_id');
+            })
+            ->pluck('id')
+            ->all();
+        $assignedSeniorMemberIds = $seniorRoleIds !== []
+            ? DB::table('construction_member_role_assignments')
+                ->whereIn('role_id', $seniorRoleIds)
+                ->where('status', 1)
+                ->pluck('member_id')
+                ->all()
+            : [];
+        $hodListedMemberIds = DB::table('hod_senior_surveyors')
+            ->where('hod_member_id', $actor->id)
+            ->pluck('senior_surveyor_member_id')
+            ->all();
 
         $seniorSurveyors = Member::query()
             ->where('created_by', $actor->id)
-            ->where(function ($query) {
-                $query->whereJsonContains('roles', 'surveyor')
+            ->where(function ($query) use ($legacyRole, $assignedSeniorMemberIds, $hodListedMemberIds) {
+                $query->whereJsonContains('roles', $legacyRole->id)
+                    ->orWhereJsonContains('roles', (string) $legacyRole->id)
+                    ->orWhereJsonContains('roles', 'senior_survey_men')
                     ->orWhereJsonContains('roles', 'senior_surveyor')
-                    ->orWhere('slug', 'like', 'surveyor-%')
-                    ->orWhere('slug', 'like', 'senior-surveyor-%');
+                    ->orWhere('slug', 'like', 'senior-survey%');
+
+                if ($assignedSeniorMemberIds !== []) {
+                    $query->orWhereIn('id', $assignedSeniorMemberIds);
+                }
+                if ($hodListedMemberIds !== []) {
+                    $query->orWhereIn('id', $hodListedMemberIds);
+                }
             })
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('name', 'like', "%{$search}%")
@@ -217,6 +320,8 @@ class HodDepartmentController extends Controller
             $username = trim($baseUsername ?: 'senior-surveyor', '-') . '-' . $counter++;
         }
 
+        [$legacyRole, $companyRole] = $this->ensureSeniorSurveyRoleForCompany($actor);
+
         $member = Member::create([
             'created_by' => $actor->id,
             'name' => $data['name'],
@@ -225,10 +330,11 @@ class HodDepartmentController extends Controller
             'username' => $username,
             'password' => $data['password'],
             'status' => 1,
-            'roles' => ['surveyor'],
-            'slug' => 'surveyor-' . uniqid(),
+            'roles' => [$legacyRole->id],
+            'slug' => 'senior-survey-men-' . uniqid(),
             'company_name' => $actor->company?->name,
         ]);
+        $this->assignSeniorSurveyMenRole($member, $legacyRole, $companyRole);
         $this->syncSeniorSurveyorTeamRow($actor, $member);
         $this->log($actor, 'senior_surveyor.created', "Created Senior Surveyor / Survey Man {$member->name}");
 
@@ -239,7 +345,8 @@ class HodDepartmentController extends Controller
     {
         $actor = $this->companySuperAdmin();
         abort_unless((int) $member->created_by === (int) $actor->id, 404);
-        abort_unless($member->roles && (in_array('surveyor', $member->roles, true) || in_array('senior_surveyor', $member->roles, true)), 404);
+        [$legacyRole, $companyRole] = $this->ensureSeniorSurveyRoleForCompany($actor);
+        abort_unless($this->isSeniorSurveyorMember($actor, $member, $legacyRole, $companyRole), 404);
         $member->status = (int) $member->status === 1 ? 0 : 1;
         $member->save();
         $this->syncSeniorSurveyorTeamRow($actor, $member);
@@ -252,6 +359,7 @@ class HodDepartmentController extends Controller
     {
         $actor = $this->companySuperAdmin();
         abort_unless((int) $member->created_by === (int) $actor->id, 404);
+        [$legacyRole, $companyRole] = $this->ensureSeniorSurveyRoleForCompany($actor);
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -269,8 +377,7 @@ class HodDepartmentController extends Controller
         if (!empty($data['password'])) {
             $member->password = $data['password'];
         }
-        $member->roles = ['surveyor'];
-        $member->save();
+        $this->assignSeniorSurveyMenRole($member, $legacyRole, $companyRole);
         $this->syncSeniorSurveyorTeamRow($actor, $member);
         $this->log($actor, 'senior_surveyor.updated', "Updated Senior Surveyor {$member->name}");
 

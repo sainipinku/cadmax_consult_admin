@@ -231,7 +231,7 @@ class Member extends Authenticatable
         $aliasSlugs = match ($normalized) {
             'super_admin', 'superadmin' => ['super_admin', 'superadmin'],
             'project_admin', 'project-admin' => ['project_admin', 'project-admin'],
-            'senior_survey_men', 'senior-survey-men' => ['senior_survey_men', 'senior-survey-men'],
+            'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'],
             'driver', 'vehicle_driver', 'vehicle driver' => ['vehicle_driver', 'driver'],
             'draft_person', 'draftsman', 'draft man', 'draft_man' => ['draft_person', 'draftsman', 'draft_man'],
             default => [],
@@ -331,7 +331,7 @@ class Member extends Authenticatable
 
         if ($hasRoleAssignmentHistory) {
             // Active sub-roles are strictly governed by member_role_assignments; only preserve admin roles from raw JSON.
-            $adminRoleSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
+            $adminRoleSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
             $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
             $allowedAdminRoleIds = !empty($sysRoles['all_admin_ids']) ? $sysRoles['all_admin_ids'] : [2, 3, 9];
 
@@ -766,7 +766,7 @@ class Member extends Authenticatable
             'super_admin', 'superadmin', 'super-admin' => ['super_admin', 'superadmin', 'super-admin'],
             'admin' => ['admin'],
             'project_admin', 'project-admin' => ['project_admin', 'project-admin'],
-            'senior_survey_men', 'senior-survey-men' => ['senior_survey_men', 'senior-survey-men'],
+            'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'],
             'driver', 'vehicle_driver', 'vehicle driver' => ['vehicle_driver', 'driver'],
             'draft_person', 'draftsman', 'draft man', 'draft_man' => ['draft_person', 'draftsman', 'draft_man'],
             'surveyor', 'survey_man', 'survey-man' => ['surveyor', 'survey_man', 'survey-man'],
@@ -796,7 +796,7 @@ class Member extends Authenticatable
         }
 
         $hasAssignmentHistory = $this->hasRoleAssignmentHistory();
-        $isAdminSlugCheck = array_intersect($aliases, ['super_admin', 'superadmin', 'super-admin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men']) !== [];
+        $isAdminSlugCheck = array_intersect($aliases, ['super_admin', 'superadmin', 'super-admin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man']) !== [];
 
         if (! $hasAssignmentHistory || $isAdminSlugCheck) {
             $rawRoles = $this->attributes['roles'] ?? $this->getRawOriginal('roles');
@@ -1092,7 +1092,7 @@ class Member extends Authenticatable
         $badges = [];
 
         $superAdminSlugs = ['super_admin', 'superadmin'];
-        $adminOnlySlugs = ['admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
+        $adminOnlySlugs = ['admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
         $sysRoles = ReferenceCatalogCache::instance()->systemRoles();
         $superAdminRoleIds = !empty($sysRoles['super_admin_ids']) ? $sysRoles['super_admin_ids'] : [2];
         $adminOnlyRoleIds = !empty($sysRoles['admin_only_ids']) ? $sysRoles['admin_only_ids'] : [3, 9];
@@ -1159,7 +1159,7 @@ class Member extends Authenticatable
                 if (!$sr) {
                     continue;
                 }
-                if ($hasAssignmentHistory && !in_array(strtolower(trim($sr['slug'])), ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'], true)) {
+                if ($hasAssignmentHistory && !in_array(strtolower(trim($sr['slug'])), ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'], true)) {
                     continue;
                 }
                 if (!empty($sr['name'])) {

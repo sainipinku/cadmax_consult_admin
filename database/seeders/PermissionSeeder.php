@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\ConstructionRole;
+use App\Models\Role;
+use App\Models\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -271,6 +273,29 @@ class PermissionSeeder extends Seeder
             ['slug' => 'senior_survey_men', 'company_id' => null],
             ['name' => 'Senior Survey Men', 'description' => 'Senior Survey Men Administration Access (excluding project creation)', 'is_system_role' => true, 'status' => 'active']
         );
+
+        $legacySeniorRole = Role::withTrashed()->where('slug', 'senior_survey_men')->first();
+        $creatorId = SuperAdmin::value('id') ?: 1;
+        if ($legacySeniorRole) {
+            if ($legacySeniorRole->trashed()) {
+                $legacySeniorRole->restore();
+            }
+            $legacySeniorRole->update([
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'senior_survey_men',
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+                'created_by' => $creatorId,
+            ]);
+        }
 
         foreach ($allPermissionIds as $slug => $permId) {
             DB::table('construction_role_permissions')->updateOrInsert(

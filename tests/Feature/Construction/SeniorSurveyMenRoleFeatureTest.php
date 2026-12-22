@@ -406,4 +406,47 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
         $this->assertFalse(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['project.create']));
         $this->assertTrue(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['project.edit']));
     }
+
+    public function test_role_seeder_and_hod_department_create_senior_survey_men_without_project_create(): void
+    {
+        [$company, $superAdmin, $suffix] = $this->createCompanyContext();
+
+        ConstructionRole::where('company_id', $company->id)
+            ->where('slug', 'senior_survey_men')
+            ->forceDelete();
+        Role::where('slug', 'senior_survey_men')->forceDelete();
+
+        $this->seed(\Database\Seeders\RoleSeeder::class);
+
+        $sysRole = Role::where('slug', 'senior_survey_men')->first();
+        $this->assertNotNull($sysRole);
+        $this->assertTrue($sysRole->isDefaultRole());
+
+        $companySenior = ConstructionRole::where('company_id', $company->id)
+            ->where('slug', 'senior_survey_men')
+            ->first();
+        $this->assertNotNull($companySenior);
+
+        $this->actingAs($superAdmin, 'superadmin')
+            ->post(route('super.hod_department.senior.store'), [
+                'name' => "HOD Senior {$suffix}",
+                'email' => "hod_senior_{$suffix}@example.com",
+                'phone' => '9' . random_int(100000000, 999999999),
+                'role' => 'Senior Surveyor / Survey Man',
+                'password' => 'secret123',
+                'password_confirmation' => 'secret123',
+            ])
+            ->assertRedirect();
+
+        $member = Member::where('email', "hod_senior_{$suffix}@example.com")->firstOrFail();
+        $this->assertTrue($member->hasRole('senior_survey_men'));
+        $this->assertFalse($member->hasRole('surveyor'));
+
+        $authz = app(ConstructionAuthorizationService::class);
+        ConstructionAuthorizationService::clearInMemoryCaches();
+
+        $this->assertTrue($authz->hasAnyPermission($member, ['project.manage']));
+        $this->assertTrue($authz->hasAnyPermission($member, ['role.view']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+    }
 }

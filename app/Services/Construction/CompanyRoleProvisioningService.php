@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\ConstructionRole;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\SuperAdmin;
 use App\Services\Performance\ReferenceCatalogCache;
 use App\Support\ConstructionDefaultRolePermissions;
 use Illuminate\Support\Collection;
@@ -77,6 +78,20 @@ class CompanyRoleProvisioningService
         return $templateRoles;
     }
 
+    protected function normalizeRoleSlug(string $slug): string
+    {
+        $normalized = strtolower(trim($slug));
+
+        return match ($normalized) {
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'senior survey men',
+            'senior survey man' => 'senior_survey_men',
+            default => $normalized,
+        };
+    }
+
     /**
      * Resolve expected permission IDs for a role from the canonical matrix / DB permissions.
      *
@@ -85,6 +100,8 @@ class CompanyRoleProvisioningService
      */
     protected function resolveMatrixPermissionIdsForRole(string $slug, array $permIdBySlug = []): array
     {
+        $slug = $this->normalizeRoleSlug($slug);
+
         if (in_array($slug, ['super_admin', 'superadmin'], true)) {
             return Permission::pluck('id')->map(fn ($id) => (int) $id)->all();
         }
@@ -97,9 +114,9 @@ class CompanyRoleProvisioningService
             }
         }
 
-        if (in_array($slug, ['project_admin', 'admin'], true)) {
+        if (in_array($slug, ['project_admin', 'admin', 'senior_survey_men'], true)) {
             $corePermIds = $this->coreAdminPermissionsQuery()->pluck('id')->map(fn ($id) => (int) $id)->all();
-            return array_values(array_unique(array_merge($corePermIds, $matrixPermIds)));
+            $matrixPermIds = array_values(array_unique(array_merge($corePermIds, $matrixPermIds)));
         }
 
         $excludedSlugs = ConstructionDefaultRolePermissions::excludedPermissionSlugsForRole($slug);
@@ -114,6 +131,203 @@ class CompanyRoleProvisioningService
         }
 
         return array_values(array_unique($matrixPermIds));
+    }
+
+    /**
+     * Resolve permission IDs matching Admin (for the given company if populated, else canonical matrix)
+     * strictly excluding project.create.
+     *
+     * @param array<string, int> $permIdBySlug
+     * @return array<int, int>
+     */
+    public function resolveAdminMinusProjectCreatePermissionIds(?int $companyId = null, array $permIdBySlug = []): array
+    {
+        $lookup = $permIdBySlug ?: Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+        $targetIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $lookup);
+
+        if ($companyId !== null) {
+            $companyAdminRole = ConstructionRole::where('company_id', $companyId)
+                ->where('slug', 'admin')
+                ->first()
+                ?? ConstructionRole::where('company_id', $companyId)
+                    ->where('slug', 'project_admin')
+                    ->first();
+
+            if ($companyAdminRole) {
+                $companyAdminPermIds = DB::table('construction_role_permissions')
+                    ->where('role_id', $companyAdminRole->id)
+                    ->pluck('permission_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
+                if ($companyAdminPermIds !== []) {
+                    $targetIds = $companyAdminPermIds;
+                }
+            }
+        }
+
+        $projectCreateId = isset($lookup['project.create'])
+            ? (int) $lookup['project.create']
+            : (Permission::where('slug', 'project.create')->value('id') ?: null);
+
+        if ($projectCreateId) {
+            $targetIds = array_values(array_diff($targetIds, [(int) $projectCreateId]));
+        }
+
+        return array_values(array_unique(array_map('intval', $targetIds)));
+    }
+
+    /**
+     * Ensure the default `senior_survey_men` role exists in `roles` and `construction_roles`
+     * (global template + target/all companies) with Admin permissions strictly excluding `project.create`.
+     */
+    public function ensureSeniorSurveyMenProvisioned(
+        ?int $companyId = null,
+        bool $syncAllCompanies = false,
+        bool $overwritePermissions = false
+    ): void {
+        $dirty = false;
+        $creatorId = SuperAdmin::value('id') ?: 1;
+        $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+        $hasPermissions = $permIdBySlug !== [];
+
+        // 1. Ensure system `roles` table entry exists and is active/default
+        $legacyRole = Role::withTrashed()->where('slug', 'senior_survey_men')->first();
+        if ($legacyRole) {
+            $needsUpdate = $legacyRole->trashed()
+                || !$legacyRole->is_default
+                || (int) $legacyRole->status !== 1
+                || $legacyRole->super_admin_id !== null
+                || $legacyRole->name !== 'Senior Survey Men';
+
+            if ($legacyRole->trashed()) {
+                $legacyRole->restore();
+                $dirty = true;
+            }
+            if ($needsUpdate) {
+                $legacyRole->update([
+                    'name' => 'Senior Survey Men',
+                    'status' => 1,
+                    'is_default' => 1,
+                    'super_admin_id' => null,
+                ]);
+                $dirty = true;
+            }
+        } else {
+            Role::create([
+                'slug' => 'senior_survey_men',
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+                'created_by' => $creatorId,
+            ]);
+            $dirty = true;
+        }
+
+        // 2. Ensure global template ConstructionRole (company_id = null)
+        $globalRole = ConstructionRole::withTrashed()
+            ->whereNull('company_id')
+            ->where('slug', 'senior_survey_men')
+            ->first();
+
+        $globalCreated = false;
+        if ($globalRole) {
+            if ($globalRole->trashed()) {
+                $globalRole->restore();
+                $dirty = true;
+            }
+            if ($globalRole->name !== 'Senior Survey Men' || !$globalRole->is_system_role || $globalRole->status !== 'active') {
+                $globalRole->update([
+                    'name' => 'Senior Survey Men',
+                    'description' => 'Senior Survey Men administration access excluding project creation',
+                    'is_system_role' => true,
+                    'status' => 'active',
+                ]);
+                $dirty = true;
+            }
+        } else {
+            $globalRole = ConstructionRole::create([
+                'company_id' => null,
+                'slug' => 'senior_survey_men',
+                'name' => 'Senior Survey Men',
+                'description' => 'Senior Survey Men administration access excluding project creation',
+                'is_system_role' => true,
+                'status' => 'active',
+            ]);
+            $globalCreated = true;
+            $dirty = true;
+        }
+
+        if ($hasPermissions) {
+            $globalPermCount = DB::table('construction_role_permissions')
+                ->where('role_id', $globalRole->id)
+                ->count();
+
+            if ($globalCreated || $globalPermCount === 0 || $overwritePermissions) {
+                $globalTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds(null, $permIdBySlug);
+                $this->attachRolePermissions($globalRole->id, $globalTargetIds, true);
+                $dirty = true;
+            }
+        }
+
+        // 3. Ensure company-scoped ConstructionRole rows
+        $targetCompanyIds = $syncAllCompanies
+            ? Company::pluck('id')->map(fn ($id) => (int) $id)->all()
+            : ($companyId !== null ? [(int) $companyId] : []);
+
+        foreach (array_values(array_unique(array_filter($targetCompanyIds))) as $targetCompanyId) {
+            $companyRole = ConstructionRole::withTrashed()
+                ->where('company_id', $targetCompanyId)
+                ->where('slug', 'senior_survey_men')
+                ->first();
+
+            $companyCreated = false;
+            if ($companyRole) {
+                if ($companyRole->trashed()) {
+                    $companyRole->restore();
+                    $dirty = true;
+                }
+                if ($companyRole->name !== 'Senior Survey Men' || !$companyRole->is_system_role || $companyRole->status !== 'active') {
+                    $companyRole->update([
+                        'name' => 'Senior Survey Men',
+                        'description' => 'Senior Survey Men administration access excluding project creation',
+                        'is_system_role' => true,
+                        'status' => 'active',
+                    ]);
+                    $dirty = true;
+                }
+            } else {
+                $companyRole = ConstructionRole::create([
+                    'company_id' => $targetCompanyId,
+                    'slug' => 'senior_survey_men',
+                    'name' => 'Senior Survey Men',
+                    'description' => 'Senior Survey Men administration access excluding project creation',
+                    'is_system_role' => true,
+                    'status' => 'active',
+                ]);
+                $companyCreated = true;
+                $dirty = true;
+            }
+
+            if ($hasPermissions) {
+                $companyPermCount = DB::table('construction_role_permissions')
+                    ->where('role_id', $companyRole->id)
+                    ->count();
+
+                if ($companyCreated || $companyPermCount === 0 || $overwritePermissions) {
+                    $companyTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds($targetCompanyId, $permIdBySlug);
+                    $this->attachRolePermissions($companyRole->id, $companyTargetIds, true);
+                    $dirty = true;
+                }
+            }
+        }
+
+        if ($dirty) {
+            ReferenceCatalogCache::forgetSystemRoles();
+            ReferenceCatalogCache::forgetConstructionRoles();
+            ConstructionAuthorizationService::clearInMemoryCaches();
+        }
     }
 
     /**
@@ -251,22 +465,39 @@ class CompanyRoleProvisioningService
         }
 
         // Ensure default roles exist cleanly in `roles` table for Role Management visibility
+        $creatorId = SuperAdmin::value('id') ?: 1;
         foreach ([
             'account' => 'Account',
             'manager' => 'Manager',
             'senior_survey_men' => 'Senior Survey Men',
         ] as $slug => $name) {
-            Role::firstOrCreate(
-                ['slug' => $slug],
-                [
+            $legacyRole = Role::withTrashed()->where('slug', $slug)->first();
+            if ($legacyRole) {
+                if ($legacyRole->trashed()) {
+                    $legacyRole->restore();
+                }
+                if (!$legacyRole->is_default || (int) $legacyRole->status !== 1 || $legacyRole->super_admin_id !== null) {
+                    $legacyRole->update([
+                        'name' => $name,
+                        'status' => 1,
+                        'is_default' => 1,
+                        'super_admin_id' => null,
+                    ]);
+                }
+            } else {
+                Role::create([
+                    'slug' => $slug,
                     'name' => $name,
                     'status' => 1,
                     'is_default' => 1,
                     'super_admin_id' => null,
-                    'created_by' => 1,
-                ]
-            );
+                    'created_by' => $creatorId,
+                ]);
+            }
         }
+
+        // Backfill missing senior_survey_men roles across existing companies (preserving custom edits unless overwriting)
+        $this->ensureSeniorSurveyMenProvisioned(null, syncAllCompanies: true, overwritePermissions: $syncExistingCompanies);
 
         if ($syncExistingCompanies) {
             foreach (Company::pluck('id') as $companyId) {
@@ -274,6 +505,7 @@ class CompanyRoleProvisioningService
             }
         }
 
+        ReferenceCatalogCache::forgetSystemRoles();
         ReferenceCatalogCache::forgetConstructionRoles();
         ConstructionAuthorizationService::clearInMemoryCaches();
     }
@@ -335,15 +567,24 @@ class CompanyRoleProvisioningService
             }
         }
 
-        // 3. Sync all senior_survey_men roles (same non-tenant permissions as admin, strictly excluding project.create)
+        // 3. Ensure & sync all senior_survey_men roles (same permissions as admin, strictly excluding project.create)
+        $this->ensureSeniorSurveyMenProvisioned(null, syncAllCompanies: true, overwritePermissions: false);
         $seniorSurveyRoles = ConstructionRole::where('slug', 'senior_survey_men')->get();
         if ($seniorSurveyRoles->isNotEmpty()) {
-            $projectCreateId = Permission::where('slug', 'project.create')->value('id');
-            $seniorPermIds = $projectCreateId
-                ? array_values(array_diff($coreAdminPermIds, [(int) $projectCreateId]))
-                : $coreAdminPermIds;
+            $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+            $projectCreateId = $permIdBySlug['project.create'] ?? Permission::where('slug', 'project.create')->value('id');
 
             foreach ($seniorSurveyRoles as $role) {
+                $seniorPermIds = $this->resolveAdminMinusProjectCreatePermissionIds(
+                    $role->company_id !== null ? (int) $role->company_id : null,
+                    $permIdBySlug
+                );
+                if ($seniorPermIds === []) {
+                    $seniorPermIds = $projectCreateId
+                        ? array_values(array_diff($coreAdminPermIds, [(int) $projectCreateId]))
+                        : $coreAdminPermIds;
+                }
+
                 foreach ($seniorPermIds as $permId) {
                     DB::table('construction_role_permissions')->updateOrInsert(
                         ['role_id' => $role->id, 'permission_id' => $permId],
@@ -360,7 +601,8 @@ class CompanyRoleProvisioningService
             }
         }
 
-        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        ReferenceCatalogCache::forgetSystemRoles();
+        ReferenceCatalogCache::forgetConstructionRoles();
         ConstructionAuthorizationService::clearInMemoryCaches();
     }
 

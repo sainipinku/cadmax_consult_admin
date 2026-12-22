@@ -72,6 +72,15 @@ class SuperAdminManageController extends Controller
             ->latest()
             ->get();
 
+        $actorCompanyId = null;
+        if ($currentUser instanceof SuperAdmin && $currentUser->company_id) {
+            $actorCompanyId = (int) $currentUser->company_id;
+        } elseif ($currentUser instanceof Member && $currentUser->created_by) {
+            $creator = SuperAdmin::find($currentUser->created_by);
+            $actorCompanyId = $creator?->company_id ? (int) $creator->company_id : null;
+        }
+        app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($actorCompanyId);
+
         // Admins are Members with role project_admin (id: 3), admin (id: 9), or senior_survey_men, or active admin role assignments
         $adminConstructionRoleIds = \App\Models\ConstructionRole::whereIn('slug', ['admin', 'project_admin', 'senior_survey_men'])->pluck('id')->toArray();
         $adminAssignedMemberIds = !empty($adminConstructionRoleIds)
@@ -334,6 +343,9 @@ class SuperAdminManageController extends Controller
         $companyId = $superAdmin?->company_id;
 
         $roleSlug = strtolower(trim($request->role_slug ?: 'project_admin'));
+        if ($roleSlug === 'senior_survey_men') {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId ? (int) $companyId : null);
+        }
         $constructionRole = null;
         if ($companyId) {
             $constructionRole = \App\Models\ConstructionRole::where('company_id', $companyId)->where('slug', $roleSlug)->first();
@@ -529,6 +541,10 @@ class SuperAdminManageController extends Controller
         }
         if (!$companyId && !empty($member->company_name)) {
             $companyId = \App\Models\Company::where('name', $member->company_name)->value('id');
+        }
+
+        if ($roleSlug === 'senior_survey_men') {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId ? (int) $companyId : null);
         }
 
         $roleObj = null;

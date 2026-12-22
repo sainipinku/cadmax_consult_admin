@@ -97,6 +97,11 @@ export function resolvePermissionState(pageProps, { variant = null, excludeProje
     const isImpersonating = Boolean(pageProps?.is_impersonating || auth?.is_impersonating);
     const activeRoleSlug = resolveActiveRoleSlug(pageProps);
     const isProjectAdmin = activeRoleSlug === "project_admin";
+    const seniorSurveyBlocked =
+        activeRoleSlug === "senior_survey_men" ||
+        activeRoleSlug === "senior-survey-men" ||
+        activeRoleSlug === "senior_survey_man" ||
+        activeRoleSlug === "senior-survey-man";
     const isRestrictedRole = isRestrictedActiveRole(pageProps);
     const projectAdminBlocked = excludeProjectAdminBypass && isProjectAdmin;
 
@@ -104,12 +109,12 @@ export function resolvePermissionState(pageProps, { variant = null, excludeProje
         !isImpersonating &&
         !isRestrictedRole &&
         !projectAdminBlocked &&
+        !seniorSurveyBlocked &&
         Boolean(
             user?.is_project_owner == 1 ||
                 user?.is_project_owner === true ||
-                user?.id == 1 ||
-                user?.id === "1" ||
-                user?.email === "superadmin@gmail.com" ||
+                (guard === "superadmin" && (user?.id == 1 || user?.id === "1")) ||
+                (guard === "superadmin" && user?.email === "superadmin@gmail.com") ||
                 user?.role === "project_owner" ||
                 user?.slug === "project-owner" ||
                 (!user?.company_id && guard === "superadmin")
@@ -119,6 +124,7 @@ export function resolvePermissionState(pageProps, { variant = null, excludeProje
         !isImpersonating &&
         !isRestrictedRole &&
         !projectAdminBlocked &&
+        !seniorSurveyBlocked &&
         (isProjectOwner ||
             guard === "superadmin" ||
             user?.email === "superadmin@gmail.com" ||
@@ -135,7 +141,7 @@ export function resolvePermissionState(pageProps, { variant = null, excludeProje
         (isSuperAdmin ||
             Boolean(user?.is_admin) ||
             user?.slug === "admin" ||
-            activeRoleSlug === "senior_survey_men" ||
+            seniorSurveyBlocked ||
             (Array.isArray(user?.assigned_roles) &&
                 (user.assigned_roles.includes("admin") ||
                     user.assigned_roles.includes("project_admin") ||

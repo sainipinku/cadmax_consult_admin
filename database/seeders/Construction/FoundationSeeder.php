@@ -4,6 +4,7 @@ namespace Database\Seeders\Construction;
 
 use App\Models\Permission;
 use App\Models\ConstructionRole;
+use App\Services\Construction\CompanyRoleProvisioningService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,10 @@ class FoundationSeeder extends Seeder
         $permissions = [
             ['name' => 'Company Manage', 'slug' => 'company.manage', 'module' => 'company'],
             ['name' => 'Client Manage', 'slug' => 'client.manage', 'module' => 'client'],
+            ['name' => 'Project View', 'slug' => 'project.view', 'module' => 'project'],
+            ['name' => 'Project Create', 'slug' => 'project.create', 'module' => 'project'],
+            ['name' => 'Project Edit', 'slug' => 'project.edit', 'module' => 'project'],
+            ['name' => 'Project Delete', 'slug' => 'project.delete', 'module' => 'project'],
             ['name' => 'Project Manage', 'slug' => 'project.manage', 'module' => 'project'],
             ['name' => 'Project Budget Approve', 'slug' => 'project_budget.approve', 'module' => 'project_budget'],
             ['name' => 'Project Team Manage', 'slug' => 'project_team.manage', 'module' => 'project_team'],
@@ -80,7 +85,7 @@ class FoundationSeeder extends Seeder
 
         foreach ($roles as $roleData) {
             $role = ConstructionRole::updateOrCreate(
-                ['slug' => $roleData['slug']],
+                ['slug' => $roleData['slug'], 'company_id' => null],
                 [...$roleData, 'status' => 'active']
             );
 
@@ -279,6 +284,20 @@ class FoundationSeeder extends Seeder
                         ->update(['surface' => $surface, 'updated_at' => now()]);
                 }
             }
+
+            if ($role->slug === 'senior_survey_men') {
+                $projectCreateId = Permission::where('slug', 'project.create')->value('id');
+                if ($projectCreateId) {
+                    DB::table('construction_role_permissions')
+                        ->where('role_id', $role->id)
+                        ->where('permission_id', $projectCreateId)
+                        ->delete();
+                }
+            }
+        }
+
+        if (class_exists(CompanyRoleProvisioningService::class)) {
+            app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned(null, syncAllCompanies: true);
         }
     }
 }

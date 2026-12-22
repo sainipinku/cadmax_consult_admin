@@ -64,24 +64,28 @@ export default function ProjectsIndex({
     const activeRole = auth?.active_role;
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
     const isProjectAdmin = activeRoleSlug === "project_admin";
+    const seniorSurveyBlocked =
+        activeRoleSlug === "senior_survey_men" ||
+        activeRoleSlug === "senior-survey-men" ||
+        activeRoleSlug === "senior_survey_man" ||
+        activeRoleSlug === "senior-survey-man";
     const isRestrictedRole = Boolean(
         variant !== "super" ||
         (activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug))
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug))
     );
 
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         auth?.user?.is_project_owner == 1 ||
         auth?.user?.is_project_owner === true ||
-        auth?.user?.id == 1 ||
-        auth?.user?.id === '1' ||
-        auth?.user?.email === 'superadmin@gmail.com' ||
+        (auth?.guard === "superadmin" && (auth?.user?.id == 1 || auth?.user?.id === '1')) ||
+        (auth?.guard === "superadmin" && auth?.user?.email === 'superadmin@gmail.com') ||
         auth?.user?.role === 'project_owner' ||
         auth?.user?.slug === 'project-owner' ||
         (!auth?.user?.company_id && auth?.guard === "superadmin")
     );
 
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         auth?.guard === "superadmin" ||
         auth?.user?.is_super_admin == 1 ||
@@ -92,7 +96,7 @@ export default function ProjectsIndex({
     );
 
     const isCompanyAdmin = !isProjectOwner && !isSuperAdmin && (
-        auth?.guard === "admin" || isProjectAdmin || activeRoleSlug === "admin" || activeRoleSlug === "senior_survey_men"
+        auth?.guard === "admin" || isProjectAdmin || activeRoleSlug === "admin" || seniorSurveyBlocked
     );
     const effectiveCompanyId = user_company_id ?? auth?.user?.company_id ?? null;
     const isCompanyLocked = Boolean(effectiveCompanyId);

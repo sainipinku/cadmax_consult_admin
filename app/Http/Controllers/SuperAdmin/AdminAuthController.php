@@ -174,6 +174,11 @@ class AdminAuthController extends Controller
             return redirect($resolved['url']);
         }
 
+        $seniorSurveyRoleId = \App\Models\Role::where('slug', 'senior_survey_men')->value('id');
+        if ($seniorSurveyRoleId && (int) $roleId === (int) $seniorSurveyRoleId) {
+            return redirect()->route('admin.dashboard');
+        }
+
         return match ((int) $roleId) {
             9, 3 => redirect()->route('admin.dashboard'),
             5 => redirect()->route('member.construction.projects.index'),
