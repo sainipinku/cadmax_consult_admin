@@ -247,25 +247,9 @@ export default function Sidebar({ isOpen, onClose }) {
         activeRoleSlug === "senior-survey-men" ||
         activeRoleSlug === "senior_survey_man" ||
         activeRoleSlug === "senior-survey-man";
-    const isRestrictedRole = Boolean(
-        activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
-    );
-
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
-        user?.is_project_owner == 1 ||
-        user?.is_project_owner === true ||
-        (guard === "superadmin" && (user?.id == 1 || user?.id === '1')) ||
-        (!user?.company_id && guard === "superadmin")
-    );
-
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
-        isProjectOwner ||
-        guard === "superadmin" ||
-        (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
-    );
     const isCompanySuperAdmin =
         !isImpersonating &&
+        !seniorSurveyBlocked &&
         guard === "superadmin" &&
         Boolean(user?.company_id);
 

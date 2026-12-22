@@ -5,6 +5,9 @@ export const RESTRICTED_NON_ADMIN_EXCLUDED_ROLES = [
     "admin",
     "project_admin",
     "senior_survey_men",
+    "senior-survey-men",
+    "senior_survey_man",
+    "senior-survey-man",
 ];
 
 export const PERMISSION_ALIASES = {
