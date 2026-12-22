@@ -357,12 +357,14 @@ jobs:
             php artisan migrate --force --no-interaction
             php artisan migrate:status || true
 
-            # 6b. Seed permissions, notification events, and assign default access for Super Admin
-            echo "🌱 Running permission, notification event & super admin seeders..."
+            # 6b. Seed permissions, default roles, notification events, and assign default access for Super Admin
+            echo "🌱 Running permission, role, notification event & super admin seeders..."
+            php artisan db:seed --class=PermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=SuperAdminPermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=FuelPermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=AttendancePermissionSeeder --force --no-interaction || true
             php artisan db:seed --class=DrawingApprovalAssignPermissionSeeder --force --no-interaction || true
+            php artisan db:seed --class=RoleSeeder --force --no-interaction
             php artisan db:seed --class=NotificationPermissionSeeder --force --no-interaction
             php artisan db:seed --class=NotificationEventSeeder --force --no-interaction
 

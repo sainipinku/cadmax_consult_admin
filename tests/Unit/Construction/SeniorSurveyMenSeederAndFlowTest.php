@@ -524,4 +524,12 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $getRoles = Request::create('/super/role/list', 'GET');
         $this->assertSame(200, $middleware->handle($getRoles, $okResponse, 'role.view')->getStatusCode());
     }
+
+    public function test_deploy_workflow_auto_runs_role_seeder(): void
+    {
+        $yaml = file_get_contents(base_path('.github/workflows/deploy.yml'));
+
+        $this->assertStringContainsString('php artisan db:seed --class=PermissionSeeder --force --no-interaction', $yaml);
+        $this->assertStringContainsString('php artisan db:seed --class=RoleSeeder --force --no-interaction', $yaml);
+    }
 }
