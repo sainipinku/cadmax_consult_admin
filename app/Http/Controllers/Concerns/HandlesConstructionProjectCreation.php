@@ -57,11 +57,25 @@ trait HandlesConstructionProjectCreation
 
     public function createMeta(): JsonResponse
     {
-        return response()->json($this->resolveProjectCreateMeta());
+        $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
+
+        return response()->json($this->resolveProjectCreateMeta($actor));
     }
 
     public function nextProjectCode(): JsonResponse
     {
+        $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
+
         return response()->json([
             'code' => Project::generateUniqueProjectCode(),
         ]);

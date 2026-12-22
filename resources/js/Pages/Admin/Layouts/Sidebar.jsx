@@ -219,6 +219,7 @@ export default function Sidebar({ isOpen, onClose }) {
         auth,
         user,
         isImpersonating,
+        isProjectOwner,
         isSuperAdmin,
         isAdminUser,
         hasPerm,
@@ -231,8 +232,6 @@ export default function Sidebar({ isOpen, onClose }) {
         (Array.isArray(user?.assigned_roles) && user.assigned_roles[0] ? user.assigned_roles[0].replace(/_/g, ' ') : null);
 
     const isEmployeeView = isImpersonating && !isAdminUser;
-
-    const isProjectOwner = user?.is_project_owner == 1 || (user && (user.id == 1 || user.id === '1'));
 
     const visibleNavigation = navigation
         .map((group) => {

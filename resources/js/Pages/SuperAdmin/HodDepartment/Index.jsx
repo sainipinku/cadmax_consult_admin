@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Head, Link, router, useForm } from "@inertiajs/react";
 import AuthenticatedLayout from "../Layouts/AuthenticatedLayout";
+import EmulateUserButton from "@/Components/EmulateUserButton";
 import { Building2, Check, Edit3, Key, Mail, Phone, Search, Shield, ShieldCheck, UserPlus, Users, UserX, X } from "lucide-react";
 import { toSafePublicUrl } from "@/lib/constructionDocuments";
 
@@ -108,6 +109,7 @@ export default function SeniorSurveyorIndex({ seniorSurveyors = [], company, fil
                                                     <button onClick={() => openEdit(user)} title="Edit" className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-600"><Edit3 className="h-3.5 w-3.5"/></button>
                                                     <button onClick={() => router.post(route("super.hod_department.senior.status", user.id))} title="Change Status" className="rounded-lg border border-slate-200 bg-slate-100 p-1.5 text-slate-600"><Key className="h-3.5 w-3.5"/></button>
                                                     <button onClick={() => { if (window.confirm("Remove this Senior Surveyor?")) router.delete(route("super.hod_department.senior.remove", user.id)); }} title="Remove" className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-600"><X className="h-3.5 w-3.5"/></button>
+                                                    <EmulateUserButton targetType="admin" targetId={user.id} userName={user.name} />
                                                 </div>
                                             </td>
                                         </tr>

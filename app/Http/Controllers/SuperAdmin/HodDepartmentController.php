@@ -333,6 +333,9 @@ class HodDepartmentController extends Controller
             'roles' => [$legacyRole->id],
             'slug' => 'senior-survey-men-' . uniqid(),
             'company_name' => $actor->company?->name,
+            'registration_source' => 'admin_created',
+            'approved_by' => $actor->id,
+            'approved_at' => now(),
         ]);
         $this->assignSeniorSurveyMenRole($member, $legacyRole, $companyRole);
         $this->syncSeniorSurveyorTeamRow($actor, $member);

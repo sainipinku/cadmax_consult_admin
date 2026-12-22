@@ -323,20 +323,26 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     const activeRoleSlug = String(auth?.active_role?.slug || auth?.active_role || "").toLowerCase();
     const isImpersonating = Boolean(auth?.is_impersonating);
 
+    const seniorSurveyBlocked = [
+        "senior_survey_men",
+        "senior-survey-men",
+        "senior_survey_man",
+        "senior-survey-man",
+    ].includes(activeRoleSlug);
+
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
     );
 
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         currentUser?.is_project_owner == 1 ||
         currentUser?.is_project_owner === true ||
-        currentUser?.id == 1 ||
-        currentUser?.id === '1' ||
+        (guard === "superadmin" && (currentUser?.id == 1 || currentUser?.id === '1')) ||
         (!currentUser?.company_id && guard === "superadmin")
     );
 
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         guard === "superadmin" ||
         currentUser?.email === "superadmin@gmail.com" ||

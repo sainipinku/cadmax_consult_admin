@@ -47,22 +47,28 @@ export default function ProjectShow({
         (item) => Number(item.project_id) === Number(project.id)
     );
     const userRole = (auth?.user?.role || "").toLowerCase();
+    const isImpersonating = Boolean(pageProps?.is_impersonating || auth?.is_impersonating);
     const activeRole = auth?.active_role;
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const seniorSurveyBlocked = [
+        "senior_survey_men",
+        "senior-survey-men",
+        "senior_survey_man",
+        "senior-survey-man",
+    ].includes(activeRoleSlug);
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
     );
 
-    const isProjectOwner = !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         auth?.user?.is_project_owner == 1 ||
         auth?.user?.is_project_owner === true ||
-        auth?.user?.id == 1 ||
-        auth?.user?.id === '1' ||
+        (auth?.guard === "superadmin" && (auth?.user?.id == 1 || auth?.user?.id === '1')) ||
         (!auth?.user?.company_id && auth?.guard === "superadmin")
     );
 
-    const isSuperAdmin = !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         auth?.guard === "superadmin" ||
         (Array.isArray(auth?.user?.roles) && (auth?.user?.roles.includes("super_admin") || auth?.user?.roles.includes("superadmin")))

@@ -4,14 +4,18 @@ namespace Tests\Unit\Construction;
 
 use App\Http\Controllers\SuperAdmin\HodDepartmentController;
 use App\Http\Controllers\SuperAdmin\RolesController;
+use App\Http\Controllers\SuperAdmin\SuperAdminManageController;
+use App\Http\Middleware\EnsureConstructionPermission;
 use App\Models\Company;
 use App\Models\ConstructionRole;
 use App\Models\Member;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\SuperAdmin;
+use App\Services\Auth\MemberRoleRedirectResolver;
 use App\Services\Construction\CompanyRoleProvisioningService;
 use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\EmulationService;
 use App\Services\Performance\ReferenceCatalogCache;
 use Database\Seeders\Construction\FoundationSeeder;
 use Database\Seeders\PermissionSeeder;
@@ -127,6 +131,10 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
             $table->string('phone')->nullable();
             $table->string('password');
             $table->integer('status')->default(1);
+            $table->string('image')->nullable();
+            $table->string('registration_source')->nullable();
+            $table->unsignedBigInteger('approved_by')->nullable();
+            $table->timestamp('approved_at')->nullable();
             $table->json('roles')->nullable();
             $table->json('departments')->nullable();
             $table->json('designation')->nullable();
@@ -181,9 +189,20 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $schema->create('construction_activity_logs', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('company_id')->nullable();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->string('actor_type')->nullable();
+            $table->unsignedBigInteger('actor_id')->nullable();
+            $table->unsignedBigInteger('employee_id')->nullable();
+            $table->string('channel')->nullable();
             $table->string('module')->nullable();
             $table->string('action')->nullable();
+            $table->string('reference_type')->nullable();
+            $table->unsignedBigInteger('reference_id')->nullable();
+            $table->string('reference_code')->nullable();
             $table->text('description')->nullable();
+            $table->json('meta')->nullable();
+            $table->string('ip_address')->nullable();
+            $table->text('user_agent')->nullable();
             $table->timestamps();
         });
 
@@ -373,5 +392,136 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $this->assertTrue($authz->hasAnyPermission($member, ['client.manage']));
         $this->assertTrue($authz->hasAnyPermission($member, ['billing.manage']));
         $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+        $this->assertSame('admin_created', $member->registration_source);
+        $this->assertSame((int) $superAdmin->id, (int) $member->approved_by);
+        $this->assertNotNull($member->approved_at);
+    }
+
+    public function test_member_fallback_without_assignments_never_promotes_senior_survey_men_to_admin(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        $legacySeniorRole = Role::where('slug', 'senior_survey_men')->firstOrFail();
+
+        // Case 1: numeric legacy role ID without construction_member_role_assignments
+        $memberNumeric = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'Fallback Numeric',
+            'username' => 'fallback_num',
+            'email' => 'fallback_num@newdemo.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [$legacySeniorRole->id],
+            'slug' => 'fallback-num',
+        ]);
+
+        // Case 2: string role slug without construction_member_role_assignments
+        $memberString = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'Fallback String',
+            'username' => 'fallback_str',
+            'email' => 'fallback_str@newdemo.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => ['senior_survey_men'],
+            'slug' => 'fallback-str',
+        ]);
+
+        $authz = app(ConstructionAuthorizationService::class);
+        ConstructionAuthorizationService::clearInMemoryCaches();
+
+        foreach ([$memberNumeric, $memberString] as $member) {
+            $member = $member->fresh();
+            $this->assertSame(['senior_survey_men'], $member->assigned_roles);
+            $this->assertSame(['Senior Survey Men'], $member->assigned_role_names);
+            $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['project.manage']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['project.edit']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['role.view']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['employee.manage']));
+        }
+    }
+
+    public function test_full_end_to_end_admin_store_role_switch_login_redirect_and_emulation_flow(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        Auth::guard('superadmin')->setUser($superAdmin);
+        $manageCtrl = app(SuperAdminManageController::class);
+
+        // 1. Create via SuperAdminManageController@storeAdmin
+        $storeReq = Request::create('/super/admins/store', 'POST', [
+            'name' => 'Managed Senior Lead',
+            'email' => 'managed_senior@newdemo.com',
+            'phone' => '9876500002',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'role_slug' => 'senior_survey_men',
+        ]);
+        $storeResp = $manageCtrl->storeAdmin($storeReq);
+        $this->assertSame(302, $storeResp->getStatusCode());
+
+        $seniorMember = Member::where('email', 'managed_senior@newdemo.com')->firstOrFail();
+        $this->assertTrue($seniorMember->hasRole('senior_survey_men'));
+        $this->assertSame(['senior_survey_men'], $seniorMember->assigned_roles);
+
+        // 2. Role switch via SuperAdminManageController@updateRoleAdmin (admin -> senior_survey_men)
+        $legacyAdmin = Role::where('slug', 'admin')->firstOrFail();
+        $adminMember = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'Switchable Admin',
+            'username' => 'switchable_admin',
+            'email' => 'switchable@newdemo.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [$legacyAdmin->id],
+            'slug' => 'switchable-admin',
+        ]);
+        $switchReq = Request::create("/super/admins/{$adminMember->id}/role", 'POST', [
+            'role_slug' => 'senior_survey_men',
+        ]);
+        $manageCtrl->updateRoleAdmin($switchReq, $adminMember);
+        $adminMember = $adminMember->fresh();
+        $this->assertTrue($adminMember->hasRole('senior_survey_men'));
+        $this->assertSame(['senior_survey_men'], $adminMember->assigned_roles);
+
+        // 3. Login redirect resolves to admin.dashboard with active_role = senior_survey_men
+        $resolved = app(MemberRoleRedirectResolver::class)->resolveForMember(
+            $seniorMember,
+            (int) Role::where('slug', 'senior_survey_men')->value('id'),
+            null,
+            'super.construction.dashboard',
+            treatRoleThreeAsProjectAdmin: true
+        );
+        $this->assertSame('senior_survey_men', $resolved['active_role']);
+        $this->assertSame(route('admin.dashboard'), $resolved['url']);
+
+        // 4. Super Admin emulation sets active_role = senior_survey_men, and EnsureConstructionPermission blocks GET & POST project.create
+        $emulation = app(EmulationService::class)->startEmulation('admin', $seniorMember->id);
+        $this->assertTrue($emulation['success']);
+        $this->assertSame('senior_survey_men', session('active_role'));
+        $this->assertSame(route('admin.dashboard'), $emulation['redirect']);
+
+        $middleware = app(EnsureConstructionPermission::class);
+        $okResponse = fn () => response('OK', 200);
+
+        $getCreateMeta = Request::create('/admin/construction/projects/create-meta', 'GET');
+        $getCreateMeta->headers->set('Accept', 'application/json');
+        $this->assertSame(403, $middleware->handle($getCreateMeta, $okResponse, 'project.create')->getStatusCode());
+
+        $postCreate = Request::create('/admin/construction/projects', 'POST');
+        $postCreate->headers->set('Accept', 'application/json');
+        $this->assertSame(403, $middleware->handle($postCreate, $okResponse, 'project.create')->getStatusCode());
+
+        $getProjects = Request::create('/admin/construction/projects', 'GET');
+        $this->assertSame(200, $middleware->handle($getProjects, $okResponse, 'project.view')->getStatusCode());
+
+        $getRoles = Request::create('/super/role/list', 'GET');
+        $this->assertSame(200, $middleware->handle($getRoles, $okResponse, 'role.view')->getStatusCode());
     }
 }

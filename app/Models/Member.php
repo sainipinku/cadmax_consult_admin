@@ -978,21 +978,35 @@ class Member extends Authenticatable
             return $this->memoAssignedRoles = $slugs;
         }
 
-        if ($this->isAdmin() || $this->slug === 'admin') {
-            return $this->memoAssignedRoles = ['admin'];
-        }
-
         if (is_array($this->roles) && !empty($this->roles)) {
             $byId = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
             $sysRoleSlugs = [];
             foreach ($this->roles as $rId) {
-                if (isset($byId[(int) $rId]) && !empty($byId[(int) $rId]['slug'])) {
-                    $sysRoleSlugs[] = $byId[(int) $rId]['slug'];
+                if (is_numeric($rId)) {
+                    if (isset($byId[(int) $rId]) && !empty($byId[(int) $rId]['slug'])) {
+                        $rawSlug = strtolower(trim((string) $byId[(int) $rId]['slug']));
+                        $sysRoleSlugs[] = match ($rawSlug) {
+                            'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => 'senior_survey_men',
+                            'project-admin' => 'project_admin',
+                            default => $rawSlug,
+                        };
+                    }
+                } elseif (is_string($rId) && trim($rId) !== '') {
+                    $rawSlug = strtolower(trim($rId));
+                    $sysRoleSlugs[] = match ($rawSlug) {
+                        'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => 'senior_survey_men',
+                        'project-admin' => 'project_admin',
+                        default => $rawSlug,
+                    };
                 }
             }
             if (!empty($sysRoleSlugs)) {
-                return $this->memoAssignedRoles = $sysRoleSlugs;
+                return $this->memoAssignedRoles = array_values(array_unique($sysRoleSlugs));
             }
+        }
+
+        if ($this->isAdmin() || $this->slug === 'admin') {
+            return $this->memoAssignedRoles = ['admin'];
         }
 
         return $this->memoAssignedRoles = ['member'];
@@ -1014,13 +1028,26 @@ class Member extends Authenticatable
             $byId = ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
             $mappedNames = [];
             foreach ($this->roles as $rId) {
-                $sr = $byId[(int) $rId] ?? null;
-                if (!$sr) {
-                    continue;
-                }
-                $srSlug = strtolower(trim($sr['slug'] ?? ''));
-                if (in_array($srSlug, ['admin', 'project_admin', 'senior_survey_men', 'super_admin'], true)) {
-                    $mappedNames[] = $sr['name'];
+                if (is_numeric($rId)) {
+                    $sr = $byId[(int) $rId] ?? null;
+                    if (!$sr) {
+                        continue;
+                    }
+                    $srSlug = strtolower(trim($sr['slug'] ?? ''));
+                    if (in_array($srSlug, ['admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'super_admin', 'superadmin'], true)) {
+                        $mappedNames[] = $sr['name'];
+                    }
+                } elseif (is_string($rId) && trim($rId) !== '') {
+                    $label = match (strtolower(trim($rId))) {
+                        'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => 'Senior Survey Men',
+                        'project_admin', 'project-admin' => 'Project Admin',
+                        'admin' => 'Admin',
+                        'super_admin', 'superadmin' => 'Super Admin',
+                        default => null,
+                    };
+                    if ($label !== null) {
+                        $mappedNames[] = $label;
+                    }
                 }
             }
             if (!empty($mappedNames)) {
