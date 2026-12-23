@@ -214,6 +214,12 @@ class ProjectApiController extends Controller
             'created_by_id' => $actor?->getKey(),
         ]);
 
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileProjectOnCreate(
+            $project,
+            $actor,
+            $request->filled('senior_survey_member_id') ? (int) $request->input('senior_survey_member_id') : null
+        );
+
         return response()->json([
             'success' => true,
             'message' => 'Project created successfully.',

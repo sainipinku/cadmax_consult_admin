@@ -251,6 +251,12 @@ trait HandlesConstructionProjectCreation
         ConstructionAuthorizationService::clearInMemoryCaches();
         ReferenceCatalogCache::bumpConstructionDashboardVersion();
 
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileProjectOnCreate(
+            $project,
+            $actor,
+            $request->filled('senior_survey_member_id') ? (int) $request->input('senior_survey_member_id') : null
+        );
+
         $activityService->log(
             module: 'project',
             action: 'created',

@@ -4,7 +4,10 @@ namespace App\Services\Construction;
 
 use App\Models\Company;
 use App\Models\ConstructionRole;
+use App\Models\Member;
+use App\Models\MemberRoleAssignment;
 use App\Models\Permission;
+use App\Models\ProjectTeamMember;
 use App\Models\Role;
 use App\Models\SuperAdmin;
 use App\Services\Performance\ReferenceCatalogCache;
@@ -12,6 +15,7 @@ use App\Support\ConstructionDefaultRolePermissions;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class CompanyRoleProvisioningService
 {
@@ -57,11 +61,16 @@ class CompanyRoleProvisioningService
             }
         }
 
-        // Also include any other default roles from the legacy `roles` table
-        $legacyDefaultRoles = Role::where('is_default', 1)->orWhere('status', 1)->get();
+        // Also include any other default roles from the legacy `roles` table (never leak custom roles into global templates)
+        $legacyDefaultRoles = Role::where('is_default', 1)->get();
         foreach ($legacyDefaultRoles as $legacyRole) {
             $slug = strtolower(trim($legacyRole->slug));
-            if (!in_array($slug, ['member', 'client'], true) && !$templateRoles->has($slug)) {
+            $nameLower = strtolower(trim((string) $legacyRole->name));
+            if (
+                !in_array($slug, ['member', 'client', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'], true)
+                && !in_array($nameLower, ['senior survey man', 'senior survey men'], true)
+                && !$templateRoles->has($slug)
+            ) {
                 $templateRole = ConstructionRole::firstOrCreate(
                     ['company_id' => null, 'slug' => $slug],
                     [
@@ -214,7 +223,7 @@ class CompanyRoleProvisioningService
                 $dirty = true;
             }
         } else {
-            Role::create([
+            $legacyRole = Role::create([
                 'slug' => 'senior_survey_men',
                 'name' => 'Senior Survey Men',
                 'status' => 1,
@@ -323,11 +332,215 @@ class CompanyRoleProvisioningService
             }
         }
 
+        // 4. Merge & remove duplicate alias roles (e.g. "Senior Survey Man" / senior-survey-man)
+        if ($this->deduplicateSeniorSurveyMenAliases($legacyRole, $globalRole)) {
+            $dirty = true;
+        }
+
         if ($dirty) {
             ReferenceCatalogCache::forgetSystemRoles();
             ReferenceCatalogCache::forgetConstructionRoles();
             ConstructionAuthorizationService::clearInMemoryCaches();
         }
+    }
+
+    /**
+     * Merge any duplicate "Senior Survey Man" / alias roles into the canonical `senior_survey_men` role
+     * and force-delete the duplicates so Role Management always shows exactly ONE default Senior Survey Men role.
+     */
+    public function deduplicateSeniorSurveyMenAliases(Role $canonicalLegacyRole, ConstructionRole $canonicalGlobalRole): bool
+    {
+        $dirty = false;
+        $aliasSlugs = ['senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
+        $aliasNames = ['senior survey man', 'senior survey men'];
+        $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
+
+        $dupConstructionRoles = ConstructionRole::withTrashed()
+            ->where('slug', '!=', 'senior_survey_men')
+            ->where(function ($q) use ($aliasSlugs, $aliasNames) {
+                $q->whereIn(DB::raw('LOWER(slug)'), $aliasSlugs)
+                  ->orWhereIn(DB::raw('LOWER(TRIM(name))'), $aliasNames);
+            })
+            ->get();
+
+        foreach ($dupConstructionRoles as $dupCRole) {
+            $targetCRole = $canonicalGlobalRole;
+            if ($dupCRole->company_id !== null) {
+                $targetCompanyId = (int) $dupCRole->company_id;
+                $targetCRole = ConstructionRole::withTrashed()
+                    ->where('company_id', $targetCompanyId)
+                    ->where('slug', 'senior_survey_men')
+                    ->first();
+
+                if ($targetCRole && $targetCRole->trashed()) {
+                    $targetCRole->restore();
+                }
+
+                if (!$targetCRole) {
+                    $targetCRole = ConstructionRole::create([
+                        'company_id' => $targetCompanyId,
+                        'slug' => 'senior_survey_men',
+                        'name' => 'Senior Survey Men',
+                        'description' => 'Senior Survey Men administration access excluding project creation',
+                        'is_system_role' => true,
+                        'status' => 'active',
+                    ]);
+                }
+
+                if ($permIdBySlug !== [] && DB::table('construction_role_permissions')->where('role_id', $targetCRole->id)->count() === 0) {
+                    $targetIds = $this->resolveAdminMinusProjectCreatePermissionIds($targetCompanyId, $permIdBySlug);
+                    $this->attachRolePermissions($targetCRole->id, $targetIds, true);
+                }
+            }
+
+            if (Schema::hasTable('construction_member_role_assignments')) {
+                $dupAssignments = DB::table('construction_member_role_assignments')
+                    ->where('role_id', $dupCRole->id)
+                    ->get();
+
+                foreach ($dupAssignments as $assignment) {
+                    $existingQuery = DB::table('construction_member_role_assignments')
+                        ->where('member_id', $assignment->member_id)
+                        ->where('role_id', $targetCRole->id);
+                    if ($assignment->project_id === null) {
+                        $existingQuery->whereNull('project_id');
+                    } else {
+                        $existingQuery->where('project_id', $assignment->project_id);
+                    }
+                    $existing = $existingQuery->first();
+
+                    if ($existing) {
+                        if ((int) $assignment->status === 1 && (int) $existing->status !== 1) {
+                            DB::table('construction_member_role_assignments')
+                                ->where('id', $existing->id)
+                                ->update(['status' => 1, 'updated_at' => now()]);
+                        }
+                        DB::table('construction_member_role_assignments')->where('id', $assignment->id)->delete();
+                    } else {
+                        DB::table('construction_member_role_assignments')
+                            ->where('id', $assignment->id)
+                            ->update(['role_id' => $targetCRole->id, 'updated_at' => now()]);
+                    }
+                }
+            }
+
+            if (Schema::hasTable('construction_project_team_members')) {
+                $dupTeamRows = DB::table('construction_project_team_members')
+                    ->where('role_id', $dupCRole->id)
+                    ->get();
+
+                foreach ($dupTeamRows as $teamRow) {
+                    $existingTeam = DB::table('construction_project_team_members')
+                        ->where('project_id', $teamRow->project_id)
+                        ->where('member_id', $teamRow->member_id)
+                        ->where('role_id', $targetCRole->id)
+                        ->first();
+
+                    if ($existingTeam) {
+                        if ($teamRow->status === 'active' && $existingTeam->status !== 'active') {
+                            DB::table('construction_project_team_members')
+                                ->where('id', $existingTeam->id)
+                                ->update(['status' => 'active', 'updated_at' => now()]);
+                        }
+                        DB::table('construction_project_team_members')->where('id', $teamRow->id)->delete();
+                    } else {
+                        DB::table('construction_project_team_members')
+                            ->where('id', $teamRow->id)
+                            ->update(['role_id' => $targetCRole->id, 'updated_at' => now()]);
+                    }
+                }
+            }
+
+            DB::table('construction_role_permissions')->where('role_id', $dupCRole->id)->delete();
+            $dupCRole->forceDelete();
+            $dirty = true;
+        }
+
+        $dupLegacyRoles = Role::withTrashed()
+            ->where('slug', '!=', 'senior_survey_men')
+            ->where(function ($q) use ($aliasSlugs, $aliasNames) {
+                $q->whereIn(DB::raw('LOWER(slug)'), $aliasSlugs)
+                  ->orWhereIn(DB::raw('LOWER(TRIM(name))'), $aliasNames);
+            })
+            ->get();
+
+        if ($dupLegacyRoles->isNotEmpty()) {
+            $dupLegacyIds = $dupLegacyRoles->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+            if (Schema::hasTable('members')) {
+                $members = Member::withTrashed()->get(['id', 'roles', 'created_by', 'company_name']);
+                foreach ($members as $member) {
+                    $rawRoles = $member->roles;
+                    if (!is_array($rawRoles) || $rawRoles === []) {
+                        continue;
+                    }
+
+                    $changed = false;
+                    $updatedRoles = [];
+                    foreach ($rawRoles as $entry) {
+                        if (is_numeric($entry) && in_array((int) $entry, $dupLegacyIds, true)) {
+                            $updatedRoles[] = (int) $canonicalLegacyRole->id;
+                            $changed = true;
+                        } elseif (is_string($entry) && in_array(strtolower(trim($entry)), array_merge($aliasSlugs, $aliasNames), true)) {
+                            $updatedRoles[] = (int) $canonicalLegacyRole->id;
+                            $changed = true;
+                        } else {
+                            $updatedRoles[] = $entry;
+                        }
+                    }
+
+                    if ($changed) {
+                        $updatedRoles = array_values(array_unique($updatedRoles, SORT_REGULAR));
+                        $member->forceFill(['roles' => $updatedRoles])->saveQuietly();
+                        Member::clearInstanceCacheForMember((int) $member->id);
+
+                        if (Schema::hasTable('construction_member_role_assignments')) {
+                            $memberCompanyId = null;
+                            if ($member->created_by) {
+                                $memberCompanyId = SuperAdmin::where('id', $member->created_by)->value('company_id');
+                            }
+                            if (!$memberCompanyId && !empty($member->company_name)) {
+                                $memberCompanyId = Company::where('name', $member->company_name)->value('id');
+                            }
+
+                            $targetCRoleForMember = $memberCompanyId
+                                ? (ConstructionRole::where('company_id', (int) $memberCompanyId)->where('slug', 'senior_survey_men')->first() ?? $canonicalGlobalRole)
+                                : $canonicalGlobalRole;
+
+                            $existingNullAssign = DB::table('construction_member_role_assignments')
+                                ->where('member_id', $member->id)
+                                ->where('role_id', $targetCRoleForMember->id)
+                                ->whereNull('project_id')
+                                ->first();
+
+                            if ($existingNullAssign) {
+                                if ((int) $existingNullAssign->status !== 1) {
+                                    DB::table('construction_member_role_assignments')
+                                        ->where('id', $existingNullAssign->id)
+                                        ->update(['status' => 1, 'updated_at' => now()]);
+                                }
+                            } else {
+                                DB::table('construction_member_role_assignments')->insert([
+                                    'member_id' => $member->id,
+                                    'role_id' => $targetCRoleForMember->id,
+                                    'project_id' => null,
+                                    'status' => 1,
+                                    'created_at' => now(),
+                                    'updated_at' => now(),
+                                ]);
+                            }
+                        }
+                    }
+                }
+            }
+
+            foreach ($dupLegacyRoles as $dupLegacyRole) {
+                $dupLegacyRole->forceDelete();
+                $dirty = true;
+            }
+        }
+
+        return $dirty;
     }
 
     /**

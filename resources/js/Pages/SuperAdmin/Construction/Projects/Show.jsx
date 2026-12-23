@@ -17,6 +17,7 @@ import { getMemberRoleBadges, formatMemberSelectOption, formatMemberOptionLabel 
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
 import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
@@ -291,7 +292,19 @@ const taskMatchesRole = (task, targetRoleKey, { members = [], projectTeamMembers
     return false;
 };
 
-export default function ProjectShow({ project, members, roles, activityLog, workflowSummary, companyApprovalAdmins = [], canAssignApprovalAdmin = false, notificationSettingsData = null }) {
+export default function ProjectShow({
+    project,
+    members,
+    roles,
+    activityLog,
+    workflowSummary,
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin = false,
+    companySeniorSurveyMen = [],
+    assignedSeniorSurveyMan = null,
+    canAssignSeniorSurveyMan = false,
+    notificationSettingsData = null,
+}) {
     const [activeProjectTab, setActiveProjectTab] = useState(() => {
         if (typeof window !== "undefined") {
             const tab = new URLSearchParams(window.location.search).get("tab");
@@ -1237,6 +1250,24 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     return (
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="super">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
+
+            {((companySeniorSurveyMen?.length || 0) > 0 || (project?.company_senior_survey_men?.length || 0) > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
+                            Senior Survey Men:
+                        </span>
+                        <AssignSeniorSurveyButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            candidates={companySeniorSurveyMen.length ? companySeniorSurveyMen : (project?.company_senior_survey_men || [])}
+                            assignedSenior={assignedSeniorSurveyMan || project?.assigned_senior_survey_man || null}
+                            canAssign={Boolean(canAssignSeniorSurveyMan || project?.can_assign_senior_survey) && !seniorSurveyBlocked}
+                            isAdminVariant={false}
+                        />
+                    </div>
+                </div>
+            )}
 
             {/* SuperAdmin Project View Tabs (Overview | Notifications) */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">

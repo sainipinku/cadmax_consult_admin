@@ -339,6 +339,7 @@ class HodDepartmentController extends Controller
         ]);
         $this->assignSeniorSurveyMenRole($member, $legacyRole, $companyRole);
         $this->syncSeniorSurveyorTeamRow($actor, $member);
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $actor->company_id, $actor);
         $this->log($actor, 'senior_surveyor.created', "Created Senior Surveyor / Survey Man {$member->name}");
 
         return back()->with('success', 'Senior Surveyor created and assigned.');
@@ -353,6 +354,7 @@ class HodDepartmentController extends Controller
         $member->status = (int) $member->status === 1 ? 0 : 1;
         $member->save();
         $this->syncSeniorSurveyorTeamRow($actor, $member);
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $actor->company_id, $actor);
         $this->log($actor, 'senior_surveyor.status_changed', "Changed Senior Surveyor {$member->name} status");
 
         return back()->with('success', 'Senior Surveyor status updated.');
@@ -382,6 +384,7 @@ class HodDepartmentController extends Controller
         }
         $this->assignSeniorSurveyMenRole($member, $legacyRole, $companyRole);
         $this->syncSeniorSurveyorTeamRow($actor, $member);
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $actor->company_id, $actor);
         $this->log($actor, 'senior_surveyor.updated', "Updated Senior Surveyor {$member->name}");
 
         return back()->with('success', 'Senior Surveyor updated.');
@@ -396,6 +399,7 @@ class HodDepartmentController extends Controller
             ->where('senior_surveyor_member_id', $member->id)
             ->delete();
         $member->delete();
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $actor->company_id, $actor);
         $this->log($actor, 'senior_surveyor.removed', "Removed Senior Surveyor {$member->name}");
 
         return back()->with('success', 'Senior Surveyor removed.');

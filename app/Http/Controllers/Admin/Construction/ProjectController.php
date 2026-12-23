@@ -119,7 +119,9 @@ class ProjectController extends Controller
 
         $companyDraftsmen = $this->resolveCompanyDraftsmen($project);
         $cadApprovalAssignment = app(\App\Services\Construction\CadApprovalAssignmentService::class);
+        $seniorSurveyAssignment = app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class);
         $cadActor = $this->constructionActor();
+        $seniorSurveyAssignment->enrichProjectsCollection(new \Illuminate\Database\Eloquent\Collection([$project]), $cadActor);
 
         $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
         $isRestrictedMemberActor = $activeRoleSlug !== ''
@@ -138,6 +140,9 @@ class ProjectController extends Controller
             'companyDraftsmen' => $companyDraftsmen,
             'companyApprovalAdmins' => $cadApprovalAssignment->getCompanyAdminApprovers($project),
             'canAssignApprovalAdmin' => $cadApprovalAssignment->canManageApprovalAssignment($cadActor, $project),
+            'companySeniorSurveyMen' => $project->company_senior_survey_men ?? [],
+            'assignedSeniorSurveyMan' => $project->assigned_senior_survey_man ?? null,
+            'canAssignSeniorSurveyMan' => (bool) ($project->can_assign_senior_survey ?? false),
             'activityLog' => $activityQuery
                 ->latest('created_at')
                 ->take(15)

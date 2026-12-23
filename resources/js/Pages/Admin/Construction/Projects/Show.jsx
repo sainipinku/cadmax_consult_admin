@@ -14,6 +14,7 @@ import Modal from "@/Components/Modal";
 import ProjectActivityLog from "@/Pages/Construction/Components/ProjectActivityLog";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
 import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
@@ -37,6 +38,9 @@ export default function ProjectShow({
     companyDraftsmen = [],
     companyApprovalAdmins = [],
     canAssignApprovalAdmin = false,
+    companySeniorSurveyMen = [],
+    assignedSeniorSurveyMan = null,
+    canAssignSeniorSurveyMan = false,
 }) {
     const { props: pageProps } = usePage();
     const { auth } = pageProps;
@@ -409,6 +413,24 @@ export default function ProjectShow({
     return (
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="admin">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
+
+            {((companySeniorSurveyMen?.length || 0) > 0 || (project?.company_senior_survey_men?.length || 0) > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
+                            Senior Survey Men:
+                        </span>
+                        <AssignSeniorSurveyButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            candidates={companySeniorSurveyMen.length ? companySeniorSurveyMen : (project?.company_senior_survey_men || [])}
+                            assignedSenior={assignedSeniorSurveyMan || project?.assigned_senior_survey_man || null}
+                            canAssign={Boolean(canAssignSeniorSurveyMan || project?.can_assign_senior_survey) && !seniorSurveyBlocked}
+                            isAdminVariant={true}
+                        />
+                    </div>
+                </div>
+            )}
 
             <div ref={metricsGridRef} className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <StatCard compact label="Team Members" value={project.team_members?.length || 0} />

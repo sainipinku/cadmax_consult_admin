@@ -2,19 +2,26 @@
 
 namespace Tests\Unit\Construction;
 
+use App\Http\Controllers\Construction\ProjectSeniorSurveyAssignmentController;
+use App\Http\Controllers\SuperAdmin\EmployeeController;
 use App\Http\Controllers\SuperAdmin\HodDepartmentController;
 use App\Http\Controllers\SuperAdmin\RolesController;
 use App\Http\Controllers\SuperAdmin\SuperAdminManageController;
 use App\Http\Middleware\EnsureConstructionPermission;
 use App\Models\Company;
 use App\Models\ConstructionRole;
+use App\Models\Employee;
 use App\Models\Member;
+use App\Models\MemberRoleAssignment;
 use App\Models\Permission;
+use App\Models\Project;
+use App\Models\ProjectTeamMember;
 use App\Models\Role;
 use App\Models\SuperAdmin;
 use App\Services\Auth\MemberRoleRedirectResolver;
 use App\Services\Construction\CompanyRoleProvisioningService;
 use App\Services\Construction\ConstructionAuthorizationService;
+use App\Services\Construction\ProjectSeniorSurveyAssignmentService;
 use App\Services\EmulationService;
 use App\Services\Performance\ReferenceCatalogCache;
 use Database\Seeders\Construction\FoundationSeeder;
@@ -203,6 +210,110 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
             $table->json('meta')->nullable();
             $table->string('ip_address')->nullable();
             $table->text('user_agent')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('employees', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uuid')->nullable();
+            $table->unsignedBigInteger('member_id');
+            $table->string('employee_id')->nullable();
+            $table->string('alternate_number')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $schema->create('construction_projects', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('company_id')->nullable();
+            $table->unsignedBigInteger('client_id')->nullable();
+            $table->string('project_code')->nullable();
+            $table->string('name');
+            $table->string('slug')->nullable();
+            $table->string('status')->default('draft');
+            $table->string('current_stage')->default('budget_pending');
+            $table->string('client_review_status')->default('pending');
+            $table->boolean('is_locked')->default(false);
+            $table->integer('revision_iteration_count')->default(0);
+            $table->string('priority')->default('medium');
+            $table->string('created_by_type')->nullable();
+            $table->unsignedBigInteger('created_by_id')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $schema->create('construction_project_team_members', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id');
+            $table->unsignedBigInteger('member_id');
+            $table->unsignedBigInteger('role_id')->nullable();
+            $table->date('assigned_from')->nullable();
+            $table->date('assigned_to')->nullable();
+            $table->string('assignment_scope')->nullable();
+            $table->boolean('is_primary')->default(false);
+            $table->string('status')->default('active');
+            $table->string('assigned_by_type')->nullable();
+            $table->unsignedBigInteger('assigned_by_id')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('construction_execution_tasks', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('supervisor_member_id')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $schema->create('construction_execution_task_assignees', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('member_id')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('task_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('assigned_to')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('tasks', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('member_id')->nullable();
+            $table->unsignedBigInteger('assigned_supervisor_member_id')->nullable();
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $schema->create('construction_survey_plans', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('construction_survey_plan_members', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('survey_plan_id')->nullable();
+            $table->unsignedBigInteger('member_id')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('construction_vehicle_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('driver_member_id')->nullable();
+            $table->string('status')->default('active');
+            $table->timestamps();
+        });
+
+        $schema->create('construction_equipment_allocations', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('project_id')->nullable();
+            $table->unsignedBigInteger('assigned_to_member_id')->nullable();
+            $table->string('status')->default('active');
             $table->timestamps();
         });
 
@@ -531,5 +642,250 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
 
         $this->assertStringContainsString('php artisan db:seed --class=PermissionSeeder --force --no-interaction', $yaml);
         $this->assertStringContainsString('php artisan db:seed --class=RoleSeeder --force --no-interaction', $yaml);
+    }
+
+    public function test_duplicate_senior_survey_man_alias_role_is_deduplicated_and_assignments_migrated(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        // Simulate duplicate custom/default "Senior Survey Man" (slug: senior-survey-man)
+        $dupLegacyRole = Role::create([
+            'slug' => 'senior-survey-man',
+            'name' => 'Senior Survey Man',
+            'status' => 1,
+            'is_default' => 0,
+            'super_admin_id' => $superAdmin->id,
+            'created_by' => $superAdmin->id,
+        ]);
+
+        $dupConstructionRole = ConstructionRole::create([
+            'company_id' => $company->id,
+            'slug' => 'senior-survey-man',
+            'name' => 'Senior Survey Man',
+            'status' => 'active',
+            'is_system_role' => false,
+        ]);
+
+        $vikas = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'vikas saini',
+            'username' => 'vikas_saini',
+            'email' => 'vikassaini@gmail.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [$dupLegacyRole->id],
+            'slug' => 'vikas-saini',
+        ]);
+
+        MemberRoleAssignment::create([
+            'member_id' => $vikas->id,
+            'role_id' => $dupConstructionRole->id,
+            'project_id' => null,
+            'status' => 1,
+        ]);
+
+        $project = Project::create([
+            'company_id' => $company->id,
+            'name' => 'Showroom',
+            'project_code' => 'PRJ-00014',
+            'status' => 'active',
+        ]);
+
+        ProjectTeamMember::create([
+            'project_id' => $project->id,
+            'member_id' => $vikas->id,
+            'role_id' => $dupConstructionRole->id,
+            'status' => 'active',
+        ]);
+
+        // Re-running provisioning merges & force-deletes duplicates
+        app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($company->id);
+
+        $this->assertSame(0, Role::withTrashed()->where('slug', 'senior-survey-man')->count());
+        $this->assertSame(0, ConstructionRole::withTrashed()->where('slug', 'senior-survey-man')->count());
+        $this->assertSame(1, Role::where('slug', 'senior_survey_men')->count());
+        $this->assertSame(1, ConstructionRole::where('company_id', $company->id)->where('slug', 'senior_survey_men')->count());
+
+        $canonicalLegacy = Role::where('slug', 'senior_survey_men')->firstOrFail();
+        $canonicalCompany = ConstructionRole::where('company_id', $company->id)->where('slug', 'senior_survey_men')->firstOrFail();
+
+        $vikas = $vikas->fresh();
+        $this->assertSame([$canonicalLegacy->id], array_map('intval', $vikas->roles));
+        $this->assertTrue(
+            MemberRoleAssignment::where('member_id', $vikas->id)
+                ->where('role_id', $canonicalCompany->id)
+                ->whereNull('project_id')
+                ->where('status', 1)
+                ->exists()
+        );
+        $this->assertTrue(
+            ProjectTeamMember::where('project_id', $project->id)
+                ->where('member_id', $vikas->id)
+                ->where('role_id', $canonicalCompany->id)
+                ->where('status', 'active')
+                ->exists()
+        );
+    }
+
+    public function test_employee_management_assigns_senior_survey_men_shows_badge_and_grants_176_permissions(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        $options = collect(EmployeeController::getMemberRoleOptions($superAdmin));
+        $this->assertNotNull($options->firstWhere('slug', 'senior_survey_men'));
+        $this->assertNull($options->firstWhere('slug', 'senior-survey-man'));
+
+        $vikas = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'vikas saini',
+            'username' => 'vikas_saini',
+            'email' => 'vikassaini@gmail.com',
+            'phone' => '9521343377',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [1],
+            'slug' => 'vikas-saini',
+        ]);
+
+        Employee::create([
+            'uuid' => (string) Str::uuid(),
+            'member_id' => $vikas->id,
+            'employee_id' => 'EMP-000635',
+        ]);
+
+        $controller = app(EmployeeController::class);
+        $controller->syncMemberRoles($vikas->id, ['senior_survey_men']);
+
+        $vikas = $vikas->fresh();
+        $this->assertTrue($vikas->hasRole('senior_survey_men'));
+
+        $authz = app(ConstructionAuthorizationService::class);
+        ConstructionAuthorizationService::clearInMemoryCaches();
+        $perms = $authz->permissionsFor($vikas);
+        $this->assertCount(176, $perms);
+        $this->assertNotContains('project.create', $perms);
+        $this->assertContains('project.manage', $perms);
+        $this->assertContains('role.view', $perms);
+        $this->assertContains('employee.manage', $perms);
+
+        // Verify EmployeeController@index displays Senior Survey Men badge
+        Auth::guard('superadmin')->setUser($superAdmin);
+        $inertiaResponse = $controller->index(Request::create('/super/employees/list', 'GET'));
+        $ref = new \ReflectionProperty($inertiaResponse, 'props');
+        $ref->setAccessible(true);
+        $props = $ref->getValue($inertiaResponse);
+        $empRow = collect($props['employees']->items())->first();
+        $this->assertNotNull($empRow);
+        $this->assertContains('senior_survey_men', $empRow->member->assigned_roles);
+        $this->assertContains('Senior Survey Men', $empRow->member->assigned_role_names);
+    }
+
+    public function test_one_senior_survey_men_auto_assigns_all_projects_and_two_enables_manual_assignment_and_scoping(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        $p1 = Project::create(['company_id' => $company->id, 'name' => 'Showroom', 'project_code' => 'PRJ-00014', 'status' => 'active']);
+        $p2 = Project::create(['company_id' => $company->id, 'name' => 'Home Construction', 'project_code' => 'PRJ-00013', 'status' => 'active']);
+
+        $vikas = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'Vikas Saini',
+            'username' => 'vikas_saini',
+            'email' => 'vikassaini@gmail.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [1],
+            'slug' => 'vikas-saini',
+        ]);
+
+        $empCtrl = app(EmployeeController::class);
+        $empCtrl->syncMemberRoles($vikas->id, ['senior_survey_men']);
+
+        $svc = app(ProjectSeniorSurveyAssignmentService::class);
+        $authz = app(ConstructionAuthorizationService::class);
+
+        // With 1 Senior Survey Men: existing projects auto-assigned to Vikas
+        $enriched = $svc->enrichProjectsCollection(Project::where('company_id', $company->id)->get(), $superAdmin);
+        foreach ($enriched as $proj) {
+            $this->assertSame(1, $proj->company_senior_survey_men_count);
+            $this->assertSame('Vikas Saini', $proj->assigned_senior_survey_man['name'] ?? null);
+        }
+
+        // Newly created project also auto-assigns to sole Senior Survey Men
+        $p3 = Project::create(['company_id' => $company->id, 'name' => 'Metro Survey', 'project_code' => 'PRJ-00015', 'status' => 'active']);
+        $svc->reconcileProjectOnCreate($p3, $superAdmin);
+        $assignedP3 = $svc->getAssignedSeniorSurveyMenForProjects([$p3->id], $company->id)[$p3->id];
+        $this->assertCount(1, $assignedP3);
+        $this->assertSame('Vikas Saini', $assignedP3[0]['name']);
+
+        // Add 2nd Senior Survey Men (Anil Yadav)
+        $anil = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'Anil Yadav',
+            'username' => 'anil_yadav',
+            'email' => 'anil@gmail.com',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [1],
+            'slug' => 'anil-yadav',
+        ]);
+        $empCtrl->syncMemberRoles($anil->id, ['senior_survey_men']);
+
+        // With 2 Senior Survey Men: new project starts unassigned
+        $p4 = Project::create(['company_id' => $company->id, 'name' => 'Ajmer Metro', 'project_code' => 'PRJ-00016', 'status' => 'active']);
+        $svc->reconcileProjectOnCreate($p4, $superAdmin);
+        $this->assertSame([], $svc->getAssignedSeniorSurveyMenForProjects([$p4->id], $company->id)[$p4->id]);
+
+        // SuperAdmin manually assigns P1 -> Vikas and P4 -> Anil via controller
+        Auth::guard('superadmin')->setUser($superAdmin);
+        $assignCtrl = app(ProjectSeniorSurveyAssignmentController::class);
+
+        $req1 = Request::create("/super/construction/projects/{$p1->id}/assign-senior-survey", 'POST', ['member_id' => $vikas->id]);
+        $req1->headers->set('Accept', 'application/json');
+        $resp1 = $assignCtrl->store($req1, $p1);
+        $this->assertSame(200, $resp1->getStatusCode());
+
+        $req4 = Request::create("/super/construction/projects/{$p4->id}/assign-senior-survey", 'POST', ['member_id' => $anil->id]);
+        $req4->headers->set('Accept', 'application/json');
+        $resp4 = $assignCtrl->store($req4, $p4);
+        $this->assertSame(200, $resp4->getStatusCode());
+
+        $this->assertSame('Vikas Saini', $svc->getAssignedSeniorSurveyMenForProjects([$p1->id], $company->id)[$p1->id][0]['name']);
+        $this->assertSame('Anil Yadav', $svc->getAssignedSeniorSurveyMenForProjects([$p4->id], $company->id)[$p4->id][0]['name']);
+
+        // Reassign P4 -> Vikas replaces Anil cleanly on P4
+        $req4Reassign = Request::create("/super/construction/projects/{$p4->id}/assign-senior-survey", 'POST', ['member_id' => $vikas->id]);
+        $req4Reassign->headers->set('Accept', 'application/json');
+        $assignCtrl->store($req4Reassign, $p4);
+        $assignedP4After = $svc->getAssignedSeniorSurveyMenForProjects([$p4->id], $company->id)[$p4->id];
+        $this->assertCount(1, $assignedP4After);
+        $this->assertSame('Vikas Saini', $assignedP4After[0]['name']);
+
+        // Reassign P4 back to Anil so Vikas & Anil each own distinct projects and verify scoping
+        $svc->assignToProject($p2, $vikas->id, $superAdmin, true, false);
+        $svc->assignToProject($p3, $vikas->id, $superAdmin, true, false);
+        $svc->assignToProject($p4, $anil->id, $superAdmin, true, false);
+
+        ConstructionAuthorizationService::clearInMemoryCaches();
+        $vikasProjectIds = $authz->getProjects($vikas->fresh())->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $anilProjectIds = $authz->getProjects($anil->fresh())->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $this->assertContains($p1->id, $vikasProjectIds);
+        $this->assertNotContains($p4->id, $vikasProjectIds);
+        $this->assertSame([$p4->id], $anilProjectIds);
+
+        // Senior Survey Men themselves CANNOT call assign-senior-survey (403)
+        Auth::guard('superadmin')->logout();
+        Auth::guard('admin')->setUser($vikas->fresh());
+        session(['active_role' => 'senior_survey_men']);
+
+        $this->assertFalse($svc->canManageSeniorSurveyAssignment($vikas->fresh(), $p1));
     }
 }

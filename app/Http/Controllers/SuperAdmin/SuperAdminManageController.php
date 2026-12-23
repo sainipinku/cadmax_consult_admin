@@ -424,6 +424,10 @@ class SuperAdminManageController extends Controller
         }
 
         $actor = Auth::guard('superadmin')->user() ?? Auth::user();
+        if ($superAdmin?->company_id) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $superAdmin->company_id);
+        }
+
         app(\App\Services\Construction\ConstructionActivityService::class)->log(
             module: 'admin_management',
             action: 'admin_created',
@@ -472,6 +476,14 @@ class SuperAdminManageController extends Controller
         ]);
 
         $actor = Auth::guard('superadmin')->user() ?? Auth::user();
+        $memberCompanyId = $member->created_by ? SuperAdmin::where('id', $member->created_by)->value('company_id') : null;
+        if (!$memberCompanyId && !empty($member->company_name)) {
+            $memberCompanyId = \App\Models\Company::where('name', $member->company_name)->value('id');
+        }
+        if ($memberCompanyId) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $memberCompanyId);
+        }
+
         app(\App\Services\Construction\ConstructionActivityService::class)->log(
             module: 'admin_management',
             action: 'status_toggled',
@@ -593,6 +605,10 @@ class SuperAdminManageController extends Controller
             \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
             \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
             \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+
+            if ($companyId) {
+                app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $companyId);
+            }
         }
 
         return back()->with('success', 'Admin account role updated successfully.');

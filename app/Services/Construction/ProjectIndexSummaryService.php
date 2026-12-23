@@ -136,7 +136,7 @@ class ProjectIndexSummaryService
             ->get()
             ->keyBy('project_id');
 
-        return $projects->transform(function (Project $project) use (
+        $projects->transform(function (Project $project) use (
             $taskChecklistsByProject,
             $tasksCompletedByProject,
             $unifiedTasksSummaryByProject
@@ -184,5 +184,7 @@ class ProjectIndexSummaryService
 
             return $project;
         });
+
+        return app(ProjectSeniorSurveyAssignmentService::class)->enrichProjectsCollection($projects);
     }
 }

@@ -117,6 +117,8 @@ class EmployeeController extends Controller
                 $normalized[] = 'surveyor';
             } elseif (in_array($lower, ['draftsman', 'draft person', 'draft_person', 'draft man', '5'], true)) {
                 $normalized[] = 'draft_person';
+            } elseif (in_array($lower, ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'senior survey men', 'senior survey man'], true)) {
+                $normalized[] = 'senior_survey_men';
             } else {
                 $normalized[] = $raw;
             }
@@ -213,14 +215,26 @@ class EmployeeController extends Controller
                     ?? Auth::user();
             }
 
+            $companyId = null;
+            if ($currentUser instanceof SuperAdmin && $currentUser->company_id) {
+                $companyId = (int) $currentUser->company_id;
+            } elseif ($currentUser instanceof Member && $currentUser->created_by) {
+                $creatorCompanyId = SuperAdmin::where('id', $currentUser->created_by)->value('company_id');
+                $companyId = $creatorCompanyId ? (int) $creatorCompanyId : null;
+            }
+
+            if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+                app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+            }
+
             $roles = Role::accessibleFor($currentUser)
                 ->where('status', 1)
-                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'member'])
+                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'member'])
                 ->orderBy('name')
                 ->get(['id', 'slug', 'name']);
 
             if ($roles->isNotEmpty()) {
-                return $roles->filter(fn($r) => !in_array(strtolower(trim($r->name)), ['super admin', 'admin', 'project admin'], true))
+                return $roles->filter(fn($r) => !in_array(strtolower(trim($r->name)), ['super admin', 'admin', 'project admin', 'senior survey man'], true))
                     ->map(fn($r) => [
                         'id' => (int) $r->id,
                         'slug' => $r->slug,
@@ -228,6 +242,7 @@ class EmployeeController extends Controller
                             'surveyor' => 'Survey Man',
                             'vehicle_driver' => 'Driver',
                             'draft_person' => 'Draft Man',
+                            'senior_survey_men' => 'Senior Survey Men',
                             default => $r->name,
                         },
                     ])->values()->toArray();
@@ -344,6 +359,12 @@ class EmployeeController extends Controller
                 }
                 $current = $allMembersMap->get($current->created_by);
             }
+        }
+
+        if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned(
+                $currentUserCompanyId ? (int) $currentUserCompanyId : null
+            );
         }
 
         $employeesQuery = Employee::query()
@@ -476,8 +497,8 @@ class EmployeeController extends Controller
                 $assignedSlugs = [];
                 $assignedNames = [];
 
-                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
-                $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'senior survey man'];
+                $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
+                $excludedNames = ['super admin', 'admin', 'project admin'];
 
                 foreach ($assignments as $assignment) {
                     if ($assignment->role) {
@@ -488,16 +509,27 @@ class EmployeeController extends Controller
                             continue;
                         }
 
-                        $formattedName = match ($assignment->role->slug) {
+                        $normalizedSlug = match ($slug) {
+                            'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => 'senior_survey_men',
+                            default => $assignment->role->slug,
+                        };
+
+                        $formattedName = match ($normalizedSlug) {
                             'surveyor' => 'Survey Man',
                             'vehicle_driver' => 'Driver',
                             'draft_person' => 'Draft Man',
+                            'senior_survey_men' => 'Senior Survey Men',
                             default => $assignment->role->name,
                         };
 
-                        $assignedSlugs[] = $assignment->role->slug;
+                        $assignedSlugs[] = $normalizedSlug;
                         $assignedNames[] = $formattedName;
                     }
+                }
+
+                if (!in_array('senior_survey_men', $assignedSlugs, true) && $member->hasRole('senior_survey_men')) {
+                    $assignedSlugs[] = 'senior_survey_men';
+                    $assignedNames[] = 'Senior Survey Men';
                 }
 
                 $member->assigned_roles = array_values(array_unique($assignedSlugs));
@@ -829,11 +861,16 @@ class EmployeeController extends Controller
         }
 
         $companyId = $this->resolveMemberCompanyId($member);
-        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'member'];
-        $excludedNames = ['super admin', 'admin', 'project admin', 'senior survey men', 'senior survey man', 'member'];
+        if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+        }
+
+        $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'member'];
+        $excludedNames = ['super admin', 'admin', 'project admin', 'member'];
 
         $targetConstructionRoleIds = [];
         $activeRoleIds = [];
+        $assigningSeniorSurveyMen = false;
 
         foreach ($selectedRoleSlugs as $token) {
             $tokenLower = strtolower(trim((string) $token));
@@ -845,21 +882,35 @@ class EmployeeController extends Controller
 
             if ($cRole) {
                 $targetConstructionRoleIds[] = (int) $cRole->id;
+                $cSlug = strtolower((string) $cRole->slug);
 
-                $existingAssignments = MemberRoleAssignment::where('member_id', $memberId)
-                    ->where('role_id', $cRole->id);
-                if ($existingAssignments->exists()) {
-                    $existingAssignments->update(['status' => 1]);
+                if ($cSlug === 'senior_survey_men') {
+                    $assigningSeniorSurveyMen = true;
+                    MemberRoleAssignment::updateOrCreate(
+                        [
+                            'member_id' => $memberId,
+                            'role_id' => $cRole->id,
+                            'project_id' => null,
+                        ],
+                        [
+                            'status' => 1,
+                        ]
+                    );
                 } else {
-                    MemberRoleAssignment::create([
-                        'member_id' => $memberId,
-                        'role_id' => $cRole->id,
-                        'project_id' => null,
-                        'status' => 1,
-                    ]);
+                    $existingAssignments = MemberRoleAssignment::where('member_id', $memberId)
+                        ->where('role_id', $cRole->id);
+                    if ($existingAssignments->exists()) {
+                        $existingAssignments->update(['status' => 1]);
+                    } else {
+                        MemberRoleAssignment::create([
+                            'member_id' => $memberId,
+                            'role_id' => $cRole->id,
+                            'project_id' => null,
+                            'status' => 1,
+                        ]);
+                    }
                 }
 
-                $cSlug = strtolower((string) $cRole->slug);
                 $dbRole = Role::where('slug', $cSlug)->first();
                 if (!$dbRole && $cSlug === 'vehicle_driver') {
                     $dbRole = Role::where('slug', 'driver')->first();
@@ -872,9 +923,9 @@ class EmployeeController extends Controller
             }
         }
 
-        // Deactivate ALL unselected employee role assignments for this member (across company, global, and custom roles)
+        // Deactivate ALL unselected employee role assignments for this member (protect only core super/admin roles)
         $protectedAdminRoleIds = ConstructionRole::withTrashed()
-            ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'])
+            ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'])
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
@@ -887,6 +938,38 @@ class EmployeeController extends Controller
         }
         $deactivateQuery->update(['status' => 0]);
 
+        if (!$assigningSeniorSurveyMen && \Illuminate\Support\Facades\Schema::hasTable('construction_project_team_members')) {
+            $seniorRoleIds = ConstructionRole::withTrashed()
+                ->where('slug', 'senior_survey_men')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            \Illuminate\Support\Facades\DB::table('construction_project_team_members')
+                ->where('member_id', $memberId)
+                ->where(function ($q) use ($seniorRoleIds) {
+                    $q->where('assignment_scope', 'senior_survey_men');
+                    if (!empty($seniorRoleIds)) {
+                        $q->orWhereIn('role_id', $seniorRoleIds);
+                    }
+                })
+                ->update(['status' => 'inactive', 'updated_at' => now()]);
+        }
+
+        // Preserve any existing protected admin legacy role IDs on the member
+        if ($member && is_array($member->roles) && !empty($member->roles)) {
+            $protectedLegacyIds = Role::withTrashed()
+                ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'])
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            foreach ($member->roles as $existingRoleEntry) {
+                if (is_numeric($existingRoleEntry) && in_array((int) $existingRoleEntry, $protectedLegacyIds, true)) {
+                    $activeRoleIds[] = (int) $existingRoleEntry;
+                }
+            }
+        }
+
         $activeRoleIds = array_values(array_unique(array_filter($activeRoleIds)));
         if (empty($activeRoleIds)) {
             $activeRoleIds = [1];
@@ -894,6 +977,15 @@ class EmployeeController extends Controller
 
         if ($member) {
             $member->forceFill(['roles' => $activeRoleIds])->save();
+        }
+
+        Member::clearInstanceCacheForMember($memberId);
+        \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
+        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+
+        if ($companyId && class_exists(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects($companyId);
         }
     }
 

@@ -507,6 +507,9 @@ Route::prefix('super/construction')
         Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
             ->middleware('construction.permission:drawing_approval.assign_admin')
             ->name('projects.drawing-approvals.assign-admin');
+        Route::post('/projects/{project}/assign-senior-survey', [App\Http\Controllers\Construction\ProjectSeniorSurveyAssignmentController::class, 'store'])
+            ->middleware('construction.permission:project.manage,project_team.manage,project_team.create,project_team.edit')
+            ->name('projects.assign-senior-survey');
         Route::post('/projects/{project}/tasks-v2/{taskId}/review-survey', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewSurvey'])
             ->middleware('construction.permission:execution_task.manage,survey_submission.review')
             ->name('projects.tasks-v2.review-survey');
@@ -785,6 +788,9 @@ Route::prefix('admin/construction')
         Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
             ->middleware('construction.permission:drawing_approval.assign_admin')
             ->name('projects.drawing-approvals.assign-admin');
+        Route::post('/projects/{project}/assign-senior-survey', [App\Http\Controllers\Construction\ProjectSeniorSurveyAssignmentController::class, 'store'])
+            ->middleware('construction.permission:project.manage,project_team.manage,project_team.create,project_team.edit')
+            ->name('projects.assign-senior-survey');
         Route::put('/projects/{project}/tasks/{task}', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'updateTask'])
             ->middleware('construction.permission:execution.edit,execution.task.update')
             ->scopeBindings()

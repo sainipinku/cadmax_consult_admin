@@ -1,5 +1,6 @@
 import { Link, useForm, router, usePage } from "@inertiajs/react";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
+import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
@@ -121,6 +122,10 @@ export default function ProjectsIndex({
               : "super.construction.projects.show";
 
     const canCreateProject = variant !== "member" && (isProjectAdmin || hasPerm("project.create"));
+    const canAssignSeniorSurvey =
+        variant !== "member" &&
+        !seniorSurveyBlocked &&
+        (isRootSuperAdmin || isProjectAdmin || activeRoleSlug === "admin" || hasPerm(["project.manage", "project_team.manage"]));
     const canViewProject =
         variant === "member"
             ? true
@@ -454,6 +459,7 @@ export default function ProjectsIndex({
                                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Project</th>
                                     <th className="hidden lg:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Company · Client</th>
                                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Stage</th>
+                                    <th className="hidden md:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Senior Survey Men</th>
                                     <th className="hidden md:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Dates</th>
                                     <th className="hidden xl:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Workflow</th>
                                     <th className="hidden xl:table-cell px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider">Checklists</th>
@@ -517,6 +523,17 @@ export default function ProjectsIndex({
                                             </td>
                                             <td className="px-3 py-3">
                                                 <StatusBadge value={project.current_stage} />
+                                            </td>
+                                            <td className="hidden md:table-cell px-3 py-3">
+                                                <AssignSeniorSurveyButton
+                                                    projectId={project.id}
+                                                    projectName={project.name}
+                                                    candidates={project.company_senior_survey_men || []}
+                                                    assignedSenior={project.assigned_senior_survey_man || null}
+                                                    canAssign={canAssignSeniorSurvey}
+                                                    isAdminVariant={variant === "admin"}
+                                                    compact
+                                                />
                                             </td>
                                             <td className="hidden md:table-cell px-3 py-3 text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
                                                 <div>{formatDate(project.start_date)} →</div>
