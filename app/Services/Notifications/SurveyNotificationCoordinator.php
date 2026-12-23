@@ -94,14 +94,14 @@ class SurveyNotificationCoordinator
         }
 
         $project = $project ?? $this->resolveProjectFromTask($task);
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $actor);
-        if ($supervisors->isEmpty()) {
+        $recipients = $this->recipients->resolveTaskOversightRecipients($project, null, $actor);
+        if ($recipients->isEmpty()) {
             return;
         }
 
         $this->dispatcher->dispatch(
             'task_started',
-            $supervisors,
+            $recipients,
             [
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
@@ -130,16 +130,17 @@ class SurveyNotificationCoordinator
         }
 
         $project = $project ?? $this->resolveProjectFromTask($task);
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $actor);
-        if ($supervisors->isEmpty()) {
+        $eventKey = $outcome === 'incomplete' ? 'task_incomplete' : 'task_completed';
+        $recipients = $eventKey === 'task_completed'
+            ? $this->recipients->resolveTaskOversightRecipients($project, null, $actor)
+            : $this->recipients->resolveSupervisors($project, null, $actor);
+        if ($recipients->isEmpty()) {
             return;
         }
 
-        $eventKey = $outcome === 'incomplete' ? 'task_incomplete' : 'task_completed';
-
         $this->dispatcher->dispatch(
             $eventKey,
-            $supervisors,
+            $recipients,
             [
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
@@ -163,14 +164,14 @@ class SurveyNotificationCoordinator
             return;
         }
 
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $member);
-        if ($supervisors->isEmpty()) {
+        $recipients = $this->recipients->resolveTaskOversightRecipients($project, null, $member);
+        if ($recipients->isEmpty()) {
             return;
         }
 
         $this->dispatcher->dispatch(
             'team_reached_site',
-            $supervisors,
+            $recipients,
             array_merge([
                 'project_id' => $project->id,
                 'project_name' => $project->name,
@@ -226,14 +227,14 @@ class SurveyNotificationCoordinator
             return;
         }
 
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $actor);
-        if ($supervisors->isEmpty()) {
+        $recipients = $this->recipients->resolveTaskOversightRecipients($project, null, $actor);
+        if ($recipients->isEmpty()) {
             return;
         }
 
         $this->dispatcher->dispatch(
             'new_site_photos_uploaded',
-            $supervisors,
+            $recipients,
             array_merge([
                 'project_id' => $project->id,
                 'project_name' => $project->name,
@@ -518,32 +519,35 @@ class SurveyNotificationCoordinator
             return;
         }
 
+        $oversightRecipients = $this->recipients->resolveTaskOversightRecipients($project, null, $actor);
         $supervisors = $this->recipients->resolveSupervisors($project, null, $actor);
-        if ($supervisors->isEmpty()) {
+        if ($oversightRecipients->isEmpty() && $supervisors->isEmpty()) {
             return;
         }
 
         $today = now('Asia/Kolkata')->toDateString();
 
-        $this->dispatcher->dispatch(
-            'daily_work_started',
-            $supervisors,
-            array_merge([
-                'project_id' => $project->id,
-                'project_name' => $project->name,
-                'company_id' => $project->company_id,
-                'member_id' => $actor->id,
-                'actor_name' => $actor->name,
-                'day_number' => $dayNumber,
-            ], $extra),
-            $actor,
-            [
-                'dedupe_key' => "daily_work_started:project:{$project->id}:member:{$actor->id}:{$today}",
-                'cooldown_minutes' => 720,
-            ]
-        );
+        if ($oversightRecipients->isNotEmpty()) {
+            $this->dispatcher->dispatch(
+                'daily_work_started',
+                $oversightRecipients,
+                array_merge([
+                    'project_id' => $project->id,
+                    'project_name' => $project->name,
+                    'company_id' => $project->company_id,
+                    'member_id' => $actor->id,
+                    'actor_name' => $actor->name,
+                    'day_number' => $dayNumber,
+                ], $extra),
+                $actor,
+                [
+                    'dedupe_key' => "daily_work_started:project:{$project->id}:member:{$actor->id}:{$today}",
+                    'cooldown_minutes' => 720,
+                ]
+            );
+        }
 
-        if ($dayNumber >= 2) {
+        if ($dayNumber >= 2 && $supervisors->isNotEmpty()) {
             $this->dispatcher->dispatch(
                 'multi_day_work_continued',
                 $supervisors,
@@ -615,15 +619,15 @@ class SurveyNotificationCoordinator
 
         $project = $document->project_id ? Project::query()->find($document->project_id) : null;
         $uploader = $this->resolveUploadedBy($document);
-        $supervisors = $this->recipients->resolveSupervisors($project, $document->company_id ? (int) $document->company_id : null, $uploader);
+        $recipients = $this->recipients->resolveTaskOversightRecipients($project, $document->company_id ? (int) $document->company_id : null, $uploader);
 
-        if ($supervisors->isEmpty()) {
+        if ($recipients->isEmpty()) {
             return;
         }
 
         $this->dispatcher->dispatch(
             'new_document_uploaded',
-            $supervisors,
+            $recipients,
             [
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
@@ -646,14 +650,20 @@ class SurveyNotificationCoordinator
             return;
         }
 
+        $oversightRecipients = $project
+            ? $this->recipients->resolveTaskOversightRecipients($project, null, $uploader)
+            : collect();
+        $recipients = collect([$uploader])->merge($oversightRecipients);
+
         $this->dispatcher->dispatch(
             'photo_document_upload_failed',
-            [$uploader],
+            $recipients,
             [
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
                 'company_id' => $project?->company_id,
                 'document_name' => $fileName,
+                'actor_name' => $uploader->name,
                 'reason' => $reason ?? 'Upload failed',
             ],
             $uploader,

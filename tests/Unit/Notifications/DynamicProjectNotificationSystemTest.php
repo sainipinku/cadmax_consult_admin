@@ -422,12 +422,26 @@ class DynamicProjectNotificationSystemTest extends TestCase
         $this->assertSame(0, Notification::where('project_id', $projectA->id)->where('event_key', 'outside_assigned_location')->count());
         Queue::assertNotPushed(SendNotificationEmailJob::class);
 
-        // 3. Trigger task_started on Project B -> MUST WORK (Project isolation)
+        // 3. Trigger task_started on Project B -> MUST WORK (Project isolation) and notify both Supervisor and SuperAdmin
         $coordinator->notifyTaskStarted($taskB, $projectB, $surveyor);
-        $this->assertSame(1, Notification::where('project_id', $projectB->id)->where('event_key', 'task_started')->count());
-        Queue::assertPushed(SendPushNotificationJob::class, 1);
+        $this->assertSame(2, Notification::where('project_id', $projectB->id)->where('event_key', 'task_started')->count());
+        $this->assertTrue(
+            Notification::where('project_id', $projectB->id)
+                ->where('event_key', 'task_started')
+                ->where('model', 'member')
+                ->where('listing_id', $supervisor->id)
+                ->exists()
+        );
+        $this->assertTrue(
+            Notification::where('project_id', $projectB->id)
+                ->where('event_key', 'task_started')
+                ->where('model', 'superadmin')
+                ->where('listing_id', $sa->id)
+                ->exists()
+        );
+        Queue::assertPushed(SendPushNotificationJob::class, 2);
 
-        // 4. Re-check task_started on Project A -> immediately works again
+        // 4. Re-check task_started on Project A -> immediately works again for both Supervisor and SuperAdmin
         $this->actingAs($sa, 'superadmin')
             ->putJson(route('super.construction.projects.notifications.update', $projectA), [
                 'settings' => [
@@ -438,7 +452,7 @@ class DynamicProjectNotificationSystemTest extends TestCase
             ->assertJsonPath('notificationSettingsData.enabled_count', 85);
 
         $coordinator->notifyTaskStarted($taskA, $projectA, $surveyor);
-        $this->assertSame(1, Notification::where('project_id', $projectA->id)->where('event_key', 'task_started')->count());
+        $this->assertSame(2, Notification::where('project_id', $projectA->id)->where('event_key', 'task_started')->count());
     }
 
     public function test_task_assignment_notification_service_respects_project_toggle(): void

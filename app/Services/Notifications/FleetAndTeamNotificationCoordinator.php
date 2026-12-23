@@ -47,9 +47,16 @@ class FleetAndTeamNotificationCoordinator
         ];
 
         if ($notifyDriver && $driver) {
+            $driverTargets = collect([$driver]);
+            if ($project) {
+                $driverTargets = $driverTargets->merge(
+                    $this->recipients->resolveTaskOversightRecipients($project, null, $actor)
+                );
+            }
+
             $this->dispatcher->dispatch(
                 'driver_assigned',
-                [$driver],
+                $driverTargets,
                 $context,
                 $actor,
                 [
@@ -92,15 +99,15 @@ class FleetAndTeamNotificationCoordinator
             return;
         }
 
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $driver);
-        if ($supervisors->isEmpty()) {
+        $recipients = $this->recipients->resolveTaskOversightRecipients($project, null, $driver);
+        if ($recipients->isEmpty()) {
             return;
         }
 
         $eventKey = $status === 'completed' ? 'trip_completed' : 'trip_started';
         $this->dispatcher->dispatch(
             $eventKey,
-            $supervisors,
+            $recipients,
             array_merge([
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',

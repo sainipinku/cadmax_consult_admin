@@ -225,48 +225,49 @@ export default function ProjectNotificationsTab({
         }
     };
 
+    const thBaseClass =
+        "bg-emerald-50/70 dark:bg-emerald-950/50 border-t-0 border-b border-emerald-200/70 dark:border-emerald-800/50 first:rounded-none first:border-l-0 last:rounded-none last:border-r-0 px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300";
+
     return (
         <div className="space-y-4">
             {/* Header & Save Bar */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-400 dark:ring-emerald-800/70">
-                                <FaBell size={15} />
-                            </span>
-                            <div>
-                                <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-                                    {scopeTitle || "Project Notification Controls"}
-                                </h2>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    {scopeDescription ? (
-                                        scopeDescription
-                                    ) : (
-                                        <>
-                                            All notifications are enabled by default. Uncheck any notification and save to stop it from firing for{" "}
-                                            <span className="font-semibold text-slate-700 dark:text-slate-200">
-                                                {project?.name || "this project"}
-                                            </span>
-                                            .
-                                        </>
-                                    )}
-                                </p>
-                            </div>
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-400 dark:ring-emerald-800/70">
+                            <FaBell size={16} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                            <h2 className="text-base sm:text-lg font-bold leading-snug text-slate-900 dark:text-white">
+                                {scopeTitle || "Project Notification Controls"}
+                            </h2>
+                            <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                                {scopeDescription ? (
+                                    scopeDescription
+                                ) : (
+                                    <>
+                                        All notifications are enabled by default. Uncheck any notification and save to stop it from firing for{" "}
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                            {project?.name || "this project"}
+                                        </span>
+                                        .
+                                    </>
+                                )}
+                            </p>
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:justify-end">
+                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
                             {enabledCount} / {totalCount} Enabled
                         </span>
                         {disabledCount > 0 && (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">
+                            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300">
                                 {disabledCount} Disabled
                             </span>
                         )}
                         {hasUnsavedChanges && (
-                            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                            <span className="inline-flex items-center whitespace-nowrap rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
                                 Unsaved changes
                             </span>
                         )}
@@ -276,7 +277,7 @@ export default function ProjectNotificationsTab({
                                 type="button"
                                 onClick={handleSave}
                                 disabled={isSaving}
-                                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                                className="inline-flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
                             >
                                 <FaSave size={13} />
                                 {isSaving ? "Saving..." : "Save Notification Settings"}
@@ -296,16 +297,16 @@ export default function ProjectNotificationsTab({
                 )}
 
                 {/* Search, Filter & Bulk Actions */}
-                <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+                <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between dark:border-slate-800">
                     <div className="flex flex-1 flex-wrap items-center gap-2">
-                        <div className="relative flex-1 min-w-[220px] max-w-md">
+                        <div className="relative flex-1 min-w-[240px] max-w-lg">
                             <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
                             <input
                                 type="text"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search notification, recipient, or trigger..."
-                                className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:ring-emerald-900/40"
+                                className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs sm:text-sm text-slate-700 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:focus:ring-emerald-900/40"
                             />
                         </div>
 
@@ -321,7 +322,7 @@ export default function ProjectNotificationsTab({
                                     key={pill.key}
                                     type="button"
                                     onClick={() => setStatusFilter(pill.key)}
-                                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                                    className={`inline-flex h-9 items-center whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition ${
                                         statusFilter === pill.key
                                             ? "bg-slate-900 text-white dark:bg-emerald-600"
                                             : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -334,18 +335,18 @@ export default function ProjectNotificationsTab({
                     </div>
 
                     {canManage && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex shrink-0 items-center gap-2">
                             <button
                                 type="button"
                                 onClick={() => toggleAll(true)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300"
                             >
                                 <FaCheckDouble size={11} /> Check All
                             </button>
                             <button
                                 type="button"
                                 onClick={() => toggleAll(false)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
+                                className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800/60 dark:bg-rose-950/40 dark:text-rose-300"
                             >
                                 <FaTimesCircle size={11} /> Uncheck All
                             </button>
@@ -368,31 +369,31 @@ export default function ProjectNotificationsTab({
                         return (
                             <div
                                 key={section.section_code}
-                                className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                                className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
                             >
                                 {/* Section Header */}
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/50">
                                     <button
                                         type="button"
                                         onClick={() => toggleCollapse(section.section_code)}
-                                        className="flex items-center gap-2.5 text-left"
+                                        className="flex min-w-0 items-center gap-2.5 text-left"
                                     >
-                                        <span className="text-slate-400">
+                                        <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-slate-400">
                                             {isCollapsed ? <FaChevronRight size={12} /> : <FaChevronDown size={12} />}
                                         </span>
-                                        <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white dark:bg-emerald-600">
+                                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-xs font-bold text-white dark:bg-emerald-600">
                                             {section.section_code}
                                         </span>
                                         <span className="text-sm font-bold text-slate-900 dark:text-white">
                                             {section.section_name}
                                         </span>
-                                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
+                                        <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700">
                                             {section.liveEnabledCount} / {section.liveTotalCount} enabled
                                         </span>
                                     </button>
 
                                     {canManage && (
-                                        <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none">
+                                        <label className="inline-flex shrink-0 items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none">
                                             <input
                                                 type="checkbox"
                                                 checked={allSectionChecked}
@@ -407,14 +408,21 @@ export default function ProjectNotificationsTab({
                                 {/* Section Table */}
                                 {!isCollapsed && (
                                     <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-slate-100 text-xs sm:text-sm dark:divide-slate-800">
-                                            <thead className="bg-slate-50/50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-900/50 dark:text-slate-400">
+                                        <table className="w-full min-w-[820px] table-fixed divide-y divide-slate-100 text-xs sm:text-sm dark:divide-slate-800">
+                                            <colgroup>
+                                                <col className="w-20" />
+                                                <col className="w-[34%]" />
+                                                <col className="w-[20%]" />
+                                                <col />
+                                                <col className="w-28" />
+                                            </colgroup>
+                                            <thead>
                                                 <tr>
-                                                    <th className="w-12 px-4 py-2.5 text-center">Active</th>
-                                                    <th className="px-4 py-2.5 text-left">Notification</th>
-                                                    <th className="px-4 py-2.5 text-left">Recipient</th>
-                                                    <th className="px-4 py-2.5 text-left">Trigger Action</th>
-                                                    <th className="w-28 px-4 py-2.5 text-center">Status</th>
+                                                    <th className={`${thBaseClass} text-center`}>Active</th>
+                                                    <th className={`${thBaseClass} text-left`}>Notification</th>
+                                                    <th className={`${thBaseClass} text-left`}>Recipient</th>
+                                                    <th className={`${thBaseClass} text-left`}>Trigger Action</th>
+                                                    <th className={`${thBaseClass} text-center`}>Status</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -429,7 +437,7 @@ export default function ProjectNotificationsTab({
                                                             } ${!checked ? "bg-rose-50/30 dark:bg-rose-950/10" : ""}`}
                                                         >
                                                             <td
-                                                                className="px-4 py-3 text-center"
+                                                                className="px-4 py-3.5 text-center align-middle"
                                                                 onClick={(e) => e.stopPropagation()}
                                                             >
                                                                 <input
@@ -438,10 +446,10 @@ export default function ProjectNotificationsTab({
                                                                     disabled={!canManage}
                                                                     onChange={() => toggleEvent(ev.event_key)}
                                                                     aria-label={`Toggle ${ev.label}`}
-                                                                    className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-60 cursor-pointer"
+                                                                    className="mx-auto block h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 disabled:opacity-60 cursor-pointer"
                                                                 />
                                                             </td>
-                                                            <td className="px-4 py-3">
+                                                            <td className="px-4 py-3.5 align-middle whitespace-normal">
                                                                 <div className="flex flex-wrap items-center gap-1.5">
                                                                     <span
                                                                         className={`font-semibold ${
@@ -477,19 +485,19 @@ export default function ProjectNotificationsTab({
                                                                     {ev.event_key}
                                                                 </div>
                                                             </td>
-                                                            <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
+                                                            <td className="px-4 py-3.5 align-middle whitespace-normal text-xs sm:text-[13px] text-slate-700 dark:text-slate-300">
                                                                 {ev.recipient_label || "-"}
                                                             </td>
-                                                            <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
+                                                            <td className="px-4 py-3.5 align-middle whitespace-normal text-xs sm:text-[13px] text-slate-600 dark:text-slate-400">
                                                                 {ev.trigger_description || "-"}
                                                             </td>
-                                                            <td className="px-4 py-3 text-center">
+                                                            <td className="px-4 py-3.5 text-center align-middle">
                                                                 {checked ? (
-                                                                    <span className="inline-flex rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                                                    <span className="inline-flex min-w-[76px] justify-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                                                         Enabled
                                                                     </span>
                                                                 ) : (
-                                                                    <span className="inline-flex rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                                                    <span className="inline-flex min-w-[76px] justify-center rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
                                                                         Disabled
                                                                     </span>
                                                                 )}
@@ -509,7 +517,7 @@ export default function ProjectNotificationsTab({
 
             {/* Bottom Sticky Save Bar when Unsaved */}
             {canManage && hasUnsavedChanges && (
-                <div className="sticky bottom-4 z-20 flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-white/95 px-5 py-3 shadow-lg backdrop-blur-md dark:border-emerald-800 dark:bg-slate-900/95">
+                <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-white/95 px-5 py-3 shadow-lg backdrop-blur-md dark:border-emerald-800 dark:bg-slate-900/95">
                     <span className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-200">
                         You have unsaved notification changes ({enabledCount} / {totalCount} enabled).
                     </span>
@@ -517,7 +525,7 @@ export default function ProjectNotificationsTab({
                         type="button"
                         onClick={handleSave}
                         disabled={isSaving}
-                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
+                        className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl bg-emerald-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:opacity-60"
                     >
                         <FaSave size={13} />
                         {isSaving ? "Saving..." : "Save Notification Settings"}

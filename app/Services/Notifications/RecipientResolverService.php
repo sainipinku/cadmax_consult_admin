@@ -29,6 +29,12 @@ class RecipientResolverService
     /** @var array<int, string> */
     public const ADMIN_ROLE_SLUGS = ['admin', 'project_admin', 'senior_survey_men'];
 
+    /** @var array<int, string> */
+    public const PROJECT_ADMIN_ROLE_SLUGS = ['admin', 'project_admin', 'project-admin'];
+
+    /** @var array<int, string> */
+    public const SENIOR_SURVEY_MEN_ROLE_SLUGS = ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
+
     /**
      * Resolve Supervisor recipients for a project/company:
      * project-assigned manager/project_admin/review_approver + project creator (if Member) + company-level supervisors if project has none.
@@ -164,6 +170,141 @@ class RecipientResolverService
                 }
             }
         }
+
+        return $this->filterActiveAndUnique($recipients, $excludeActor);
+    }
+
+    /**
+     * Resolve Senior Survey Men assigned to a specific project.
+     * Falls back to a sole company Senior Survey Man when no explicit project assignment exists yet.
+     *
+     * @return Collection<int, Model>
+     */
+    public function resolveProjectSeniorSurveyMen(Project|ConstructionProject|null $project = null, ?int $companyId = null, ?Model $excludeActor = null): Collection
+    {
+        $resolvedCompanyId = $companyId ?? ($project?->company_id ? (int) $project->company_id : null);
+        $recipients = collect();
+
+        if ($project) {
+            // 1. Project team members assigned as Senior Survey Men (by assignment_scope or role slug)
+            $projectTeam = ProjectTeamMember::query()
+                ->with(['member', 'role'])
+                ->where('project_id', $project->id)
+                ->where('status', 'active')
+                ->get();
+
+            foreach ($projectTeam as $ptm) {
+                $scope = strtolower(trim((string) ($ptm->assignment_scope ?? '')));
+                $slug = strtolower(trim((string) ($ptm->role?->slug ?? $ptm->role ?? '')));
+                if (
+                    $ptm->member
+                    && ($scope === 'senior_survey_men' || in_array($slug, self::SENIOR_SURVEY_MEN_ROLE_SLUGS, true))
+                ) {
+                    $recipients->push($ptm->member);
+                }
+            }
+
+            // 2. Project-scoped MemberRoleAssignment for senior_survey_men
+            $seniorRoleIds = $this->roleIdsForSlugs(self::SENIOR_SURVEY_MEN_ROLE_SLUGS, $resolvedCompanyId);
+            if ($seniorRoleIds !== []) {
+                $assignedMemberIds = MemberRoleAssignment::query()
+                    ->where('project_id', $project->id)
+                    ->where('status', 1)
+                    ->whereIn('role_id', $seniorRoleIds)
+                    ->pluck('member_id')
+                    ->all();
+
+                if ($assignedMemberIds !== []) {
+                    $recipients = $recipients->merge(Member::query()->whereIn('id', $assignedMemberIds)->get());
+                }
+            }
+        }
+
+        // 3. Company fallback: when there is no project context, or when the company has exactly 1 Senior Survey Man
+        if ($recipients->isEmpty() && $resolvedCompanyId) {
+            $companySeniors = $this->membersByRoleSlugsInCompany(['senior_survey_men'], $resolvedCompanyId);
+            if ($project === null || $companySeniors->count() === 1) {
+                $recipients = $recipients->merge($companySeniors);
+            }
+        }
+
+        return $this->filterActiveAndUnique($recipients, $excludeActor);
+    }
+
+    /**
+     * Resolve all task oversight recipients for a project:
+     * Project Admins, Super Admins, assigned Senior Survey Men, and Supervisors (deduplicated).
+     *
+     * @return Collection<int, Model>
+     */
+    public function resolveTaskOversightRecipients(Project|ConstructionProject|null $project = null, ?int $companyId = null, ?Model $excludeActor = null): Collection
+    {
+        $resolvedCompanyId = $companyId ?? ($project?->company_id ? (int) $project->company_id : null);
+        $recipients = collect();
+
+        // 1. Project Admins (admin / project_admin)
+        if ($project) {
+            $projectTeam = ProjectTeamMember::query()
+                ->with(['member', 'role'])
+                ->where('project_id', $project->id)
+                ->where('status', 'active')
+                ->get();
+
+            foreach ($projectTeam as $ptm) {
+                $slug = strtolower(trim((string) ($ptm->role?->slug ?? $ptm->role ?? '')));
+                if ($ptm->member && in_array($slug, self::PROJECT_ADMIN_ROLE_SLUGS, true)) {
+                    $recipients->push($ptm->member);
+                }
+            }
+
+            $projectAdminRoleIds = $this->roleIdsForSlugs(self::PROJECT_ADMIN_ROLE_SLUGS, $resolvedCompanyId);
+            if ($projectAdminRoleIds !== []) {
+                $assignedAdminIds = MemberRoleAssignment::query()
+                    ->where('project_id', $project->id)
+                    ->where('status', 1)
+                    ->whereIn('role_id', $projectAdminRoleIds)
+                    ->pluck('member_id')
+                    ->all();
+
+                if ($assignedAdminIds !== []) {
+                    $recipients = $recipients->merge(Member::query()->whereIn('id', $assignedAdminIds)->get());
+                }
+            }
+        }
+
+        if ($resolvedCompanyId) {
+            $recipients = $recipients->merge($this->membersByRoleSlugsInCompany(['admin', 'project_admin'], $resolvedCompanyId));
+
+            // 2. Super Admins in company
+            $recipients = $recipients->merge(
+                SuperAdmin::query()->where('company_id', $resolvedCompanyId)->get()
+            );
+        }
+
+        if ($project) {
+            if ($project->created_by_type === SuperAdmin::class && $project->created_by_id) {
+                $sa = SuperAdmin::query()->find($project->created_by_id);
+                if ($sa) {
+                    $recipients->push($sa);
+                }
+            }
+
+            if ($project->company_id && \Illuminate\Support\Facades\Schema::hasColumn('construction_companies', 'created_by_id')) {
+                $company = $project->relationLoaded('company') ? $project->company : $project->company()->first();
+                if ($company && ($company->created_by_type ?? null) === SuperAdmin::class && ! empty($company->created_by_id)) {
+                    $companyOwnerSa = SuperAdmin::query()->find($company->created_by_id);
+                    if ($companyOwnerSa) {
+                        $recipients->push($companyOwnerSa);
+                    }
+                }
+            }
+        }
+
+        // 3. Senior Survey Men assigned to this project (or sole company fallback)
+        $recipients = $recipients->merge($this->resolveProjectSeniorSurveyMen($project, $resolvedCompanyId, $excludeActor));
+
+        // 4. Supervisors (preserve existing supervisor delivery)
+        $recipients = $recipients->merge($this->resolveSupervisors($project, $resolvedCompanyId, $excludeActor));
 
         return $this->filterActiveAndUnique($recipients, $excludeActor);
     }

@@ -105,15 +105,15 @@ export default function NotificationSettings({
         <Layout>
             <Head title="Notification Controls" />
 
-            <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="w-full space-y-5 py-4 sm:py-5">
                 {/* Page Banner & Scope Selector */}
-                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="flex items-start gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-sm">
                                 <FaBell size={18} />
                             </span>
-                            <div>
+                            <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                                         Notification Management
@@ -129,7 +129,7 @@ export default function NotificationSettings({
                         </div>
 
                         {!canManage && (
-                            <span className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
+                            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
                                 <FaLock size={11} />
                                 View Only (missing notification.manage permission)
                             </span>
@@ -137,15 +137,15 @@ export default function NotificationSettings({
                     </div>
 
                     {/* Scope Switcher Bar */}
-                    <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 md:flex-row md:items-center md:justify-between dark:border-slate-800">
-                        <div className="flex flex-wrap items-center gap-2">
+                    <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 xl:flex-row xl:items-center xl:justify-between dark:border-slate-800">
+                        <div className="flex flex-wrap items-center gap-2.5">
                             {canManageAllProjects && (
                                 <button
                                     type="button"
                                     onClick={() => switchScope({ scope: "all_projects" })}
-                                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition ${
+                                    className={`inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-xs sm:text-sm font-semibold transition ${
                                         scopeType === "all_projects"
-                                            ? "bg-emerald-600 text-white shadow-xs"
+                                            ? "bg-emerald-600 text-white shadow-sm"
                                             : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                                     }`}
                                 >
@@ -155,8 +155,8 @@ export default function NotificationSettings({
                             )}
 
                             {canManageAllProjects && companies.length > 1 && (
-                                <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800/80">
-                                    <FaBuilding className="text-slate-400" size={12} />
+                                <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-2 dark:border-slate-700 dark:bg-slate-800/80">
+                                    <FaBuilding className="shrink-0 text-slate-400" size={12} />
                                     <select
                                         aria-label="Filter by Company"
                                         value={scopeType === "company" ? String(selectedCompanyId || "") : ""}
@@ -165,7 +165,7 @@ export default function NotificationSettings({
                                                 switchScope({ scope: "company", company_id: e.target.value });
                                             }
                                         }}
-                                        className="bg-transparent text-xs sm:text-sm font-medium text-slate-700 focus:outline-none dark:text-slate-200"
+                                        className="h-full border-0 bg-transparent py-0 pl-0 pr-7 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-0 dark:text-slate-200"
                                     >
                                         <option value="">Select Specific Company...</option>
                                         {companies.map((c) => (
@@ -178,8 +178,8 @@ export default function NotificationSettings({
                             )}
 
                             {projects.length > 0 && (
-                                <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-800/80">
-                                    <FaProjectDiagram className="text-slate-400" size={12} />
+                                <div className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-2 dark:border-slate-700 dark:bg-slate-800/80">
+                                    <FaProjectDiagram className="shrink-0 text-slate-400" size={12} />
                                     <select
                                         aria-label="Select Specific Project"
                                         value={scopeType === "project" ? String(selectedProjectId || "") : ""}
@@ -190,7 +190,7 @@ export default function NotificationSettings({
                                                 switchScope({ scope: "all_projects" });
                                             }
                                         }}
-                                        className="bg-transparent text-xs sm:text-sm font-medium text-slate-700 focus:outline-none dark:text-slate-200"
+                                        className="h-full border-0 bg-transparent py-0 pl-0 pr-7 text-xs sm:text-sm font-medium text-slate-700 focus:outline-none focus:ring-0 dark:text-slate-200"
                                     >
                                         <option value="">Override Single Project...</option>
                                         {projects.map((p) => (
@@ -204,7 +204,7 @@ export default function NotificationSettings({
                             )}
                         </div>
 
-                        <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+                        <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                             <FaInfoCircle className="shrink-0 text-emerald-600 dark:text-emerald-400" size={12} />
                             <span>
                                 {scopeType === "project"
