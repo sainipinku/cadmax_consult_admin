@@ -49,12 +49,8 @@ export default function GuestLayout({ children }) {
     const [darkMode, setDarkMode] = useInitialDarkMode();
 
     return (
-        <>
-            <div className="flex min-h-screen flex-col items-center  bg-gray-100 dark:bg-gray-900 relative px-4 sm:px-6 lg:px-8">
-                <div className="  w-full  px-6 py-8 bg-gray-100 dark:bg-gray-900 transition-all duration-300">
-                    {children}
-                </div>
-            </div>
-        </>
+        <div className="min-h-screen w-full bg-[#F6F7FA] text-slate-900 transition-colors duration-300 dark:bg-slate-950 dark:text-white">
+            {children}
+        </div>
     );
 }

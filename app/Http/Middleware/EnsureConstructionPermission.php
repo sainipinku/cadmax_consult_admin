@@ -41,12 +41,6 @@ class EnsureConstructionPermission
             }
         }
 
-        if ($this->authorizationService->isProjectOwnerOrSuperAdminEmulating($actor)) {
-            if ($request->isMethodSafe()) {
-                return $next($request);
-            }
-        }
-
         $flatPermissions = [];
         foreach ($permissions as $p) {
             foreach (explode(',', $p) as $sub) {
@@ -57,6 +51,12 @@ class EnsureConstructionPermission
             }
         }
         $permissions = !empty($flatPermissions) ? $flatPermissions : $permissions;
+
+        if ($this->authorizationService->isProjectOwnerOrSuperAdminEmulating($actor)) {
+            if ($request->isMethodSafe() && !in_array('project.create', $permissions, true)) {
+                return $next($request);
+            }
+        }
 
         if (!$this->authorizationService->hasAnyPermission(
             $actor,

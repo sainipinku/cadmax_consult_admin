@@ -117,6 +117,8 @@ class EmployeeController extends Controller
                 $normalized[] = 'surveyor';
             } elseif (in_array($lower, ['draftsman', 'draft person', 'draft_person', 'draft man', '5'], true)) {
                 $normalized[] = 'draft_person';
+            } elseif (in_array($lower, ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'senior survey men', 'senior survey man'], true)) {
+                $normalized[] = 'senior_survey_men';
             } else {
                 $normalized[] = $raw;
             }
@@ -213,14 +215,26 @@ class EmployeeController extends Controller
                     ?? Auth::user();
             }
 
+            $companyId = null;
+            if ($currentUser instanceof SuperAdmin && $currentUser->company_id) {
+                $companyId = (int) $currentUser->company_id;
+            } elseif ($currentUser instanceof Member && $currentUser->created_by) {
+                $creatorCompanyId = SuperAdmin::where('id', $currentUser->created_by)->value('company_id');
+                $companyId = $creatorCompanyId ? (int) $creatorCompanyId : null;
+            }
+
+            if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+                app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+            }
+
             $roles = Role::accessibleFor($currentUser)
                 ->where('status', 1)
-                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'member'])
+                ->whereNotIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man', 'member'])
                 ->orderBy('name')
                 ->get(['id', 'slug', 'name']);
 
             if ($roles->isNotEmpty()) {
-                return $roles->filter(fn($r) => !in_array(strtolower(trim($r->name)), ['super admin', 'admin', 'project admin'], true))
+                return $roles->filter(fn($r) => !in_array(strtolower(trim($r->name)), ['super admin', 'admin', 'project admin', 'senior survey man'], true))
                     ->map(fn($r) => [
                         'id' => (int) $r->id,
                         'slug' => $r->slug,
@@ -228,6 +242,7 @@ class EmployeeController extends Controller
                             'surveyor' => 'Survey Man',
                             'vehicle_driver' => 'Driver',
                             'draft_person' => 'Draft Man',
+                            'senior_survey_men' => 'Senior Survey Men',
                             default => $r->name,
                         },
                     ])->values()->toArray();
@@ -346,6 +361,12 @@ class EmployeeController extends Controller
             }
         }
 
+        if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned(
+                $currentUserCompanyId ? (int) $currentUserCompanyId : null
+            );
+        }
+
         $employeesQuery = Employee::query()
             ->with(['member' => function ($q) {
                 $q->select('id', 'name', 'username', 'email', 'phone', 'roles', 'departments', 'designation', 'gender', 'dob', 'status', 'image', 'created_by', 'company_name', 'state', 'city', 'current_address', 'registration_source', 'approved_by', 'approved_at', 'rejected_at', 'approval_remark', 'created_at', 'updated_at');
@@ -399,8 +420,15 @@ class EmployeeController extends Controller
             ->latest('created_at')
             ->paginate($request->per_page ?? 10);
 
+        $superAdminEmailSet = $superAdminsMap
+            ->pluck('email')
+            ->filter()
+            ->map(fn ($e) => strtolower(trim((string) $e)))
+            ->flip()
+            ->all();
+
         // Transform employee data to include member fields, company, and added_by
-        $employees->getCollection()->transform(function ($employee) use ($superAdminsMap, $allMembersMap) {
+        $employees->getCollection()->transform(function ($employee) use ($superAdminsMap, $allMembersMap, $superAdminEmailSet) {
             $member = $employee->member;
             if ($member) {
                 $departmentVal = is_array($member->departments) ? ($member->departments[0] ?? null) : $member->departments;
@@ -475,6 +503,7 @@ class EmployeeController extends Controller
 
                 $assignedSlugs = [];
                 $assignedNames = [];
+                $assignedRoleItemsBySlug = [];
 
                 $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
                 $excludedNames = ['super admin', 'admin', 'project admin'];
@@ -488,20 +517,77 @@ class EmployeeController extends Controller
                             continue;
                         }
 
-                        $formattedName = match ($assignment->role->slug) {
+                        $normalizedSlug = match ($slug) {
+                            'senior-survey-men', 'senior_survey_man', 'senior-survey-man' => 'senior_survey_men',
+                            default => $assignment->role->slug,
+                        };
+
+                        $formattedName = match ($normalizedSlug) {
                             'surveyor' => 'Survey Man',
                             'vehicle_driver' => 'Driver',
                             'draft_person' => 'Draft Man',
+                            'senior_survey_men' => 'Senior Survey Men',
                             default => $assignment->role->name,
                         };
 
-                        $assignedSlugs[] = $assignment->role->slug;
+                        $assignedSlugs[] = $normalizedSlug;
                         $assignedNames[] = $formattedName;
+                        $assignedRoleItemsBySlug[$normalizedSlug] = [
+                            'slug' => $normalizedSlug,
+                            'name' => $formattedName,
+                            'removable' => true,
+                        ];
+                    }
+                }
+
+                if (!in_array('senior_survey_men', $assignedSlugs, true) && $member->hasRole('senior_survey_men')) {
+                    $assignedSlugs[] = 'senior_survey_men';
+                    $assignedNames[] = 'Senior Survey Men';
+                    $assignedRoleItemsBySlug['senior_survey_men'] = [
+                        'slug' => 'senior_survey_men',
+                        'name' => 'Senior Survey Men',
+                        'removable' => true,
+                    ];
+                }
+
+                $assignedRoleItems = array_values($assignedRoleItemsBySlug);
+
+                if (empty($assignedRoleItems)) {
+                    $emailLower = strtolower(trim((string) ($member->email ?? '')));
+                    $slugLower = strtolower(trim((string) ($member->slug ?? '')));
+                    $isGenuineSuperAdmin = ($emailLower !== '' && isset($superAdminEmailSet[$emailLower]))
+                        || in_array($slugLower, ['super-admin', 'super_admin', 'superadmin'], true);
+
+                    if ($isGenuineSuperAdmin) {
+                        $assignedRoleItems[] = [
+                            'slug' => 'super_admin',
+                            'name' => 'Super Admin',
+                            'removable' => false,
+                        ];
+                        $assignedSlugs[] = 'super_admin';
+                        $assignedNames[] = 'Super Admin';
+                    } elseif ($member->hasRole('project_admin')) {
+                        $assignedRoleItems[] = [
+                            'slug' => 'project_admin',
+                            'name' => 'Project Admin',
+                            'removable' => false,
+                        ];
+                        $assignedSlugs[] = 'project_admin';
+                        $assignedNames[] = 'Project Admin';
+                    } elseif ($member->hasRole('admin')) {
+                        $assignedRoleItems[] = [
+                            'slug' => 'admin',
+                            'name' => 'Admin',
+                            'removable' => false,
+                        ];
+                        $assignedSlugs[] = 'admin';
+                        $assignedNames[] = 'Admin';
                     }
                 }
 
                 $member->assigned_roles = array_values(array_unique($assignedSlugs));
                 $member->assigned_role_names = array_values(array_unique($assignedNames));
+                $member->setAttribute('assigned_role_items', $assignedRoleItems);
 
                 if (!empty($assignedNames)) {
                     $member->role_name = implode(', ', $assignedNames);
@@ -794,6 +880,146 @@ class EmployeeController extends Controller
         }
     }
 
+    public function removeRole(Request $request, $uuid)
+    {
+        try {
+            $request->validate([
+                'role_slug' => ['nullable', 'string'],
+                'role_name' => ['nullable', 'string'],
+            ]);
+
+            $employee = Employee::where('uuid', $uuid)->firstOrFail();
+            $member = $employee->member;
+            if (!$member) {
+                if ($request->expectsJson() && !$request->header('X-Inertia')) {
+                    return response()->json(['success' => false, 'message' => 'Member account not found.'], 404);
+                }
+                return redirect()->back()->with('error', 'Member account not found.');
+            }
+
+            $rawToken = trim((string) ($request->input('role_slug') ?: $request->input('role_name')));
+            $roleName = trim((string) $request->input('role_name', ''));
+            if ($rawToken === '') {
+                return redirect()->back()->with('error', 'Role identifier is required.');
+            }
+
+            $normalized = static::normalizeRoleSlugs([$rawToken])[0] ?? strtolower($rawToken);
+            $normalizedLower = strtolower(trim((string) $normalized));
+
+            $isGenuineSuperAdmin = in_array(strtolower(trim((string) ($member->slug ?? ''))), ['super-admin', 'super_admin', 'superadmin'], true)
+                || (!empty($member->email) && SuperAdmin::whereRaw('LOWER(email) = ?', [strtolower(trim((string) $member->email))])->exists());
+
+            if (in_array($normalizedLower, ['super_admin', 'superadmin'], true) && $isGenuineSuperAdmin) {
+                $msg = 'Primary Super Admin role cannot be removed from a Super Admin account.';
+                if ($request->expectsJson() && !$request->header('X-Inertia')) {
+                    return response()->json(['success' => false, 'message' => $msg], 422);
+                }
+                return redirect()->back()->with('error', $msg);
+            }
+
+            $slugVariants = match ($normalizedLower) {
+                'senior_survey_men' => ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'],
+                'vehicle_driver' => ['vehicle_driver', 'driver'],
+                'draft_person' => ['draft_person', 'draftsman', 'draft_man', 'draft-person'],
+                'surveyor' => ['surveyor', 'survey_man', 'survey-man'],
+                default => [$normalizedLower, strtolower($rawToken)],
+            };
+            $slugVariants = array_values(array_unique(array_filter($slugVariants)));
+
+            $matchingCRoleIds = ConstructionRole::withTrashed()
+                ->where(function ($q) use ($slugVariants, $roleName, $rawToken) {
+                    $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(slug)'), $slugVariants);
+                    $nameLookup = strtolower($roleName !== '' ? $roleName : $rawToken);
+                    if ($nameLookup !== '') {
+                        $q->orWhereRaw('LOWER(TRIM(name)) = ?', [$nameLookup]);
+                    }
+                })
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            if (!empty($matchingCRoleIds)) {
+                if (in_array($normalizedLower, ['super_admin', 'superadmin'], true)) {
+                    MemberRoleAssignment::where('member_id', $member->id)
+                        ->whereIn('role_id', $matchingCRoleIds)
+                        ->delete();
+                } else {
+                    MemberRoleAssignment::where('member_id', $member->id)
+                        ->whereIn('role_id', $matchingCRoleIds)
+                        ->update(['status' => 0]);
+                }
+            }
+
+            if ($normalizedLower === 'senior_survey_men' && \Illuminate\Support\Facades\Schema::hasTable('construction_project_team_members')) {
+                \Illuminate\Support\Facades\DB::table('construction_project_team_members')
+                    ->where('member_id', $member->id)
+                    ->where(function ($q) use ($matchingCRoleIds) {
+                        $q->where('assignment_scope', 'senior_survey_men');
+                        if (!empty($matchingCRoleIds)) {
+                            $q->orWhereIn('role_id', $matchingCRoleIds);
+                        }
+                    })
+                    ->update(['status' => 'inactive', 'updated_at' => now()]);
+            }
+
+            $matchingLegacyRoleIds = Role::withTrashed()
+                ->where(function ($q) use ($slugVariants, $roleName, $rawToken) {
+                    $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(slug)'), $slugVariants);
+                    $nameLookup = strtolower($roleName !== '' ? $roleName : $rawToken);
+                    if ($nameLookup !== '') {
+                        $q->orWhereRaw('LOWER(TRIM(name)) = ?', [$nameLookup]);
+                    }
+                })
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $existingRoles = is_array($member->roles) ? $member->roles : [];
+            $remainingRoles = array_values(array_filter($existingRoles, static function ($entry) use ($matchingLegacyRoleIds, $slugVariants): bool {
+                if (is_numeric($entry)) {
+                    return !in_array((int) $entry, $matchingLegacyRoleIds, true);
+                }
+                if (is_string($entry)) {
+                    return !in_array(strtolower(trim($entry)), $slugVariants, true);
+                }
+                return true;
+            }));
+
+            if (empty($remainingRoles)) {
+                $remainingRoles = [1];
+            }
+
+            $member->forceFill(['roles' => $remainingRoles])->save();
+            Member::clearInstanceCacheForMember((int) $member->id);
+            \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
+            \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+            \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+
+            $companyId = $this->resolveMemberCompanyId($member);
+            if ($companyId && class_exists(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)) {
+                app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects($companyId);
+            }
+
+            $displayRemoved = $roleName !== '' ? $roleName : $rawToken;
+            if ($request->expectsJson() && !$request->header('X-Inertia')) {
+                return response()->json([
+                    'success' => true,
+                    'message' => "Role \"{$displayRemoved}\" removed successfully.",
+                ]);
+            }
+
+            return redirect()->back()->with('success', "Role \"{$displayRemoved}\" removed successfully!");
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Exception $e) {
+            Log::error('Remove role failed', ['error' => $e->getMessage()]);
+            if ($request->expectsJson() && !$request->header('X-Inertia')) {
+                return response()->json(['success' => false, 'message' => 'Failed to remove role: ' . $e->getMessage()], 500);
+            }
+            return redirect()->back()->with('error', 'Failed to remove role: ' . $e->getMessage());
+        }
+    }
+
     public function updatePassword(Request $request, $uuid)
     {
         try {
@@ -829,11 +1055,16 @@ class EmployeeController extends Controller
         }
 
         $companyId = $this->resolveMemberCompanyId($member);
+        if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+        }
+
         $excludedSlugs = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'member'];
         $excludedNames = ['super admin', 'admin', 'project admin', 'member'];
 
         $targetConstructionRoleIds = [];
         $activeRoleIds = [];
+        $assigningSeniorSurveyMen = false;
 
         foreach ($selectedRoleSlugs as $token) {
             $tokenLower = strtolower(trim((string) $token));
@@ -845,21 +1076,35 @@ class EmployeeController extends Controller
 
             if ($cRole) {
                 $targetConstructionRoleIds[] = (int) $cRole->id;
+                $cSlug = strtolower((string) $cRole->slug);
 
-                $existingAssignments = MemberRoleAssignment::where('member_id', $memberId)
-                    ->where('role_id', $cRole->id);
-                if ($existingAssignments->exists()) {
-                    $existingAssignments->update(['status' => 1]);
+                if ($cSlug === 'senior_survey_men') {
+                    $assigningSeniorSurveyMen = true;
+                    MemberRoleAssignment::updateOrCreate(
+                        [
+                            'member_id' => $memberId,
+                            'role_id' => $cRole->id,
+                            'project_id' => null,
+                        ],
+                        [
+                            'status' => 1,
+                        ]
+                    );
                 } else {
-                    MemberRoleAssignment::create([
-                        'member_id' => $memberId,
-                        'role_id' => $cRole->id,
-                        'project_id' => null,
-                        'status' => 1,
-                    ]);
+                    $existingAssignments = MemberRoleAssignment::where('member_id', $memberId)
+                        ->where('role_id', $cRole->id);
+                    if ($existingAssignments->exists()) {
+                        $existingAssignments->update(['status' => 1]);
+                    } else {
+                        MemberRoleAssignment::create([
+                            'member_id' => $memberId,
+                            'role_id' => $cRole->id,
+                            'project_id' => null,
+                            'status' => 1,
+                        ]);
+                    }
                 }
 
-                $cSlug = strtolower((string) $cRole->slug);
                 $dbRole = Role::where('slug', $cSlug)->first();
                 if (!$dbRole && $cSlug === 'vehicle_driver') {
                     $dbRole = Role::where('slug', 'driver')->first();
@@ -872,7 +1117,7 @@ class EmployeeController extends Controller
             }
         }
 
-        // Deactivate ALL unselected employee role assignments for this member (across company, global, and custom roles)
+        // Deactivate ALL unselected employee role assignments for this member (protect only core super/admin roles)
         $protectedAdminRoleIds = ConstructionRole::withTrashed()
             ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'])
             ->pluck('id')
@@ -887,6 +1132,38 @@ class EmployeeController extends Controller
         }
         $deactivateQuery->update(['status' => 0]);
 
+        if (!$assigningSeniorSurveyMen && \Illuminate\Support\Facades\Schema::hasTable('construction_project_team_members')) {
+            $seniorRoleIds = ConstructionRole::withTrashed()
+                ->where('slug', 'senior_survey_men')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            \Illuminate\Support\Facades\DB::table('construction_project_team_members')
+                ->where('member_id', $memberId)
+                ->where(function ($q) use ($seniorRoleIds) {
+                    $q->where('assignment_scope', 'senior_survey_men');
+                    if (!empty($seniorRoleIds)) {
+                        $q->orWhereIn('role_id', $seniorRoleIds);
+                    }
+                })
+                ->update(['status' => 'inactive', 'updated_at' => now()]);
+        }
+
+        // Preserve any existing protected admin legacy role IDs on the member
+        if ($member && is_array($member->roles) && !empty($member->roles)) {
+            $protectedLegacyIds = Role::withTrashed()
+                ->whereIn('slug', ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'])
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            foreach ($member->roles as $existingRoleEntry) {
+                if (is_numeric($existingRoleEntry) && in_array((int) $existingRoleEntry, $protectedLegacyIds, true)) {
+                    $activeRoleIds[] = (int) $existingRoleEntry;
+                }
+            }
+        }
+
         $activeRoleIds = array_values(array_unique(array_filter($activeRoleIds)));
         if (empty($activeRoleIds)) {
             $activeRoleIds = [1];
@@ -894,6 +1171,15 @@ class EmployeeController extends Controller
 
         if ($member) {
             $member->forceFill(['roles' => $activeRoleIds])->save();
+        }
+
+        Member::clearInstanceCacheForMember($memberId);
+        \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
+        \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+        \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+
+        if ($companyId && class_exists(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects($companyId);
         }
     }
 

@@ -1,0 +1,25 @@
+# Track My Survey
+
+> Track My Survey is a simple software platform for land survey firms, infrastructure teams, GIS specialists, and engineering companies to manage field work and office control in one place.
+
+Track My Survey helps you organize projects, assign surveyors and drivers, track live team routes on Google Maps, collect daily site photos and checklists, approve CAD drawings (DWG/DXF/PDF), log GPS attendance and fuel, and manage client billing across seven role-based portals and a mobile API. Available in English (`en`) and Hindi (`hi`).
+
+## English Public Pages
+
+- [Home](https://trackmysurvey.com/homepage): Simple overview of survey features, Admin Panel, step-by-step workflow, and supported industries.
+- [About Track My Survey](https://trackmysurvey.com/about): How the app helps survey companies, field teams, drivers, and office admins work together.
+- [Browse Jobs](https://trackmysurvey.com/jobs): Active land surveyor, CAD draftsman, driver, and engineering job openings.
+- [Hiring Companies](https://trackmysurvey.com/companies): Survey and engineering firms currently hiring on Track My Survey.
+- [Contact & Demo](https://trackmysurvey.com/contact): Free demo requests, setup help, and support (support@trackmysurvey.com).
+- [Privacy Policy](https://trackmysurvey.com/privacy-policy): How GPS location, attendance, site photos, and project records are handled safely.
+- [Terms & Conditions](https://trackmysurvey.com/terms-and-conditions): Simple rules for using Track My Survey web portals and mobile apps.
+
+## Hindi Public Pages (हिंदी पेज)
+
+- [होम (Home)](https://trackmysurvey.com/hi/homepage): सर्वे फीचर्स, एडमिन पैनल, काम करने का तरीका और इंडस्ट्री की आसान जानकारी।
+- [हमारे बारे में (About)](https://trackmysurvey.com/hi/about): सर्वे कंपनियां, फील्ड टीम, ड्राइवर और ऑफिस एडमिन एक साथ कैसे काम करते हैं।
+- [जॉब्स देखें (Browse Jobs)](https://trackmysurvey.com/hi/jobs): लैंड सर्वेयर, CAD ड्राफ्ट्समैन, ड्राइवर और इंजीनियरिंग की ताज़ा नौकरियां।
+- [हायरिंग कंपनियां (Companies)](https://trackmysurvey.com/hi/companies): Track My Survey पर हायरिंग करने वाली सर्वे और इंजीनियरिंग कंपनियां।
+- [संपर्क करें और फ्री डेमो (Contact)](https://trackmysurvey.com/hi/contact): फ्री डेमो, टीम सेटअप और सपोर्ट (support@trackmysurvey.com)।
+- [प्राइवेसी पॉलिसी (Privacy Policy)](https://trackmysurvey.com/hi/privacy-policy): GPS लोकेशन, हाजिरी, साइट फोटो और डेटा सुरक्षा की जानकारी।
+- [नियम और शर्तें (Terms & Conditions)](https://trackmysurvey.com/hi/terms-and-conditions): वेब पोर्टल और मोबाइल ऐप के उपयोग से जुड़े सरल नियम।

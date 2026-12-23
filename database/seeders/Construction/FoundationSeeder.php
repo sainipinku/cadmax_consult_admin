@@ -4,6 +4,7 @@ namespace Database\Seeders\Construction;
 
 use App\Models\Permission;
 use App\Models\ConstructionRole;
+use App\Services\Construction\CompanyRoleProvisioningService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,10 @@ class FoundationSeeder extends Seeder
         $permissions = [
             ['name' => 'Company Manage', 'slug' => 'company.manage', 'module' => 'company'],
             ['name' => 'Client Manage', 'slug' => 'client.manage', 'module' => 'client'],
+            ['name' => 'Project View', 'slug' => 'project.view', 'module' => 'project'],
+            ['name' => 'Project Create', 'slug' => 'project.create', 'module' => 'project'],
+            ['name' => 'Project Edit', 'slug' => 'project.edit', 'module' => 'project'],
+            ['name' => 'Project Delete', 'slug' => 'project.delete', 'module' => 'project'],
             ['name' => 'Project Manage', 'slug' => 'project.manage', 'module' => 'project'],
             ['name' => 'Project Budget Approve', 'slug' => 'project_budget.approve', 'module' => 'project_budget'],
             ['name' => 'Project Team Manage', 'slug' => 'project_team.manage', 'module' => 'project_team'],
@@ -70,6 +75,7 @@ class FoundationSeeder extends Seeder
         $roles = [
             ['name' => 'Super Admin', 'slug' => 'super_admin', 'description' => 'Global construction ERP access', 'is_system_role' => true],
             ['name' => 'Project Admin', 'slug' => 'project_admin', 'description' => 'Project scoped ERP access', 'is_system_role' => true],
+            ['name' => 'Senior Survey Men', 'slug' => 'senior_survey_men', 'description' => 'Senior Survey Men administration access excluding project creation', 'is_system_role' => true],
             ['name' => 'Surveyor', 'slug' => 'surveyor', 'description' => 'Field survey execution', 'is_system_role' => true],
             ['name' => 'Draft Person', 'slug' => 'draft_person', 'description' => 'Drafting and revisions', 'is_system_role' => true],
             ['name' => 'Vehicle Driver', 'slug' => 'vehicle_driver', 'description' => 'Vehicle transport and site movement', 'is_system_role' => true],
@@ -79,7 +85,7 @@ class FoundationSeeder extends Seeder
 
         foreach ($roles as $roleData) {
             $role = ConstructionRole::updateOrCreate(
-                ['slug' => $roleData['slug']],
+                ['slug' => $roleData['slug'], 'company_id' => null],
                 [...$roleData, 'status' => 'active']
             );
 
@@ -87,6 +93,46 @@ class FoundationSeeder extends Seeder
                 'super_admin' => collect($permissions)->pluck('slug')->all(),
                 'project_admin' => [
                     'dashboard.view',
+                    'project.create',
+                    'project.manage',
+                    'project_budget.approve',
+                    'project_team.manage',
+                    'survey_plan.manage',
+                    'survey_submission.review',
+                    'drafting.manage',
+                    'drawing_approval.manage',
+                    'drawing_approval.assign_admin',
+                    'execution.manage',
+                    'execution_task.manage',
+                    'dpr.manage',
+                    'dpr.review',
+                    'attendance.manage',
+                    'attendance.review',
+                    'vendor.manage',
+                    'material.manage',
+                    'purchase_request.manage',
+                    'purchase_order.manage',
+                    'material_receipt.manage',
+                    'material_issue.manage',
+                    'material_stock.manage',
+                    'vehicle.manage',
+                    'vehicle_assignment.manage',
+                    'vehicle_tracking.manage',
+                    'equipment.manage',
+                    'equipment_allocation.manage',
+                    'equipment_usage.manage',
+                    'billing_invoice.manage',
+                    'billing_payment.manage',
+                    'handover.manage',
+                    'project_closure.manage',
+                    'document.manage',
+                    'activity_log.view',
+                ],
+                'senior_survey_men' => [
+                    'dashboard.view',
+                    'project.view',
+                    'project.edit',
+                    'project.delete',
                     'project.manage',
                     'project_budget.approve',
                     'project_team.manage',
@@ -238,6 +284,20 @@ class FoundationSeeder extends Seeder
                         ->update(['surface' => $surface, 'updated_at' => now()]);
                 }
             }
+
+            if ($role->slug === 'senior_survey_men') {
+                $projectCreateId = Permission::where('slug', 'project.create')->value('id');
+                if ($projectCreateId) {
+                    DB::table('construction_role_permissions')
+                        ->where('role_id', $role->id)
+                        ->where('permission_id', $projectCreateId)
+                        ->delete();
+                }
+            }
+        }
+
+        if (class_exists(CompanyRoleProvisioningService::class)) {
+            app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned(null, syncAllCompanies: true);
         }
     }
 }

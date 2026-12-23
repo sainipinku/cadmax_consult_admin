@@ -14,6 +14,7 @@ import Modal from "@/Components/Modal";
 import ProjectActivityLog from "@/Pages/Construction/Components/ProjectActivityLog";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
 import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
@@ -37,6 +38,9 @@ export default function ProjectShow({
     companyDraftsmen = [],
     companyApprovalAdmins = [],
     canAssignApprovalAdmin = false,
+    companySeniorSurveyMen = [],
+    assignedSeniorSurveyMan = null,
+    canAssignSeniorSurveyMan = false,
 }) {
     const { props: pageProps } = usePage();
     const { auth } = pageProps;
@@ -47,22 +51,28 @@ export default function ProjectShow({
         (item) => Number(item.project_id) === Number(project.id)
     );
     const userRole = (auth?.user?.role || "").toLowerCase();
+    const isImpersonating = Boolean(pageProps?.is_impersonating || auth?.is_impersonating);
     const activeRole = auth?.active_role;
     const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
+    const seniorSurveyBlocked = [
+        "senior_survey_men",
+        "senior-survey-men",
+        "senior_survey_man",
+        "senior-survey-man",
+    ].includes(activeRoleSlug);
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
     );
 
-    const isProjectOwner = !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         auth?.user?.is_project_owner == 1 ||
         auth?.user?.is_project_owner === true ||
-        auth?.user?.id == 1 ||
-        auth?.user?.id === '1' ||
+        (auth?.guard === "superadmin" && (auth?.user?.id == 1 || auth?.user?.id === '1')) ||
         (!auth?.user?.company_id && auth?.guard === "superadmin")
     );
 
-    const isSuperAdmin = !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         auth?.guard === "superadmin" ||
         (Array.isArray(auth?.user?.roles) && (auth?.user?.roles.includes("super_admin") || auth?.user?.roles.includes("superadmin")))
@@ -77,6 +87,21 @@ export default function ProjectShow({
     };
 
     const canManageChecklist = hasPerm("execution.create") || hasPerm("execution.edit");
+    const isAdminActor = !isRestrictedRole && (
+        isRootSuperAdmin ||
+        activeRoleSlug === "admin" ||
+        activeRoleSlug === "project_admin" ||
+        activeRoleSlug === "senior_survey_men" ||
+        userRole === "admin" ||
+        userRole === "project_admin" ||
+        userRole === "senior_survey_men" ||
+        (Array.isArray(auth?.user?.roles) && (auth.user.roles.includes("admin") || auth.user.roles.includes("project_admin") || auth.user.roles.includes("senior_survey_men"))) ||
+        (Array.isArray(auth?.user?.assigned_roles) && (auth.user.assigned_roles.includes("admin") || auth.user.assigned_roles.includes("project_admin") || auth.user.assigned_roles.includes("senior_survey_men")))
+    );
+    const showDynamicChecklistManager = isRootSuperAdmin || canManageChecklist || (
+        isAdminActor &&
+        (userPermissions.includes("execution.manage") || userPermissions.includes("execution_task.manage") || userPermissions.includes("checklist.manage"))
+    );
     const canAssignDraftsman = isRootSuperAdmin || hasPerm("execution.edit") || hasPerm("execution.manage");
     const canAssignApprovalAdminPerm =
         Boolean(canAssignApprovalAdmin) &&
@@ -388,6 +413,24 @@ export default function ProjectShow({
     return (
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="admin">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
+
+            {((companySeniorSurveyMen?.length || 0) > 0 || (project?.company_senior_survey_men?.length || 0) > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
+                            Senior Survey Men:
+                        </span>
+                        <AssignSeniorSurveyButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            candidates={companySeniorSurveyMen.length ? companySeniorSurveyMen : (project?.company_senior_survey_men || [])}
+                            assignedSenior={assignedSeniorSurveyMan || project?.assigned_senior_survey_man || null}
+                            canAssign={Boolean(canAssignSeniorSurveyMan || project?.can_assign_senior_survey) && !seniorSurveyBlocked}
+                            isAdminVariant={true}
+                        />
+                    </div>
+                </div>
+            )}
 
             <div ref={metricsGridRef} className="grid grid-cols-2 items-stretch gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                 <StatCard compact label="Team Members" value={project.team_members?.length || 0} />
@@ -887,16 +930,18 @@ export default function ProjectShow({
                 />
             </div>
 
-            <div id="project-checklist-workspace" className="scroll-mt-28">
-                <DynamicChecklistManager
-                    project={project}
-                    namespace="admin"
-                    variant="project-show"
-                    enableDeltaPoll
-                    canManage={canManageChecklist}
-                    initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
-                />
-            </div>
+            {showDynamicChecklistManager && (
+                <div id="project-checklist-workspace" className="scroll-mt-28">
+                    <DynamicChecklistManager
+                        project={project}
+                        namespace="admin"
+                        variant="project-show"
+                        enableDeltaPoll
+                        canManage={canManageChecklist}
+                        initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
+                    />
+                </div>
+            )}
 
             <ProjectActivityLog activityLog={activityLog} />
         </ConstructionShell>

@@ -1,6 +1,7 @@
 import React from "react";
 import { Link, usePage } from "@inertiajs/react";
 import SidebarBrandLogo from "@/Components/SidebarBrandLogo";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     FaBuilding,
     FaUsers,
@@ -20,6 +21,7 @@ import {
     FaHistory,
     FaCalendarCheck,
     FaGasPump,
+    FaBell,
 } from "react-icons/fa";
 
 const safeRoute = (routeName, fallback = "#") => {
@@ -47,6 +49,17 @@ const navigation = [
                 getHref: () => safeRoute("admin.audit_logs.index", "#"),
                 active: ["admin.audit_logs.*"],
                 icon: FaHistory,
+            },
+            {
+                label: "Notifications",
+                permissions: ["notification.manage", "notification.view"],
+                getHref: () =>
+                    safeRoute(
+                        "admin.notifications.settings.index",
+                        safeRoute("super.notifications.settings.index", "/admin/notification-controls")
+                    ),
+                active: ["admin.notifications.settings.*", "super.notifications.settings.*"],
+                icon: FaBell,
             },
             {
                 label: "Admin & Super Admins",
@@ -202,83 +215,23 @@ const statusColors = {
 
 export default function Sidebar({ isOpen, onClose }) {
     const { props } = usePage();
-    const auth = props?.auth;
-    const user = auth?.user;
-    const guard = auth?.guard;
-    const isImpersonating = Boolean(props?.is_impersonating || auth?.is_impersonating);
+    const {
+        auth,
+        user,
+        isImpersonating,
+        isProjectOwner,
+        isSuperAdmin,
+        isAdminUser,
+        hasPerm,
+    } = resolvePermissionState(props);
     const currentProject = props?.current_project;
-    const userPermissions = auth?.permissions || auth?.construction_permissions || [];
 
     const activeRole = props?.active_role;
     const roleDisplayName = 
         activeRole?.name ||
         (Array.isArray(user?.assigned_roles) && user.assigned_roles[0] ? user.assigned_roles[0].replace(/_/g, ' ') : null);
 
-    const isSuperAdminUnimpersonated = !isImpersonating && (
-        guard === "superadmin" ||
-        user?.email === "superadmin@gmail.com" ||
-        Boolean(user?.is_super_admin) || 
-        user?.slug === "super-admin" || 
-        user?.slug === "super_admin" ||
-        (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("super_admin") || user.assigned_roles.includes("superadmin"))) ||
-        (Array.isArray(user?.roles) && (user.roles.includes("super_admin") || user.roles.includes("superadmin")))
-    );
-    const isAdminUser = 
-        isSuperAdminUnimpersonated ||
-        Boolean(user?.is_admin) || 
-        user?.slug === "admin" || 
-        (Array.isArray(user?.assigned_roles) && (user.assigned_roles.includes("admin") || user.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(user?.roles) && (user.roles.includes("admin") || user.roles.includes("project_admin") || user.roles.includes(9) || user.roles.includes("9") || user.roles.includes(3) || user.roles.includes("3")));
-    const isSuperAdmin = isSuperAdminUnimpersonated;
-
     const isEmployeeView = isImpersonating && !isAdminUser;
-
-    const permissionAliases = {
-        "drawing_approval.manage": ["drafting.manage", "drafting.view", "document.manage", "drawing_approval.view"],
-        "drafting.manage": ["drawing_approval.manage", "drawing_approval.view", "document.manage", "drafting.view"],
-        "survey_plan.manage": ["survey.manage", "survey_submission.review", "survey_plan.view", "survey.view"],
-        "survey.manage": ["survey_plan.manage", "survey.view", "survey_plan.view"],
-        "vehicle_tracking.manage": ["vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"],
-        "vehicle.manage": ["vehicle_tracking.manage", "vehicle.view"],
-        "equipment_category.manage": ["equipment.manage", "equipment_category.view"],
-        "equipment.manage": ["equipment_category.manage", "equipment_usage.manage", "equipment_allocation.manage", "equipment_tracking.manage", "equipment_tracking.view", "equipment.view"],
-        "equipment_tracking.manage": ["equipment.manage", "equipment_allocation.manage", "equipment_usage.manage", "equipment_tracking.view"],
-        "billing.manage": ["billing_invoice.manage", "billing_payment.manage", "billing.view"],
-        "handover.manage": ["project_closure.manage", "handover.view"],
-        "execution.manage": ["execution_task.manage", "execution.view", "execution.task.view"],
-        "execution_task.manage": ["execution.manage", "execution.task.view", "execution.view"],
-    };
-
-    const hasPerm = (target) => {
-        if (!target) return true;
-        if (isSuperAdmin) return true;
-        if (!Array.isArray(userPermissions) || userPermissions.length === 0) return false;
-
-        const targets = Array.isArray(target) ? target : [target];
-
-        return targets.some((permSlug) => {
-            const permsToCheck = [permSlug, ...(permissionAliases[permSlug] || [])];
-
-            return permsToCheck.some((slug) => {
-                if (userPermissions.includes(slug)) return true;
-                const viewSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".view") : slug;
-                const createSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".create") : slug;
-                const editSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".edit") : slug;
-                const deleteSlug = slug.endsWith(".manage") ? slug.replace(".manage", ".delete") : slug;
-                const manageSlug = slug.endsWith(".view") ? slug.replace(".view", ".manage") : slug;
-
-                return (
-                    userPermissions.includes(viewSlug) ||
-                    userPermissions.includes(createSlug) ||
-                    userPermissions.includes(editSlug) ||
-                    userPermissions.includes(deleteSlug) ||
-                    userPermissions.includes(manageSlug)
-                );
-            });
-        });
-    };
-
-    const isProjectOwner = user?.is_project_owner == 1 || (user && (user.id == 1 || user.id === '1'));
 
     const visibleNavigation = navigation
         .map((group) => {

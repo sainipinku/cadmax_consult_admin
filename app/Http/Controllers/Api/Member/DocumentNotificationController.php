@@ -62,7 +62,7 @@ class DocumentNotificationController extends Controller
     public function reviewDocument(Request $request, ConstructionDocument $document): JsonResponse
     {
         $actor = $this->constructionActor();
-        if (! $actor || ($actor instanceof Member && $this->isActingInNonAdminRole($actor) && ! $actor->hasRole('manager') && ! $actor->hasRole('project_admin') && ! $actor->hasRole('review_approver'))) {
+        if (! $actor || ($actor instanceof Member && $this->isActingInNonAdminRole($actor) && ! $actor->hasRole('manager') && ! $actor->hasRole('project_admin') && ! $actor->hasRole('senior_survey_men') && ! $actor->hasRole('review_approver'))) {
             return response()->json(['success' => false, 'message' => 'Supervisor or Admin privileges required.'], 403);
         }
 

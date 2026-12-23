@@ -201,6 +201,7 @@ export default function SuperAdminsIndex({ superAdmins, admins, constructionRole
     const defaultRoleOptions = [
         { slug: 'admin', name: 'Admin' },
         { slug: 'project_admin', name: 'Project Admin' },
+        { slug: 'senior_survey_men', name: 'Senior Survey Men' },
         { slug: 'super_admin', name: 'Super Admin' },
         { slug: 'surveyor', name: 'Surveyor / Survey Man' },
         { slug: 'draft_person', name: 'Draft Person / Draft Man' },

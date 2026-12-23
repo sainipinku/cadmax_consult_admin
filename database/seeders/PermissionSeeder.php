@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\ConstructionRole;
+use App\Models\Role;
+use App\Models\SuperAdmin;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -18,6 +20,8 @@ class PermissionSeeder extends Seeder
             ['name' => 'View ERP Dashboard', 'slug' => 'dashboard.view', 'module' => 'Overview', 'description' => 'View ERP Dashboard analytics and summary widgets'],
             ['name' => 'Export ERP Analytics', 'slug' => 'dashboard.export', 'module' => 'Overview', 'description' => 'Export dashboard metrics and system reports'],
             ['name' => 'View Activity & Audit Logs', 'slug' => 'audit_log.view', 'module' => 'Overview', 'description' => 'View system activity trail and audit logs'],
+            ['name' => 'View Notification Settings', 'slug' => 'notification.view', 'module' => 'Overview', 'description' => 'View dynamic notification controls across all projects and project tabs'],
+            ['name' => 'Manage Notification Settings', 'slug' => 'notification.manage', 'module' => 'Overview', 'description' => 'Enable or disable dynamic notifications for all projects or individual projects'],
             ['name' => 'View Super Admins & Admins', 'slug' => 'super_admin.view', 'module' => 'Overview', 'description' => 'View Super Admin and Admin account listing'],
             ['name' => 'Manage Super Admins & Admins', 'slug' => 'super_admin.manage', 'module' => 'Overview', 'description' => 'Full management access for Super Admin and Admin accounts'],
             ['name' => 'Create Admin Account', 'slug' => 'super_admin.create', 'module' => 'Overview', 'description' => 'Create new Super Admin or Admin account'],
@@ -265,6 +269,34 @@ class PermissionSeeder extends Seeder
             ['name' => 'Project Admin', 'description' => 'Project Administration Access', 'is_system_role' => true, 'status' => 'active']
         );
 
+        $seniorSurveyMenRole = ConstructionRole::firstOrCreate(
+            ['slug' => 'senior_survey_men', 'company_id' => null],
+            ['name' => 'Senior Survey Men', 'description' => 'Senior Survey Men Administration Access (excluding project creation)', 'is_system_role' => true, 'status' => 'active']
+        );
+
+        $legacySeniorRole = Role::withTrashed()->where('slug', 'senior_survey_men')->first();
+        $creatorId = SuperAdmin::value('id') ?: 1;
+        if ($legacySeniorRole) {
+            if ($legacySeniorRole->trashed()) {
+                $legacySeniorRole->restore();
+            }
+            $legacySeniorRole->update([
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'senior_survey_men',
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+                'created_by' => $creatorId,
+            ]);
+        }
+
         foreach ($allPermissionIds as $slug => $permId) {
             DB::table('construction_role_permissions')->updateOrInsert(
                 ['role_id' => $superAdminRole->id, 'permission_id' => $permId],
@@ -286,6 +318,26 @@ class PermissionSeeder extends Seeder
                     ['role_id' => $adminRole->id, 'permission_id' => $permId],
                     ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
                 );
+            }
+        }
+
+        $seniorSurveyMenPermissionIds = Permission::where('slug', 'not like', 'company.%')
+            ->where('slug', 'not like', 'approval_request.%')
+            ->where('slug', '!=', 'project.create')
+            ->pluck('id');
+        $projectCreatePermissionId = $allPermissionIds['project.create'] ?? null;
+        foreach (ConstructionRole::where('slug', 'senior_survey_men')->get() as $seniorRole) {
+            foreach ($seniorSurveyMenPermissionIds as $permId) {
+                DB::table('construction_role_permissions')->updateOrInsert(
+                    ['role_id' => $seniorRole->id, 'permission_id' => $permId],
+                    ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
+                );
+            }
+            if ($projectCreatePermissionId) {
+                DB::table('construction_role_permissions')
+                    ->where('role_id', $seniorRole->id)
+                    ->where('permission_id', $projectCreatePermissionId)
+                    ->delete();
             }
         }
 

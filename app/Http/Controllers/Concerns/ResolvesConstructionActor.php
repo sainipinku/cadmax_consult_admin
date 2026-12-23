@@ -77,6 +77,7 @@ trait ResolvesConstructionActor
             'project_owner',
             'admin',
             'project_admin',
+            'senior_survey_men',
         ], true);
     }
 
@@ -91,7 +92,7 @@ trait ResolvesConstructionActor
             return true;
         }
 
-        $adminSlugs = ['admin', 'project_admin', 'super_admin', 'superadmin', 'super-admin'];
+        $adminSlugs = ['admin', 'project_admin', 'senior_survey_men', 'super_admin', 'superadmin', 'super-admin'];
 
         // Active company-wide (project_id IS NULL) role assignments take precedence cleanly over project-scoped roles
         $hasCompanyWideAdmin = \App\Models\MemberRoleAssignment::query()
@@ -554,6 +555,8 @@ trait ResolvesConstructionActor
         }
 
         // 3. Company Admin (Member with company-wide Admin role, not switched to a worker role): sees ALL projects of that company
+        //    Exception: Senior Survey Men — when 1 exists in the company they auto-own all company projects;
+        //    when 2+ exist, each Senior Survey Men sees ONLY projects assigned to them.
         if ($this->isCompanyAdminActor($actor)) {
             $companyId = $this->getAccessibleCompanyId($actor);
             $query = \App\Models\Project::query();
@@ -563,7 +566,34 @@ trait ResolvesConstructionActor
                 $query->where('created_by_type', $actor::class)
                       ->where('created_by_id', $actor->getKey());
             }
-            return $query->pluck('id');
+            $companyProjectIds = $query->pluck('id')->map(fn ($id) => (int) $id)->values();
+
+            $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
+            $isSeniorSurveyActor = $companyId
+                && (
+                    in_array($activeRoleSlug, ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'], true)
+                    || (
+                        $actor->hasRole('senior_survey_men')
+                        && !$actor->hasRole('admin')
+                        && !$actor->hasRole('project_admin')
+                        && !$actor->hasRole('super_admin')
+                    )
+                );
+
+            if ($isSeniorSurveyActor) {
+                $seniorSvc = app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class);
+                $seniorSvc->reconcileCompanyProjects((int) $companyId);
+                $candidates = $seniorSvc->getCompanySeniorSurveyMen((int) $companyId);
+
+                if (count($candidates) >= 2) {
+                    $assignedIds = $this->getAssignedProjectIdsForMemberId((int) $actor->getKey())
+                        ->map(fn ($id) => (int) $id);
+
+                    return $companyProjectIds->intersect($assignedIds)->values();
+                }
+            }
+
+            return $companyProjectIds;
         }
 
         // 4. Regular Member / Employee (or Admin switched into a worker role): ONLY sees projects where added to project team / assigned

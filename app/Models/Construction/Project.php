@@ -202,4 +202,9 @@ class Project extends Model
     {
         return $this->hasMany(\App\Models\Task::class, 'project_id');
     }
+
+    public function notificationSettings(): HasMany
+    {
+        return $this->hasMany(\App\Models\ProjectNotificationSetting::class, 'project_id');
+    }
 }

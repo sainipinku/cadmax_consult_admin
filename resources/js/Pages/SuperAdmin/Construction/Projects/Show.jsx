@@ -17,6 +17,7 @@ import { getMemberRoleBadges, formatMemberSelectOption, formatMemberOptionLabel 
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
 import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
+import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
 import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
@@ -25,6 +26,7 @@ import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySub
 import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, GsapLoadingBanner, TeamMemberAvatar } from "@/Pages/Construction/Components/AssignedTeamCard";
 import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
 import { resolveGpsLocationStatus } from "@/lib/gpsStatus";
+import ProjectNotificationsTab from "./Components/ProjectNotificationsTab";
 
 const TASKS_PER_PAGE = 10;
 const EXECUTION_TASKS_TITLE_WORDS = ["Execution", "Tasks"];
@@ -290,7 +292,43 @@ const taskMatchesRole = (task, targetRoleKey, { members = [], projectTeamMembers
     return false;
 };
 
-export default function ProjectShow({ project, members, roles, activityLog, workflowSummary, companyApprovalAdmins = [], canAssignApprovalAdmin = false }) {
+export default function ProjectShow({
+    project,
+    members,
+    roles,
+    activityLog,
+    workflowSummary,
+    companyApprovalAdmins = [],
+    canAssignApprovalAdmin = false,
+    companySeniorSurveyMen = [],
+    assignedSeniorSurveyMan = null,
+    canAssignSeniorSurveyMan = false,
+    notificationSettingsData = null,
+}) {
+    const [activeProjectTab, setActiveProjectTab] = useState(() => {
+        if (typeof window !== "undefined") {
+            const tab = new URLSearchParams(window.location.search).get("tab");
+            if (tab === "notifications") return "notifications";
+        }
+        return "overview";
+    });
+
+    const handleProjectTabChange = (nextTab) => {
+        setActiveProjectTab(nextTab);
+        if (typeof window !== "undefined") {
+            try {
+                const url = new URL(window.location.href);
+                if (nextTab === "notifications") {
+                    url.searchParams.set("tab", "notifications");
+                } else {
+                    url.searchParams.delete("tab");
+                }
+                window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+            } catch {
+                // ignore history errors
+            }
+        }
+    };
     const pageProps = usePage().props;
     const { auth } = pageProps;
     const currentUser = auth?.user;
@@ -298,20 +336,26 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     const activeRoleSlug = String(auth?.active_role?.slug || auth?.active_role || "").toLowerCase();
     const isImpersonating = Boolean(auth?.is_impersonating);
 
+    const seniorSurveyBlocked = [
+        "senior_survey_men",
+        "senior-survey-men",
+        "senior_survey_man",
+        "senior-survey-man",
+    ].includes(activeRoleSlug);
+
     const isRestrictedRole = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'].includes(activeRoleSlug)
     );
 
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && Boolean(
+    const isProjectOwner = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && Boolean(
         currentUser?.is_project_owner == 1 ||
         currentUser?.is_project_owner === true ||
-        currentUser?.id == 1 ||
-        currentUser?.id === '1' ||
+        (guard === "superadmin" && (currentUser?.id == 1 || currentUser?.id === '1')) ||
         (!currentUser?.company_id && guard === "superadmin")
     );
 
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && (
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         isProjectOwner ||
         guard === "superadmin" ||
         currentUser?.email === "superadmin@gmail.com" ||
@@ -346,11 +390,13 @@ export default function ProjectShow({ project, members, roles, activityLog, work
     const isAdminUser = isSuperAdmin || Boolean(
         currentUser?.is_admin ||
         currentUser?.slug === "admin" ||
-        (Array.isArray(currentUser?.assigned_roles) && (currentUser.assigned_roles.includes("admin") || currentUser.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(currentUser?.roles) && (currentUser.roles.includes("admin") || currentUser.roles.includes("project_admin") || currentUser.roles.includes(9) || currentUser.roles.includes("9") || currentUser.roles.includes(3) || currentUser.roles.includes("3")))
+        activeRoleSlug === "senior_survey_men" ||
+        (Array.isArray(currentUser?.assigned_roles) && (currentUser.assigned_roles.includes("admin") || currentUser.assigned_roles.includes("project_admin") || currentUser.assigned_roles.includes("senior_survey_men"))) ||
+        (Array.isArray(currentUser?.roles) && (currentUser.roles.includes("admin") || currentUser.roles.includes("project_admin") || currentUser.roles.includes("senior_survey_men") || currentUser.roles.includes(9) || currentUser.roles.includes("9") || currentUser.roles.includes(3) || currentUser.roles.includes("3")))
     );
 
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
+    const showBillingAndHandover = (isRootSuperAdmin || isAdminUser) && !isEmployeeView && !isRestrictedRole;
 
     const canAddTeamMember = hasPerm(["project_team.create", "project_team.manage"]);
     const canViewTeam = hasPerm(["project_team.view", "project_team.manage", "project.view", "project.manage"]);
@@ -372,9 +418,16 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         "execution.create",
         "execution.edit",
     ]);
+    const showDynamicChecklistManager = isRootSuperAdmin || canManageChecklist || (
+        !isRestrictedRole &&
+        !isEmployeeView &&
+        isAdminUser &&
+        hasPerm(["execution.manage", "execution_task.manage", "checklist.manage"])
+    );
 
     const canTransferTask = hasPerm("execution.edit");
     const canEditScopeOfWork = !isDraftPersonUser && (isAdminUser || hasPerm(["project.edit", "project.manage"]));
+    const canManageNotifications = !isDraftPersonUser && (isAdminUser || hasPerm(["notification.manage", "project.edit", "project.manage"]));
     const [showScopeModal, setShowScopeModal] = useState(false);
     const scopeOfWorkForm = useForm({
         scope_of_work: project.scope_of_work || "",
@@ -1198,6 +1251,74 @@ export default function ProjectShow({ project, members, roles, activityLog, work
         <ConstructionShell title={project.name} description={`${project.project_code} • ${project.company?.name || ""}`} variant="super">
             <WorkflowTracker currentStage={project.current_stage} isLocked={project.is_locked} assignedAdminName={assignedCadAdminName} />
 
+            {((companySeniorSurveyMen?.length || 0) > 0 || (project?.company_senior_survey_men?.length || 0) > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        <span className="uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
+                            Senior Survey Men:
+                        </span>
+                        <AssignSeniorSurveyButton
+                            projectId={project.id}
+                            projectName={project.name}
+                            candidates={companySeniorSurveyMen.length ? companySeniorSurveyMen : (project?.company_senior_survey_men || [])}
+                            assignedSenior={assignedSeniorSurveyMan || project?.assigned_senior_survey_man || null}
+                            canAssign={Boolean(canAssignSeniorSurveyMan || project?.can_assign_senior_survey) && !seniorSurveyBlocked}
+                            isAdminVariant={false}
+                        />
+                    </div>
+                </div>
+            )}
+
+            {/* SuperAdmin Project View Tabs (Overview | Notifications) */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => handleProjectTabChange("overview")}
+                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+                            activeProjectTab === "overview"
+                                ? "bg-slate-900 text-white shadow-xs dark:bg-emerald-600"
+                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}
+                    >
+                        <span>Project Overview</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleProjectTabChange("notifications")}
+                        className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition ${
+                            activeProjectTab === "notifications"
+                                ? "bg-slate-900 text-white shadow-xs dark:bg-emerald-600"
+                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        }`}
+                    >
+                        <span>Notifications</span>
+                        {notificationSettingsData ? (
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    activeProjectTab === "notifications"
+                                        ? "bg-white/20 text-white"
+                                        : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800"
+                                }`}
+                            >
+                                {notificationSettingsData.enabled_count}/{notificationSettingsData.total_count}
+                            </span>
+                        ) : null}
+                    </button>
+                </div>
+            </div>
+
+            {activeProjectTab === "notifications" ? (
+                <ProjectNotificationsTab
+                    project={project}
+                    notificationSettingsData={notificationSettingsData}
+                    canManage={canManageNotifications}
+                />
+            ) : null}
+
+            {activeProjectTab === "overview" && (
+                <>
+
             {/* Role-Specific Drafter Banner */}
             {isDraftPersonUser && (
                 <div className="rounded-3xl border border-emerald-200/80 bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/70 p-6 shadow-xl shadow-emerald-950/20 backdrop-blur-md dark:border-emerald-800/60">
@@ -1249,7 +1370,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 </div>
             ) : (
                 <div ref={metricsGridRef} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 items-stretch">
-                    <StatCard compact label="Budget Versions" value={metrics.budgets} />
+                    {showBillingAndHandover && <StatCard compact label="Budget Versions" value={metrics.budgets} />}
                     <StatCard compact label="Team Members" value={metrics.teamMembers} />
                     <StatCard compact label="Survey Plans" value={metrics.surveyPlans} />
                     <StatCard compact label="Survey Submissions" value={metrics.submissions} />
@@ -1259,8 +1380,8 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                     <StatCard compact label="Daily Progress" value={metrics.dailyProgressReports} />
                     <StatCard compact label="Attendance" value={metrics.attendanceRecords} />
                     <StatCard compact label="Material Stock" value={metrics.materialStocks} />
-                    <StatCard compact label="Invoices" value={metrics.clientInvoices} />
-                    <StatCard compact label="Handovers" value={metrics.handovers} />
+                    {showBillingAndHandover && <StatCard compact label="Invoices" value={metrics.clientInvoices} />}
+                    {showBillingAndHandover && <StatCard compact label="Handovers" value={metrics.handovers} />}
                 </div>
             )}
 
@@ -1423,7 +1544,7 @@ export default function ProjectShow({ project, members, roles, activityLog, work
             </div>
 
             {/* Team Assignment (Admin Only) & Assigned Team */}
-            {canAddTeamMember ? (
+            {(canAddTeamMember && !isEmployeeView && !isRestrictedRole) ? (
                 <div className="grid gap-6 xl:grid-cols-2 items-start">
                     <SectionCard title="Team Assignment" description="Assign project admin, surveyor, draft person, and review roles to project members.">
                         <form
@@ -1955,18 +2076,20 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                 </div>
             </div>
 
-            <div id="project-checklist-workspace" className="scroll-mt-28">
-                <DynamicChecklistManager
-                    project={project}
-                    namespace="super"
-                    variant="project-show"
-                    enableDeltaPoll
-                    canManage={canManageChecklist}
-                    initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
-                />
-            </div>
+            {showDynamicChecklistManager && (
+                <div id="project-checklist-workspace" className="scroll-mt-28">
+                    <DynamicChecklistManager
+                        project={project}
+                        namespace="super"
+                        variant="project-show"
+                        enableDeltaPoll
+                        canManage={canManageChecklist}
+                        initialCounts={{ total: checklistCounts.total, completed: checklistCounts.completed, completion: checklistCompletion }}
+                    />
+                </div>
+            )}
 
-            <div className="grid gap-6 xl:grid-cols-3">
+            <div className={`grid gap-6 ${showBillingAndHandover ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}>
                 <SectionCard title="Daily Progress & Attendance" description="Submissions, attendance and materials snapshot.">
                     <div className="space-y-3">
                         <SnapshotRow
@@ -1998,23 +2121,27 @@ export default function ProjectShow({ project, members, roles, activityLog, work
                         <SnapshotRow label="Material Receipts" value={project.material_receipts?.length || 0} />
                     </div>
                 </SectionCard>
-                <SectionCard title="Billing & Handover" description="Billed amounts and handover milestones.">
-                    <div className="space-y-3">
-                        <SnapshotRow label="Invoices Raised" value={project.client_invoices?.length || 0} />
-                        <SnapshotRow label="Payments Received" value={project.client_payments?.length || 0} />
-                        <SnapshotRow label="Handovers" value={project.handovers?.length || 0} />
-                        <SnapshotRow
-                            label="Handover Items"
-                            value={
-                                (project.handovers || []).reduce((acc, handover) => acc + (handover.items?.length || 0), 0)
-                            }
-                        />
-                    </div>
-                </SectionCard>
+                {showBillingAndHandover && (
+                    <SectionCard title="Billing & Handover" description="Billed amounts and handover milestones.">
+                        <div className="space-y-3">
+                            <SnapshotRow label="Invoices Raised" value={project.client_invoices?.length || 0} />
+                            <SnapshotRow label="Payments Received" value={project.client_payments?.length || 0} />
+                            <SnapshotRow label="Handovers" value={project.handovers?.length || 0} />
+                            <SnapshotRow
+                                label="Handover Items"
+                                value={
+                                    (project.handovers || []).reduce((acc, handover) => acc + (handover.items?.length || 0), 0)
+                                }
+                            />
+                        </div>
+                    </SectionCard>
+                )}
             </div>
 
             {/* Project Activity Log - Placed at Bottom */}
             <ProjectActivityLog activityLog={activityLog} />
+                </>
+            )}
 
             {canEditTask && editingTask ? (
                 <Modal show={true} onClose={() => setEditingTask(null)}>
@@ -2146,7 +2273,7 @@ function TaskRow({
 
     const isRestrictedRoleModal = Boolean(
         activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
+        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin', 'senior_survey_men'].includes(activeRoleSlug)
     );
 
     const isProjectOwnerModal = !isImpersonating && !isRestrictedRoleModal && Boolean(

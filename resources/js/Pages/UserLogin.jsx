@@ -142,7 +142,9 @@ function UserLoginContent() {
 
     return (
         <>
-            <Head title="Sign In - TrackMySurvey" />
+            <Head title="Sign In - Track My Survey">
+                <meta head-key="robots" name="robots" content="noindex, nofollow" />
+            </Head>
 
             <div className={`min-h-screen flex items-center justify-center ${bgColor} relative overflow-hidden`}>
                 {/* Background Elements */}

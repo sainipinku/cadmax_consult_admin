@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Member;
 
 use App\Http\Controllers\Concerns\ResolvesAppNotificationContext;
 use App\Http\Controllers\Controller;
+use App\Models\Member;
+use App\Models\SuperAdmin;
 use App\Services\Notifications\NotificationPreferenceService;
 use App\Support\NotificationEventCatalog;
 use Illuminate\Http\Request;
@@ -17,13 +19,14 @@ class NotificationController extends Controller
 
     public function index(Request $request): Response
     {
-        $member = Auth::guard('member')->user();
-        abort_unless($member !== null, 401);
+        $context = $this->resolveNotificationContext($this->notificationGuardPriority());
+        $actor = $context['user'];
+        $model = $context['model'];
 
         return Inertia::render('Member/Notifications/Index', [
             'categories' => NotificationEventCatalog::CATEGORIES,
-            'unread' => $member->unreadAppNotificationsCount('member'),
-            'unreadByCategory' => $this->unreadNotificationsByCategoryForActor($member, 'member'),
+            'unread' => $this->unreadNotificationsCountForActor($actor, $model),
+            'unreadByCategory' => $this->unreadNotificationsByCategoryForActor($actor, $model),
             'initialCategory' => $request->string('category')->toString() ?: 'all',
             'initialStatus' => $request->string('status')->toString() ?: 'all',
         ]);
@@ -31,19 +34,18 @@ class NotificationController extends Controller
 
     public function preferences(NotificationPreferenceService $preferenceService): Response
     {
-        $member = Auth::guard('member')->user();
-        abort_unless($member !== null, 401);
+        $context = $this->resolveNotificationContext($this->notificationGuardPriority());
 
         return Inertia::render('Member/Notifications/Preferences', [
-            'preferences' => $preferenceService->getPreferencesPayload($member),
+            'preferences' => $preferenceService->getPreferencesPayload($context['user']),
             'categories' => NotificationEventCatalog::CATEGORIES,
         ]);
     }
 
     public function updatePreferences(Request $request, NotificationPreferenceService $preferenceService)
     {
-        $member = Auth::guard('member')->user();
-        abort_unless($member !== null, 401);
+        $context = $this->resolveNotificationContext($this->notificationGuardPriority());
+        $actor = $context['user'];
 
         $validated = $request->validate([
             'items' => ['required', 'array', 'min:1'],
@@ -54,7 +56,7 @@ class NotificationController extends Controller
             'items.*.in_app_enabled' => ['nullable', 'boolean'],
         ]);
 
-        $result = $preferenceService->updatePreferences($member, $validated['items']);
+        $result = $preferenceService->updatePreferences($actor, $validated['items']);
 
         return response()->json([
             'success' => true,
@@ -65,12 +67,37 @@ class NotificationController extends Controller
     }
 
     /**
-     * Always scope /member/api/notifications/* to the authenticated member guard.
+     * Resolve authenticated member first, falling back to admin/superadmin guards
+     * for members authenticated via /login (admin guard) or permitted portal sessions.
+     *
+     * @param  array<int, string>  $guardPriority
+     * @return array{model: string, user: object}
+     */
+    protected function resolveNotificationContext(array $guardPriority = ['member', 'admin', 'superadmin']): array
+    {
+        foreach ($guardPriority as $guard) {
+            if (Auth::guard($guard)->check()) {
+                $user = Auth::guard($guard)->user();
+                if ($user) {
+                    $model = $user instanceof SuperAdmin
+                        ? 'superadmin'
+                        : ($user instanceof Member ? 'member' : $guard);
+
+                    return ['model' => $model, 'user' => $user];
+                }
+            }
+        }
+
+        abort(401, 'Unauthenticated.');
+    }
+
+    /**
+     * Prioritize the member guard when present, then fall back to admin and superadmin.
      *
      * @return array<int, string>
      */
     protected function notificationGuardPriority(): array
     {
-        return ['member'];
+        return ['member', 'admin', 'superadmin'];
     }
 }

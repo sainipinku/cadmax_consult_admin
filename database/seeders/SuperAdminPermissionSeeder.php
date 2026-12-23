@@ -22,6 +22,8 @@ class SuperAdminPermissionSeeder extends Seeder
             ['name' => 'View ERP Dashboard', 'slug' => 'dashboard.view', 'module' => 'Overview', 'description' => 'View ERP Dashboard analytics and summary widgets'],
             ['name' => 'Export ERP Analytics', 'slug' => 'dashboard.export', 'module' => 'Overview', 'description' => 'Export dashboard metrics and system reports'],
             ['name' => 'View Activity & Audit Logs', 'slug' => 'audit_log.view', 'module' => 'Overview', 'description' => 'View system activity trail and audit logs'],
+            ['name' => 'View Notification Settings', 'slug' => 'notification.view', 'module' => 'Overview', 'description' => 'View dynamic notification controls across all projects and project tabs'],
+            ['name' => 'Manage Notification Settings', 'slug' => 'notification.manage', 'module' => 'Overview', 'description' => 'Enable or disable dynamic notifications for all projects or individual projects'],
             ['name' => 'View Super Admins & Admins', 'slug' => 'super_admin.view', 'module' => 'Overview', 'description' => 'View Super Admin and Admin account listing'],
             ['name' => 'Manage Super Admins & Admins', 'slug' => 'super_admin.manage', 'module' => 'Overview', 'description' => 'Full management access for Super Admin and Admin accounts'],
             ['name' => 'Create Admin Account', 'slug' => 'super_admin.create', 'module' => 'Overview', 'description' => 'Create new Super Admin or Admin account'],
@@ -266,14 +268,27 @@ class SuperAdminPermissionSeeder extends Seeder
         $superAdminId = $superAdminUser ? $superAdminUser->id : 1;
 
         // Also sync in legacy/system roles table
-        Role::firstOrCreate(
-            ['slug' => 'super_admin'],
-            [
+        $legacySuperAdminRole = Role::withTrashed()->where('slug', 'super_admin')->first();
+        if ($legacySuperAdminRole) {
+            if ($legacySuperAdminRole->trashed()) {
+                $legacySuperAdminRole->restore();
+            }
+            $legacySuperAdminRole->update([
                 'name' => 'Super Admin',
                 'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'super_admin',
+                'name' => 'Super Admin',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
                 'created_by' => $superAdminId,
-            ]
-        );
+            ]);
+        }
 
         // 4. Attach ALL permissions to EVERY Super Admin role (global template + all companies)
         $attachedCount = 0;
@@ -347,16 +362,83 @@ class SuperAdminPermissionSeeder extends Seeder
             }
         }
 
+        // 4c. Ensure senior_survey_men role exists and receives all non-tenant admin permissions except project.create
+        ConstructionRole::firstOrCreate(
+            ['slug' => 'senior_survey_men', 'company_id' => null],
+            [
+                'name' => 'Senior Survey Men',
+                'description' => 'Senior Survey Men Administration Access (excluding project creation)',
+                'is_system_role' => true,
+                'status' => 'active',
+            ]
+        );
+        $legacySeniorRole = Role::withTrashed()->where('slug', 'senior_survey_men')->first();
+        if ($legacySeniorRole) {
+            if ($legacySeniorRole->trashed()) {
+                $legacySeniorRole->restore();
+            }
+            $legacySeniorRole->update([
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+            ]);
+        } else {
+            Role::create([
+                'slug' => 'senior_survey_men',
+                'name' => 'Senior Survey Men',
+                'status' => 1,
+                'is_default' => 1,
+                'super_admin_id' => null,
+                'created_by' => $superAdminId,
+            ]);
+        }
+
+        $projectCreatePermId = Permission::where('slug', 'project.create')->value('id');
+        $seniorSurveyPermIds = $projectCreatePermId
+            ? array_values(array_diff($adminPermIds, [(int) $projectCreatePermId]))
+            : $adminPermIds;
+
+        foreach (ConstructionRole::where('slug', 'senior_survey_men')->get() as $sSurveyRole) {
+            foreach ($seniorSurveyPermIds as $pId) {
+                DB::table('construction_role_permissions')->updateOrInsert(
+                    [
+                        'role_id' => $sSurveyRole->id,
+                        'permission_id' => $pId,
+                    ],
+                    [
+                        'surface' => 'both',
+                        'updated_at' => now(),
+                        'created_at' => now(),
+                    ]
+                );
+            }
+
+            if ($projectCreatePermId) {
+                DB::table('construction_role_permissions')
+                    ->where('role_id', $sSurveyRole->id)
+                    ->where('permission_id', (int) $projectCreatePermId)
+                    ->delete();
+            }
+        }
+
         if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {
             $provisioningService = app(\App\Services\Construction\CompanyRoleProvisioningService::class);
             $provisioningService->syncGlobalTemplateRolePermissions();
             $provisioningService->syncAllSuperAdminAndAdminPermissions();
         }
 
-        // 5. Ensure Super Admin members have member role assignments
-        $members = Member::where('slug', 'admin')
-            ->orWhere('slug', 'super-admin')
-            ->orWhereJsonContains('roles', 1)
+        // 5. Ensure genuine Super Admin members have member role assignments (never match role ID 1 = Member)
+        $superAdminLegacyRoleId = Role::whereIn('slug', ['super_admin', 'superadmin'])
+            ->where('slug', '!=', 'member')
+            ->value('id');
+
+        $members = Member::whereIn('slug', ['super-admin', 'super_admin', 'superadmin'])
+            ->orWhereJsonContains('roles', 'super_admin')
+            ->orWhereJsonContains('roles', 'superadmin')
+            ->when($superAdminLegacyRoleId && (int) $superAdminLegacyRoleId !== 1, function ($q) use ($superAdminLegacyRoleId) {
+                $q->orWhereJsonContains('roles', (int) $superAdminLegacyRoleId);
+            })
             ->get();
 
         foreach ($members as $member) {

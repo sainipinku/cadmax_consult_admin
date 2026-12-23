@@ -32,15 +32,26 @@ class RolesController extends Controller
             abort(403);
         }
 
+        $companyId = $this->resolveCompanyId($currentUser);
+        if (!$companyId && $request->filled('company_id')) {
+            $companyId = (int) $request->input('company_id');
+        }
+
+        // Self-heal missing default senior_survey_men role (system + global + current company)
+        app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId);
+
         // Ensure global system ConstructionRole templates exist in Role table only when genuinely missing
         $constructionRoles = ConstructionRole::whereNull('company_id')->get(['id', 'name', 'slug', 'status']);
         if ($constructionRoles->isNotEmpty()) {
-            $existingSlugs = Role::whereIn('slug', $constructionRoles->pluck('slug'))
-                ->pluck('slug')
-                ->flip();
+            $existingRolesBySlug = Role::withTrashed()
+                ->whereIn('slug', $constructionRoles->pluck('slug'))
+                ->get()
+                ->keyBy('slug');
 
+            $syncedLegacyRoles = false;
             foreach ($constructionRoles as $cRole) {
-                if (!isset($existingSlugs[$cRole->slug])) {
+                $existingRole = $existingRolesBySlug->get($cRole->slug);
+                if (!$existingRole) {
                     Role::create([
                         'slug' => $cRole->slug,
                         'name' => $cRole->name,
@@ -49,7 +60,21 @@ class RolesController extends Controller
                         'super_admin_id' => null,
                         'created_by' => 1,
                     ]);
+                    $syncedLegacyRoles = true;
+                } elseif ($existingRole->trashed()) {
+                    $existingRole->restore();
+                    $existingRole->update([
+                        'name' => $cRole->name,
+                        'status' => $cRole->status === 'active' ? 1 : 0,
+                        'is_default' => 1,
+                        'super_admin_id' => null,
+                    ]);
+                    $syncedLegacyRoles = true;
                 }
+            }
+
+            if ($syncedLegacyRoles) {
+                \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
             }
         }
 
@@ -64,11 +89,6 @@ class RolesController extends Controller
             ->latest('id');
 
         $roles = $rolesQuery->paginate($request->per_page ?? 10);
-
-        $companyId = $this->resolveCompanyId($currentUser);
-        if (!$companyId && $request->filled('company_id')) {
-            $companyId = (int) $request->input('company_id');
-        }
 
         $pageSlugs = $roles->getCollection()->pluck('slug')->filter()->unique()->values()->all();
         $cRolesBySlug = [];
@@ -323,7 +343,7 @@ class RolesController extends Controller
         if (!$companyId
             && !$hasExplicitCompanyTarget
             && $cRole->company_id === null
-            && in_array($role->slug, ['admin', 'project_admin', 'super_admin', 'superadmin'], true)
+            && in_array($role->slug, ['admin', 'project_admin', 'senior_survey_men', 'super_admin', 'superadmin'], true)
         ) {
             $tenantSafePermissionIds = empty($permissionIds)
                 ? []

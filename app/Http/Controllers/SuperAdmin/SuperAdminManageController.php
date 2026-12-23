@@ -72,13 +72,22 @@ class SuperAdminManageController extends Controller
             ->latest()
             ->get();
 
-        // Admins are Members with role project_admin (id: 3) or admin (id: 9), or active admin role assignments
-        $adminConstructionRoleIds = \App\Models\ConstructionRole::whereIn('slug', ['admin', 'project_admin'])->pluck('id')->toArray();
+        $actorCompanyId = null;
+        if ($currentUser instanceof SuperAdmin && $currentUser->company_id) {
+            $actorCompanyId = (int) $currentUser->company_id;
+        } elseif ($currentUser instanceof Member && $currentUser->created_by) {
+            $creator = SuperAdmin::find($currentUser->created_by);
+            $actorCompanyId = $creator?->company_id ? (int) $creator->company_id : null;
+        }
+        app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($actorCompanyId);
+
+        // Admins are Members with role project_admin (id: 3), admin (id: 9), or senior_survey_men, or active admin role assignments
+        $adminConstructionRoleIds = \App\Models\ConstructionRole::whereIn('slug', ['admin', 'project_admin', 'senior_survey_men'])->pluck('id')->toArray();
         $adminAssignedMemberIds = !empty($adminConstructionRoleIds)
             ? \App\Models\MemberRoleAssignment::whereIn('role_id', $adminConstructionRoleIds)->where('status', 1)->pluck('member_id')->toArray()
             : [];
 
-        $adminLegacyRoleIds = Role::whereIn('slug', ['admin', 'project_admin'])->pluck('id')->toArray();
+        $adminLegacyRoleIds = Role::whereIn('slug', ['admin', 'project_admin', 'senior_survey_men'])->pluck('id')->toArray();
         if (empty($adminLegacyRoleIds)) {
             $adminLegacyRoleIds = [3, 9];
         }
@@ -96,6 +105,7 @@ class SuperAdminManageController extends Controller
                 }
                 $q->orWhereJsonContains('roles', 'admin')
                   ->orWhereJsonContains('roles', 'project_admin')
+                  ->orWhereJsonContains('roles', 'senior_survey_men')
                   ->orWhere('slug', 'admin')
                   ->orWhere('slug', 'project-admin');
 
@@ -333,6 +343,9 @@ class SuperAdminManageController extends Controller
         $companyId = $superAdmin?->company_id;
 
         $roleSlug = strtolower(trim($request->role_slug ?: 'project_admin'));
+        if ($roleSlug === 'senior_survey_men') {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId ? (int) $companyId : null);
+        }
         $constructionRole = null;
         if ($companyId) {
             $constructionRole = \App\Models\ConstructionRole::where('company_id', $companyId)->where('slug', $roleSlug)->first();
@@ -346,8 +359,18 @@ class SuperAdminManageController extends Controller
         }
 
         $adminRole = Role::where('slug', $roleSlug)->first()
-            ?: Role::where('slug', 'project_admin')->first()
-            ?: Role::where('slug', 'admin')->first();
+            ?: ($roleSlug === 'senior_survey_men'
+                ? Role::firstOrCreate(
+                    ['slug' => 'senior_survey_men'],
+                    [
+                        'name' => 'Senior Survey Men',
+                        'status' => 1,
+                        'is_default' => 1,
+                        'super_admin_id' => null,
+                        'created_by' => $superAdminId,
+                    ]
+                )
+                : (Role::where('slug', 'project_admin')->first() ?: Role::where('slug', 'admin')->first()));
         $adminRoleId = $adminRole ? $adminRole->id : 3;
 
         $baseUsername = \Illuminate\Support\Str::slug(explode('@', $request->email)[0], '_') ?: 'admin';
@@ -401,6 +424,10 @@ class SuperAdminManageController extends Controller
         }
 
         $actor = Auth::guard('superadmin')->user() ?? Auth::user();
+        if ($superAdmin?->company_id) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $superAdmin->company_id);
+        }
+
         app(\App\Services\Construction\ConstructionActivityService::class)->log(
             module: 'admin_management',
             action: 'admin_created',
@@ -449,6 +476,14 @@ class SuperAdminManageController extends Controller
         ]);
 
         $actor = Auth::guard('superadmin')->user() ?? Auth::user();
+        $memberCompanyId = $member->created_by ? SuperAdmin::where('id', $member->created_by)->value('company_id') : null;
+        if (!$memberCompanyId && !empty($member->company_name)) {
+            $memberCompanyId = \App\Models\Company::where('name', $member->company_name)->value('id');
+        }
+        if ($memberCompanyId) {
+            app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $memberCompanyId);
+        }
+
         app(\App\Services\Construction\ConstructionActivityService::class)->log(
             module: 'admin_management',
             action: 'status_toggled',
@@ -520,6 +555,10 @@ class SuperAdminManageController extends Controller
             $companyId = \App\Models\Company::where('name', $member->company_name)->value('id');
         }
 
+        if ($roleSlug === 'senior_survey_men') {
+            app(\App\Services\Construction\CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($companyId ? (int) $companyId : null);
+        }
+
         $roleObj = null;
         if ($companyId) {
             $roleObj = \App\Models\ConstructionRole::where('company_id', $companyId)->where('slug', $roleSlug)->first();
@@ -545,12 +584,30 @@ class SuperAdminManageController extends Controller
             ]);
 
             $sysRole = Role::where('slug', $roleSlug)->first()
-                ?: Role::where('slug', 'admin')->first()
-                ?: Role::where('slug', 'project_admin')->first();
+                ?: ($roleSlug === 'senior_survey_men'
+                    ? Role::firstOrCreate(
+                        ['slug' => 'senior_survey_men'],
+                        [
+                            'name' => 'Senior Survey Men',
+                            'status' => 1,
+                            'is_default' => 1,
+                            'super_admin_id' => null,
+                            'created_by' => Auth::guard('superadmin')->id() ?? 1,
+                        ]
+                    )
+                    : (Role::where('slug', 'admin')->first() ?: Role::where('slug', 'project_admin')->first()));
             if ($sysRole) {
                 $member->update([
                     'roles' => [$sysRole->id],
                 ]);
+            }
+
+            \App\Services\Performance\ReferenceCatalogCache::forgetSystemRoles();
+            \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+            \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+
+            if ($companyId) {
+                app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileCompanyProjects((int) $companyId);
             }
         }
 

@@ -2,12 +2,17 @@
 
 namespace App\Services\Construction;
 
+use App\Models\ExecutionTask;
 use App\Models\Member;
 use App\Models\Notification;
+use App\Models\Project;
+use App\Models\Task;
 use App\Services\FirebaseNotificationService;
+use App\Services\Notifications\ProjectNotificationSettingService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -19,7 +24,8 @@ class TaskAssignmentNotificationService
     private array $dispatchedKeys = [];
 
     public function __construct(
-        private readonly FirebaseNotificationService $firebaseNotificationService
+        private readonly FirebaseNotificationService $firebaseNotificationService,
+        private readonly ?ProjectNotificationSettingService $projectSettingService = null,
     ) {
     }
 
@@ -56,6 +62,40 @@ class TaskAssignmentNotificationService
         $taskId = $taskContext['task_id'] ?? null;
         $executionTaskId = $taskContext['execution_task_id'] ?? null;
         $projectId = $taskContext['project_id'] ?? null;
+
+        $resolvedProjectId = $projectId ? (int) $projectId : null;
+        $resolvedCompanyId = isset($taskContext['company_id']) && $taskContext['company_id'] ? (int) $taskContext['company_id'] : null;
+
+        try {
+            if ($resolvedProjectId === null && $taskId && Schema::hasTable('tasks')) {
+                $taskProjectId = Task::query()->whereKey((int) $taskId)->value('project_id');
+                if ($taskProjectId) {
+                    $resolvedProjectId = (int) $taskProjectId;
+                }
+            }
+            if ($resolvedProjectId === null && $executionTaskId && Schema::hasTable('construction_execution_tasks')) {
+                $execProjectId = ExecutionTask::query()->whereKey((int) $executionTaskId)->value('project_id');
+                if ($execProjectId) {
+                    $resolvedProjectId = (int) $execProjectId;
+                }
+            }
+
+            if ($resolvedCompanyId === null && $resolvedProjectId !== null && Schema::hasTable('construction_projects')) {
+                $projCompanyId = Project::query()->whereKey($resolvedProjectId)->value('company_id');
+                if ($projCompanyId) {
+                    $resolvedCompanyId = (int) $projCompanyId;
+                }
+            }
+        } catch (\Throwable) {
+            // Preserve fail-open behavior when running without an initialized DB connection.
+        }
+
+        $settingService = $this->projectSettingService ?? app(ProjectNotificationSettingService::class);
+        if (! $settingService->isEnabledForProject($resolvedProjectId, 'task_assigned', $resolvedCompanyId)) {
+            return null;
+        }
+
+        $projectId = $projectId ?? $resolvedProjectId;
         $taskCode = trim((string) ($taskContext['task_code'] ?? ''));
         $taskTitle = trim((string) ($taskContext['task_title'] ?? '')) ?: ($taskCode !== '' ? $taskCode : 'Assigned Task');
         $projectName = trim((string) ($taskContext['project_name'] ?? ''));

@@ -676,7 +676,9 @@ function RegisterContent() {
 
     return (
         <>
-            <Head title="Create Account - TrackMySurvey" />
+            <Head title="Create Account - Track My Survey">
+                <meta head-key="robots" name="robots" content="noindex, nofollow" />
+            </Head>
             
             <div className={`min-h-screen flex items-center justify-center ${bgColor} relative overflow-hidden`}>
                 {/* Background Elements */}

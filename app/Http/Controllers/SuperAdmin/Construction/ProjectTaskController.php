@@ -382,6 +382,37 @@ class ProjectTaskController extends Controller implements HasMiddleware
                 $request,
                 $taskId
             ) {
+                $previousAssigneeIds = [];
+                if ($legacyTask) {
+                    $previousAssigneeIds = array_merge(
+                        $previousAssigneeIds,
+                        ExecutionTaskAssignee::query()
+                            ->where('execution_task_id', $legacyTask->id)
+                            ->where('status', 'active')
+                            ->where('member_id', '!=', $memberId)
+                            ->pluck('member_id')
+                            ->map(static fn ($id): int => (int) $id)
+                            ->all()
+                    );
+                }
+                if ($unifiedTask) {
+                    $previousAssigneeIds = array_merge(
+                        $previousAssigneeIds,
+                        TaskAssignment::query()
+                            ->where('task_id', $unifiedTask->id)
+                            ->whereNull('deleted_at')
+                            ->whereIn('status', [
+                                TaskAssignmentStatus::ACTIVE->value,
+                                TaskAssignmentStatus::PENDING_ACCEPTANCE->value,
+                            ])
+                            ->where('assigned_to', '!=', $memberId)
+                            ->pluck('assigned_to')
+                            ->map(static fn ($id): int => (int) $id)
+                            ->all()
+                    );
+                }
+                $previousAssigneeIds = array_values(array_unique(array_filter($previousAssigneeIds)));
+
                 $wasAlreadyActive = false;
                 if ($legacyTask) {
                     $wasAlreadyActive = ExecutionTaskAssignee::query()
@@ -575,6 +606,20 @@ class ProjectTaskController extends Controller implements HasMiddleware
                     );
                 } catch (\Throwable $e) {
                     report($e);
+                }
+
+                if ($previousAssigneeIds !== [] && ($unifiedTask || $legacyTask)) {
+                    try {
+                        app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
+                            ->notifyTaskReassigned(
+                                $unifiedTask ?? $legacyTask,
+                                $previousAssigneeIds,
+                                [$memberId],
+                                $actor
+                            );
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
                 }
 
                 if (! $wasAlreadyActive && ($assignee = Member::query()->find($memberId))) {

@@ -13,24 +13,11 @@ import { route } from "ziggy-js";
 import Sidebar from "./Sidebar";
 import EmulationBanner from "@/Components/EmulationBanner";
 import MemberNotificationBell from "@/Components/MemberNotificationBell";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props;
-    const auth = user.auth;
-    const authUser = auth?.user;
-    const guard = auth?.guard;
-    const isSuperAdmin = guard === 'superadmin' || authUser?.slug === 'super-admin' || authUser?.is_super_admin;
-    const userPermissions = auth?.permissions || auth?.construction_permissions || user.permissions || [];
-
-    const hasPerm = (itemPerms) => {
-        if (isSuperAdmin) return true;
-        if (!itemPerms || itemPerms.length === 0) return true;
-        return itemPerms.some((permSlug) => {
-            if (userPermissions.includes(permSlug)) return true;
-            const prefix = permSlug.split('.')[0];
-            return userPermissions.some((p) => typeof p === 'string' && (p === permSlug || p.startsWith(prefix + '.')));
-        });
-    };
+    const { auth, hasPerm } = resolvePermissionState(user, { variant: "member" });
 
     const quickPills = [
         {
@@ -235,10 +222,17 @@ export default function AuthenticatedLayout({ header, children }) {
                                                 onClick={(e) => e.stopPropagation()}
                                             >
                                                 <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-slate-800 dark:to-slate-800">
-                                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                                        {user?.auth?.user?.name || "Site Member"}
-                                                    </p>
-                                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                                                            {user?.auth?.user?.name || "Site Member"}
+                                                        </p>
+                                                        {(user?.active_role?.name || auth?.active_role?.name) ? (
+                                                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                                                {user?.active_role?.name || auth?.active_role?.name}
+                                                            </span>
+                                                        ) : null}
+                                                    </div>
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                                                         {user?.auth?.user?.email || user?.auth?.email || "member@cadmax.in"}
                                                     </p>
                                                 </div>
@@ -277,24 +271,41 @@ export default function AuthenticatedLayout({ header, children }) {
                             }
                         >
                             <div className="space-y-1 pb-4 pt-3 px-3">
-                                <ResponsiveNavLink href={route("member.dashboard")} active={route().current("member.dashboard") || route().current("member.construction.dashboard")}>
-                                    Project Dashboard
-                                </ResponsiveNavLink>
-                                <ResponsiveNavLink href={route("member.construction.projects.index")} active={route().current("member.construction.projects.*")}>
-                                    Assigned Projects
-                                </ResponsiveNavLink>
-                                <ResponsiveNavLink href={route("member.construction.execution.index")} active={route().current("member.construction.execution.*")}>
-                                    Site Execution
-                                </ResponsiveNavLink>
-                                <ResponsiveNavLink href={route("member.construction.vehicles.index")} active={route().current("member.construction.vehicles.*")}>
-                                    Vehicle Tracking
-                                </ResponsiveNavLink>
-                                <ResponsiveNavLink href={route("member.construction.equipment.index")} active={route().current("member.construction.equipment.*")}>
-                                    Equipment Allocation
-                                </ResponsiveNavLink>
-                                <ResponsiveNavLink href={route("member.construction.handover.index")} active={route().current("member.construction.handover.*")}>
-                                    Handover &amp; Closure
-                                </ResponsiveNavLink>
+                                {hasPerm(["dashboard.view"]) && (
+                                    <ResponsiveNavLink href={route("member.dashboard")} active={route().current("member.dashboard") || route().current("member.construction.dashboard")}>
+                                        Project Dashboard
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["project.manage", "project.view"]) && (
+                                    <ResponsiveNavLink href={route("member.construction.projects.index")} active={route().current("member.construction.projects.*")}>
+                                        Assigned Projects
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["execution_task.manage", "execution.task.view", "execution.manage", "execution.view", "dpr.manage", "dpr.view", "attendance.manage"]) && (
+                                    <ResponsiveNavLink href={route("member.construction.execution.index")} active={route().current("member.construction.execution.*")}>
+                                        Site Execution
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["vehicle_tracking.manage", "vehicle_tracking.view", "vehicle.manage", "vehicle.view"]) && (
+                                    <ResponsiveNavLink href={route("member.construction.vehicles.index")} active={route().current("member.construction.vehicles.*")}>
+                                        Vehicle Tracking
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["equipment_tracking.manage", "equipment_tracking.view", "equipment_allocation.manage", "equipment_allocation.view", "equipment_usage.manage", "equipment.manage", "equipment.view"]) && (
+                                    <ResponsiveNavLink href={route("member.construction.equipment.index")} active={route().current("member.construction.equipment.*")}>
+                                        Equipment Allocation
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["handover.manage", "handover.view", "project_closure.manage"]) && (
+                                    <ResponsiveNavLink href={route("member.construction.handover.index")} active={route().current("member.construction.handover.*")}>
+                                        Handover &amp; Closure
+                                    </ResponsiveNavLink>
+                                )}
+                                {hasPerm(["notification.manage", "notification.view"]) && (
+                                    <ResponsiveNavLink href={route("member.notifications.index")} active={route().current("member.notifications.*")}>
+                                        Notification Centre
+                                    </ResponsiveNavLink>
+                                )}
                                 <ResponsiveNavLink href={route("member.profile")} active={route().current("member.profile")}>
                                     My Profile
                                 </ResponsiveNavLink>

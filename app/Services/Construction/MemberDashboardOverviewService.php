@@ -543,7 +543,7 @@ class MemberDashboardOverviewService
     protected function shouldIncludeTeamAttendance(Member $member, array $context, array $projectIds): bool
     {
         $resolver = app(MemberRoleRedirectResolver::class);
-        $elevatedSlugs = ['super_admin', 'admin', 'project_admin', 'manager'];
+        $elevatedSlugs = ['super_admin', 'admin', 'project_admin', 'senior_survey_men', 'manager'];
 
         $activeRole = $context['active_role'] ?? null;
         if ($activeRole !== null) {

@@ -1,5 +1,10 @@
 import { router, useForm } from "@inertiajs/react";
 import {
+    AlertCircle,
+    CheckCircle2,
+    ClipboardList,
+    Clock3,
+    Compass,
     FileText,
     Pencil,
     RefreshCw,
@@ -342,36 +347,42 @@ export default function SurveyWorkspace({
                 <StatCard
                     label="Survey Plans"
                     value={stats.totalPlans}
+                    icon={ClipboardList}
                     color="emerald"
                 />
 
                 <StatCard
                     label="Planned"
                     value={stats.planned}
+                    icon={Compass}
                     color="sky"
                 />
 
                 <StatCard
                     label="In Progress"
                     value={stats.inProgress}
+                    icon={RefreshCw}
                     color="teal"
                 />
 
                 <StatCard
                     label="Pending Review"
                     value={stats.pendingReview}
+                    icon={Clock3}
                     color="amber"
                 />
 
                 <StatCard
                     label="Revision Asked"
                     value={stats.revisionRequested}
+                    icon={AlertCircle}
                     color="rose"
                 />
 
                 <StatCard
                     label="Approved"
                     value={stats.approved}
+                    icon={CheckCircle2}
                     color="emerald"
                 />
             </div>

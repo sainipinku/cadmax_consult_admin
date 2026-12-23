@@ -118,7 +118,7 @@ export default function SurveyChecklistManager({
     return (
         <section className="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
                     <CheckSquare2 size={19} />
                 </span>
 
@@ -181,7 +181,7 @@ export default function SurveyChecklistManager({
                                             </p>
                                         </div>
 
-                                        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
+                                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
                                             {completedCount}
                                             {" / "}
                                             {works.length}
@@ -218,7 +218,7 @@ export default function SurveyChecklistManager({
                                                                 aria-label={
                                                                     work.work_title
                                                                 }
-                                                                className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-blue-600 disabled:cursor-default disabled:opacity-100 dark:border-slate-600"
+                                                                className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-300 accent-emerald-600 disabled:cursor-default disabled:opacity-100 dark:border-slate-600"
                                                             />
 
                                                             <span
@@ -281,7 +281,7 @@ export default function SurveyChecklistManager({
                                                     disabled={
                                                         isSubmitting
                                                     }
-                                                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                                    className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                                                 />
 
                                                 <button
@@ -289,7 +289,7 @@ export default function SurveyChecklistManager({
                                                     disabled={
                                                         isSubmitting
                                                     }
-                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
                                                 >
                                                     {isSubmitting ? (
                                                         <LoaderCircle

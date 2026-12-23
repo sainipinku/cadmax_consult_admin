@@ -90,10 +90,13 @@ Route::prefix('super')->name('super.')->group(function () {
         // Central System & Project Audit Logs
         Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
 
-        // Notification System Rules, Geofencing, App Updates & Delivery Logs
-        Route::get('/notification-settings', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'index'])->name('notification_settings.index');
-        Route::put('/notification-settings/rules', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'updateRules'])->name('notification_settings.update_rules');
-        Route::post('/notification-settings/app-version', [App\Http\Controllers\SuperAdmin\NotificationSettingsController::class, 'broadcastAppUpdate'])->name('notification_settings.broadcast_app_update');
+        // SuperAdmin & Project Dynamic Notification Controls
+        Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
+            ->middleware('construction.permission:notification.view,notification.manage')
+            ->name('notifications.settings.index');
+        Route::put('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'update'])
+            ->middleware('construction.permission:notification.manage')
+            ->name('notifications.settings.update');
 
         // Resume Builder routes
         Route::get('/resumes', [SuperResumeController::class, 'index'])->name('resumes.index');
@@ -136,6 +139,7 @@ Route::prefix('super')->name('super.')->group(function () {
             Route::post('/store', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'store'])->name('store');
             Route::put('/update/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'update'])->name('update');
             Route::post('/assign-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'assignRole'])->name('assign_role');
+            Route::post('/remove-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'removeRole'])->name('remove_role');
             Route::post('/password/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updatePassword'])->name('password');
             Route::post('/update-status/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updateStatus'])->name('status');
             Route::delete('/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'destroy'])->name('destroy');
@@ -267,6 +271,12 @@ Route::prefix('admin')->middleware(['admin'])->group(function () {
     Route::redirect('/tasks/dashboard', '/admin/construction/dashboard')->name('admin.task.dashboard');
     Route::redirect('/tasks/tasklist', '/admin/construction/dashboard')->name('admin.task.tasklist');
     Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('admin.audit_logs.index');
+    Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
+        ->middleware('construction.permission:notification.view,notification.manage')
+        ->name('admin.notifications.settings.index');
+    Route::put('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'update'])
+        ->middleware('construction.permission:notification.manage')
+        ->name('admin.notifications.settings.update');
     Route::post('/vehicles/fuel-entries/{id}/verify', [App\Http\Controllers\Admin\Construction\VehiclesController::class, 'verifyFuelEntry'])->name('admin.vehicles.fuel-entries.verify.alias');
 
     Route::redirect('/members/dashboard', '/admin/construction/projects')->name('admin.members.dashboard');
@@ -398,6 +408,9 @@ Route::prefix('super/construction')
         Route::get('/projects/{project}', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'show'])
             ->middleware('construction.permission:project.manage,project.view')
             ->name('projects.show');
+        Route::put('/projects/{project}/notifications', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'updateNotifications'])
+            ->middleware('construction.permission:notification.manage,project.edit,project.manage')
+            ->name('projects.notifications.update');
 
         Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
         Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');
@@ -495,6 +508,9 @@ Route::prefix('super/construction')
         Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
             ->middleware('construction.permission:drawing_approval.assign_admin')
             ->name('projects.drawing-approvals.assign-admin');
+        Route::post('/projects/{project}/assign-senior-survey', [App\Http\Controllers\Construction\ProjectSeniorSurveyAssignmentController::class, 'store'])
+            ->middleware('construction.permission:project.manage,project_team.manage,project_team.create,project_team.edit')
+            ->name('projects.assign-senior-survey');
         Route::post('/projects/{project}/tasks-v2/{taskId}/review-survey', [App\Http\Controllers\SuperAdmin\Construction\ProjectTaskController::class, 'reviewSurvey'])
             ->middleware('construction.permission:execution_task.manage,survey_submission.review')
             ->name('projects.tasks-v2.review-survey');
@@ -751,6 +767,9 @@ Route::prefix('admin/construction')
         Route::patch('/projects/{project}/scope-of-work', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'updateScopeOfWork'])
             ->middleware('construction.permission:project.edit,project.manage')
             ->name('projects.scope-of-work.update');
+        Route::put('/projects/{project}/notifications', [App\Http\Controllers\SuperAdmin\Construction\ProjectController::class, 'updateNotifications'])
+            ->middleware('construction.permission:notification.manage,project.edit,project.manage')
+            ->name('projects.notifications.update');
 
         Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
         Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');
@@ -770,6 +789,9 @@ Route::prefix('admin/construction')
         Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
             ->middleware('construction.permission:drawing_approval.assign_admin')
             ->name('projects.drawing-approvals.assign-admin');
+        Route::post('/projects/{project}/assign-senior-survey', [App\Http\Controllers\Construction\ProjectSeniorSurveyAssignmentController::class, 'store'])
+            ->middleware('construction.permission:project.manage,project_team.manage,project_team.create,project_team.edit')
+            ->name('projects.assign-senior-survey');
         Route::put('/projects/{project}/tasks/{task}', [App\Http\Controllers\Admin\Construction\ProjectController::class, 'updateTask'])
             ->middleware('construction.permission:execution.edit,execution.task.update')
             ->scopeBindings()
@@ -1045,6 +1067,45 @@ Route::prefix('member')->middleware(['member'])->group(function () {
             Route::get('/projects/{project}', [App\Http\Controllers\Member\ConstructionController::class, 'showProject'])
                 ->middleware('construction.permission:dashboard.view,execution_task.manage,dpr.manage,attendance.manage,drafting.manage,project.view')
                 ->name('projects.show');
+            Route::post('/projects/{project}/tasks/{taskId}/status', [App\Http\Controllers\Member\ConstructionController::class, 'updateProjectTaskStatus'])
+                ->middleware('construction.permission:execution.task.update,execution_task.manage,execution.edit,execution.manage,survey.submit,survey.create,survey_plan.manage,drafting.manage')
+                ->name('projects.tasks.status');
+            Route::put('/projects/{project}/tasks/{taskId}', [App\Http\Controllers\Member\ConstructionController::class, 'updateProjectTask'])
+                ->middleware('construction.permission:execution.edit,execution.task.update,execution_task.manage,execution.manage')
+                ->name('projects.tasks.update');
+            Route::delete('/projects/{project}/tasks/{taskId}', [App\Http\Controllers\Member\ConstructionController::class, 'destroyProjectTask'])
+                ->middleware('construction.permission:execution.delete,execution.manage')
+                ->name('projects.tasks.destroy');
+            Route::post('/projects/{project}/tasks/{taskId}/transfer', [App\Http\Controllers\Member\ConstructionController::class, 'transferProjectTask'])
+                ->middleware('construction.permission:execution.edit,execution_task.manage,execution.manage')
+                ->name('projects.tasks.transfer');
+            Route::post('/projects/{project}/checklists', [App\Http\Controllers\Member\ConstructionController::class, 'storeChecklistItem'])
+                ->middleware('construction.permission:execution.create,execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit')
+                ->name('projects.checklists.store');
+            Route::put('/projects/{project}/checklists/{checklist}', [App\Http\Controllers\Member\ConstructionController::class, 'updateChecklistItem'])
+                ->middleware('construction.permission:execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit')
+                ->name('projects.checklists.update');
+            Route::patch('/projects/{project}/checklists/{checklist}/toggle', [App\Http\Controllers\Member\ConstructionController::class, 'toggleChecklistItem'])
+                ->middleware('construction.permission:execution.create,execution.edit,execution_task.manage,execution.task.update,execution.manage,survey_plan.manage,survey.create,survey.submit,drafting.manage')
+                ->name('projects.checklists.toggle');
+            Route::delete('/projects/{project}/checklists/{checklist}', [App\Http\Controllers\Member\ConstructionController::class, 'destroyChecklistItem'])
+                ->middleware('construction.permission:execution.delete,execution.edit,execution_task.manage,execution.manage')
+                ->name('projects.checklists.destroy');
+            Route::patch('/projects/{project}/scope-of-work', [App\Http\Controllers\Member\ConstructionController::class, 'updateScopeOfWork'])
+                ->middleware('construction.permission:project.edit,project.manage')
+                ->name('projects.scope-of-work.update');
+            Route::post('/projects/{project}/tasks-v2/submit-draft', [App\Http\Controllers\Member\ConstructionController::class, 'submitProjectDraftDrawing'])
+                ->middleware('construction.permission:drafting.manage,document.manage,execution_task.manage,execution.manage')
+                ->name('projects.tasks-v2.submit-draft');
+            Route::post('/projects/{project}/tasks-v2/{taskId}/review-survey', [App\Http\Controllers\Member\ConstructionController::class, 'reviewProjectSurvey'])
+                ->middleware('construction.permission:drafting.manage,survey_submission.review,execution_task.manage,execution.manage')
+                ->name('projects.tasks-v2.review-survey');
+            Route::post('/projects/{project}/drafting-jobs/{draftingJob}/review', [App\Http\Controllers\Member\ConstructionController::class, 'reviewProjectDraftingJob'])
+                ->middleware('construction.permission:drawing_approval.manage,drawing_approval.approve,execution_task.manage,execution.manage')
+                ->name('projects.drafting-jobs.review');
+            Route::post('/projects/{project}/drawing-approvals/assign-admin', [App\Http\Controllers\Construction\DrawingApprovalAssignmentController::class, 'store'])
+                ->middleware('construction.permission:drawing_approval.assign_admin,drawing_approval.manage')
+                ->name('projects.drawing-approvals.assign-admin');
 
             Route::post('/projects/{project}/workflow/submit-survey', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'submitSurvey'])->name('projects.workflow.submit-survey');
             Route::post('/projects/{project}/workflow/accept-drafting', [App\Http\Controllers\Construction\ProjectWorkflowController::class, 'acceptDrafting'])->name('projects.workflow.accept-drafting');
@@ -1129,6 +1190,7 @@ Route::prefix('member')->middleware(['member'])->group(function () {
 /** MEMBER ROUTES END HERE **/
 
 /** PUBLIC ROUTES START HERE **/
+Route::get('/sitemap.xml', [App\Http\Controllers\SitemapController::class, 'index'])->name('sitemap');
 Route::get('/', [HomeController::class, 'authShowPage'])->name('home');
 Route::get('/homepage', [HomeController::class, 'showHomepage'])->name('homepage');
 Route::get('/jobs', [HomeController::class, 'jobs'])->name('jobs.index');
@@ -1140,6 +1202,16 @@ Route::get('/privacy', [HomeController::class, 'privacyPolicy'])->name('privacy'
 Route::get('/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('privacy.policy');
 Route::get('/terms', [HomeController::class, 'termsAndConditions'])->name('terms');
 Route::get('/terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('terms.conditions');
+
+// Hindi (hi) public routes
+Route::redirect('/hi', '/hi/homepage', 301)->name('hi.home');
+Route::get('/hi/homepage', [HomeController::class, 'showHomepage'])->name('hi.homepage');
+Route::get('/hi/jobs', [HomeController::class, 'jobs'])->name('hi.jobs.index');
+Route::get('/hi/companies', [HomeController::class, 'companies'])->name('hi.companies.index');
+Route::get('/hi/about', [HomeController::class, 'about'])->name('hi.about');
+Route::get('/hi/contact', [HomeController::class, 'contact'])->name('hi.contact.show');
+Route::get('/hi/privacy-policy', [HomeController::class, 'privacyPolicy'])->name('hi.privacy.policy');
+Route::get('/hi/terms-and-conditions', [HomeController::class, 'termsAndConditions'])->name('hi.terms.conditions');
 Route::get('/register', function() {
     return Inertia::render('Register');
 })->name('register');

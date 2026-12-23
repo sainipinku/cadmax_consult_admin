@@ -12,6 +12,15 @@ class StoreVehicleRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('vehicle_number') && is_string($this->input('vehicle_number'))) {
+            $this->merge([
+                'vehicle_number' => trim($this->input('vehicle_number')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
         $vehicleUuid = $this->route('uuid');

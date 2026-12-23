@@ -113,7 +113,7 @@ class ReferenceCatalogCache
             $otherIds = [];
 
             $superSlugs = ['super_admin', 'superadmin'];
-            $adminOnlySlugs = ['admin', 'project_admin', 'project-admin'];
+            $adminOnlySlugs = ['admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men'];
             $allAdminSlugs = array_merge($superSlugs, $adminOnlySlugs);
 
             try {

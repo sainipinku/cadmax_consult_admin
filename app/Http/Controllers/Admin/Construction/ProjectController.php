@@ -11,6 +11,7 @@ use App\Models\ProjectTeamMember;
 use App\Models\Member;
 use App\Models\TaskChecklist;
 use App\Services\Construction\ConstructionActivityService;
+use App\Services\Construction\ProjectIndexSummaryService;
 use App\Services\Construction\SurveyDataService;
 use App\Services\Construction\TaskManagementService;
 use App\Services\Construction\TaskMirrorSyncService;
@@ -27,7 +28,7 @@ class ProjectController extends Controller
 {
     use HandlesConstructionProjectCreation, ResolvesConstructionActor;
 
-    public function index(): Response
+    public function index(ProjectIndexSummaryService $projectIndexSummary): Response
     {
         /** @var Member|null $actor */
         $actor = $this->constructionActor();
@@ -35,10 +36,7 @@ class ProjectController extends Controller
         $meta = $this->resolveProjectCreateMeta($actor);
 
         return Inertia::render('Admin/Construction/Projects/Index', array_merge([
-            'projects' => Project::with(['company', 'client', 'latestBudget'])
-                ->whereIn('id', $projectIds)
-                ->latest()
-                ->get(),
+            'projects' => $projectIndexSummary->getProjectsWithWorkflowCounts($projectIds),
         ], $meta));
     }
 
@@ -121,15 +119,31 @@ class ProjectController extends Controller
 
         $companyDraftsmen = $this->resolveCompanyDraftsmen($project);
         $cadApprovalAssignment = app(\App\Services\Construction\CadApprovalAssignmentService::class);
+        $seniorSurveyAssignment = app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class);
         $cadActor = $this->constructionActor();
+        $seniorSurveyAssignment->enrichProjectsCollection(new \Illuminate\Database\Eloquent\Collection([$project]), $cadActor);
+
+        $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
+        $isRestrictedMemberActor = $activeRoleSlug !== ''
+            && !in_array($activeRoleSlug, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin', 'senior_survey_men'], true);
+
+        $activityQuery = ConstructionActivityLog::with('actor')
+            ->where('project_id', $project->id);
+        if ($isRestrictedMemberActor && $actor) {
+            $activityQuery
+                ->where('actor_id', $actor->getKey())
+                ->whereIn('actor_type', array_values(array_unique([$actor->getMorphClass(), Member::class])));
+        }
 
         return Inertia::render('Admin/Construction/Projects/Show', [
             'project' => $project,
             'companyDraftsmen' => $companyDraftsmen,
             'companyApprovalAdmins' => $cadApprovalAssignment->getCompanyAdminApprovers($project),
             'canAssignApprovalAdmin' => $cadApprovalAssignment->canManageApprovalAssignment($cadActor, $project),
-            'activityLog' => ConstructionActivityLog::with('actor')
-                ->where('project_id', $project->id)
+            'companySeniorSurveyMen' => $project->company_senior_survey_men ?? [],
+            'assignedSeniorSurveyMan' => $project->assigned_senior_survey_man ?? null,
+            'canAssignSeniorSurveyMan' => (bool) ($project->can_assign_senior_survey ?? false),
+            'activityLog' => $activityQuery
                 ->latest('created_at')
                 ->take(15)
                 ->get(),

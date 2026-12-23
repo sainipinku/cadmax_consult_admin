@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useForm, router } from "@inertiajs/react";
+import { useForm, router, usePage } from "@inertiajs/react";
 import { toast } from "react-hot-toast";
 import gsap from "gsap";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
+import { resolveActiveRoleSlug } from "@/lib/constructionPermissions";
 import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
 
 const prefersReducedMotion = () =>
@@ -179,10 +180,15 @@ export default function DynamicChecklistManager({
     limitGroups = null,
     headerExtra = null,
 }) {
+    const pageProps = usePage()?.props;
+    const activeRoleSlug = namespace === "member" ? resolveActiveRoleSlug(pageProps) : "";
+    const roleQuery = activeRoleSlug ? { role: activeRoleSlug } : {};
     const routePrefix =
         namespace === "admin"
             ? "admin.construction.projects"
-            : "super.construction.projects";
+            : namespace === "member"
+              ? "member.construction.projects"
+              : "super.construction.projects";
 
     const [groupingMode, setGroupingMode] = useState("group");
     const [activeGroup, setActiveGroup] = useState(initialActiveGroup || null);
@@ -390,7 +396,7 @@ export default function DynamicChecklistManager({
             return;
         }
 
-        router.post(route(`${routePrefix}.checklists.store`, project.id), createForm.data, {
+        router.post(route(`${routePrefix}.checklists.store`, { project: project.id, ...roleQuery }), createForm.data, {
             preserveScroll: true,
             forceFormData: true,
             onSuccess: (page) => {
@@ -417,7 +423,7 @@ export default function DynamicChecklistManager({
         if (!editing?.item?.id) return;
 
         router.post(
-            route(`${routePrefix}.checklists.update`, [project.id, editing.item.id]),
+            route(`${routePrefix}.checklists.update`, { project: project.id, checklist: editing.item.id, ...roleQuery }),
             {
                 _method: "PUT",
                 ...editForm.data,
@@ -844,7 +850,7 @@ export default function DynamicChecklistManager({
         if (!canManage) return;
         animateCheckboxPop(checkboxEl);
         router.patch(
-            route(`${routePrefix}.checklists.toggle`, [project.id, item.id]),
+            route(`${routePrefix}.checklists.toggle`, { project: project.id, checklist: item.id, ...roleQuery }),
             {},
             {
                 preserveScroll: true,
@@ -860,7 +866,7 @@ export default function DynamicChecklistManager({
     const runDelete = (group, item) => {
         if (!canManage) return;
         if (!confirm("Are you sure you want to delete this checklist item?")) return;
-        router.delete(route(`${routePrefix}.checklists.destroy`, [project.id, item.id]), {
+        router.delete(route(`${routePrefix}.checklists.destroy`, { project: project.id, checklist: item.id, ...roleQuery }), {
             preserveScroll: true,
             onSuccess: (page) => {
                 if (page?.props?.flash?.error) {

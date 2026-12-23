@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 @tailwind base;@tailwind components;@tailwind utilities;/* Here is ex. of trial for checking the git command */
 /* ---break--- */
 @layer base{:root{--background:0 0% 100%;--foreground:224 71.4% 4.1%;--card:0 0% 100%;--card-foreground:224 71.4% 4.1%;--popover:0 0% 100%;--popover-foreground:224 71.4% 4.1%;--primary:220.9 39.3% 11%;--primary-foreground:210 20% 98%;--secondary:220 14.3% 95.9%;--secondary-foreground:220.9 39.3% 11%;--muted:220 14.3% 95.9%;--muted-foreground:220 8.9% 46.1%;--accent:220 14.3% 95.9%;--accent-foreground:220.9 39.3% 11%;--destructive:0 84.2% 60.2%;--destructive-foreground:210 20% 98%;--border:220 13% 91%;--input:220 13% 91%;--ring:224 71.4% 4.1%;--chart-1:12 76% 61%;--chart-2:173 58% 39%;--chart-3:197 37% 24%;--chart-4:43 74% 66%;--chart-5:27 87% 67%;--radius:0.5rem}
@@ -6,7 +5,7 @@
 }
 /* ---break--- */
 @layer base{*{@apply border-border;}
-body{@apply bg-background text-foreground;font-family:"Inter",sans-serif;}
+body{@apply bg-background text-foreground;font-family:"Inter","Noto Sans Devanagari",sans-serif;}
 }
 
 /* Brand Color Utilities */
@@ -582,10 +581,211 @@ table tr td{@apply border-b-[1px] border-b-[#00000014] dark:border-b-emerald-800
     animation: cad-action-blink-border 1.15s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   Public / Guest Motion Primitives & Geo-Survey Pro Choreography Utilities
+   ========================================================================== */
+
+:root {
+    --scroll-circle-accent: #50B000;
+}
+
+html.lenis,
+html.lenis body {
+    height: auto;
+}
+
+.lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+    overflow: clip;
+}
+
+@keyframes geoFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes geoFadeIn {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes srScrollDrop {
+    0% {
+        transform: translateY(-100%);
+    }
+    55%,
+    100% {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes funnelBorderFlow {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
+}
+
+.animate-fadeUp {
+    animation: geoFadeUp 0.8s ease-out both;
+}
+
+.animate-fadeIn {
+    animation: geoFadeIn 0.55s ease-out both;
+}
+
+.sr-scroll-line-inner {
+    animation: srScrollDrop 2.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+.animated-funnel-border {
+    background: linear-gradient(120deg, #50B000, #10B981, #80D000, #0D9488, #50B000);
+    background-size: 260% 260%;
+    animation: funnelBorderFlow 6s ease infinite;
+}
+
+/* Dual-span vertical text roll on CTA buttons */
+.sr-roll-wrap {
+    position: relative;
+    display: inline-flex;
+    flex-direction: column;
+    overflow: hidden;
+    height: 1.35em;
+    line-height: 1.35em;
+}
+
+.sr-roll-wrap > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 1.35em;
+    flex-shrink: 0;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .sr-roll-wrap > span:first-child,
+.sr-magnetic-btn:hover .sr-roll-wrap > span:first-child {
+    transform: translateY(-100%);
+}
+
+.group:hover .sr-roll-wrap > span:last-child,
+.sr-magnetic-btn:hover .sr-roll-wrap > span:last-child {
+    transform: translateY(-100%);
+}
+
+/* Diagonal hover light sheen sweep */
+.sr-cta-sheen {
+    position: relative;
+    overflow: hidden;
+}
+
+.sr-cta-sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        115deg,
+        transparent 25%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 75%
+    );
+    transform: translateX(-130%) skewX(-18deg);
+    transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.sr-cta-sheen:hover::after {
+    transform: translateX(130%) skewX(-18deg);
+}
+
+/* Bottom-to-top hover fill on spec / stat rows */
+.sr-spec-row {
+    position: relative;
+    overflow: hidden;
+}
+
+.sr-spec-wipe {
+    position: absolute;
+    inset: 0;
+    transform-origin: bottom center;
+    transform: scaleY(0);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.sr-spec-row:hover .sr-spec-wipe {
+    transform: scaleY(1);
+}
+
+/* Hollow giant outline step numbers */
+.sr-outline-num {
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(80, 176, 0, 0.22);
+    user-select: none;
+    pointer-events: none;
+}
+
+.dark .sr-outline-num {
+    -webkit-text-stroke: 1.5px rgba(128, 208, 0, 0.18);
+}
+
+/* Technical dotted leader between metric label & value */
+.sr-dotted-leader {
+    flex: 1;
+    height: 1px;
+    margin: 0 0.65rem;
+    background-image: radial-gradient(circle, currentColor 1px, transparent 1.25px);
+    background-size: 6px 2px;
+    background-repeat: repeat-x;
+    opacity: 0.28;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cad-action-blink-border {
         animation: none;
         border-color: #f43f5e !important;
         box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.28);
+    }
+
+    .animate-fadeUp,
+    .animate-fadeIn,
+    .sr-scroll-line-inner,
+    .animated-funnel-border {
+        animation: none !important;
+    }
+
+    .sr-roll-wrap > span,
+    .sr-cta-sheen::after,
+    .sr-spec-wipe {
+        transition: none !important;
+    }
+
+    .group:hover .sr-roll-wrap > span,
+    .sr-magnetic-btn:hover .sr-roll-wrap > span {
+        transform: none !important;
     }
 }

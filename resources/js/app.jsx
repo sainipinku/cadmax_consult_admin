@@ -18,7 +18,8 @@ router.on('start', resetBodyScroll);
 router.on('navigate', resetBodyScroll);
 router.on('finish', resetBodyScroll);
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const rawEnvAppName = import.meta.env.VITE_APP_NAME;
+const appName = !rawEnvAppName || rawEnvAppName === 'Laravel' ? 'Track My Survey' : rawEnvAppName;
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
@@ -36,7 +37,10 @@ if ('serviceWorker' in navigator) {
 }
 
 createInertiaApp({
-    title: (title) => `${title} - ${appName}`,
+    title: (title) => {
+        if (!title) return appName;
+        return /track\s*my\s*survey/i.test(title) ? title : `${title} | ${appName}`;
+    },
     resolve: (name) =>
         resolvePageComponent(
             `./Pages/${name}.jsx`,

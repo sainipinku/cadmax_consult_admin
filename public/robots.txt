@@ -1,2 +1,85 @@
+# Track My Survey — robots.txt
+# Allows public search & AI search/user-fetch bots on public pages; blocks private, auth, admin, and API routes.
+
 User-agent: *
-Disallow:
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /super
+Disallow: /admin
+Disallow: /member
+Disallow: /calling-team
+Disallow: /api
+Disallow: /docs/api
+Disallow: /sanctum
+Disallow: /login
+Disallow: /register
+Disallow: /surveyor/login
+Disallow: /driver/login
+Disallow: /draftman/login
+Disallow: /verify
+Disallow: /member-verify
+Disallow: /forget-password
+Disallow: /forgot-password
+Disallow: /super-forget-password
+Disallow: /reset-password
+Disallow: /super-reset-password
+Disallow: /check-email
+Disallow: /super-check-email
+Disallow: /verify-email
+Disallow: /confirm-password
+Disallow: /email
+Disallow: /emulate
+Disallow: /signed
+Disallow: /survey
+Disallow: /profile
+Disallow: /migrate
+Disallow: /seed
+Disallow: /clear
+Disallow: /up
+Disallow: /jobs?*
+
+# Search & AI Search / User-Triggered Fetchers (RFC 9309 repeats Disallow rules per named group)
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+Content-Signal: search=yes, ai-input=yes
+Allow: /
+Disallow: /super
+Disallow: /admin
+Disallow: /member
+Disallow: /calling-team
+Disallow: /api
+Disallow: /docs/api
+Disallow: /sanctum
+Disallow: /login
+Disallow: /register
+Disallow: /surveyor/login
+Disallow: /driver/login
+Disallow: /draftman/login
+Disallow: /verify
+Disallow: /member-verify
+Disallow: /forget-password
+Disallow: /forgot-password
+Disallow: /super-forget-password
+Disallow: /reset-password
+Disallow: /super-reset-password
+Disallow: /check-email
+Disallow: /super-check-email
+Disallow: /verify-email
+Disallow: /confirm-password
+Disallow: /email
+Disallow: /emulate
+Disallow: /signed
+Disallow: /survey
+Disallow: /profile
+Disallow: /migrate
+Disallow: /seed
+Disallow: /clear
+Disallow: /up
+Disallow: /jobs?*
+
+Sitemap: https://trackmysurvey.com/sitemap.xml

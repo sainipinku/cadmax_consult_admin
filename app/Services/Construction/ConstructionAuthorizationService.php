@@ -405,7 +405,22 @@ class ConstructionAuthorizationService
         }
 
         if (empty($allRoleIds)) {
-            if ($actor instanceof Member && ($actor->slug === 'admin' || $actor->slug === 'super-admin' || $actor->isAdmin())) {
+            if ($actor instanceof Member && $actor->hasRole('senior_survey_men')) {
+                $seniorRole = null;
+                if ($companyId) {
+                    $seniorRole = ConstructionRole::where('company_id', $companyId)
+                        ->where('slug', 'senior_survey_men')
+                        ->first();
+                }
+                if (!$seniorRole) {
+                    $seniorRole = ConstructionRole::whereNull('company_id')
+                        ->where('slug', 'senior_survey_men')
+                        ->first();
+                }
+                if ($seniorRole) {
+                    $allRoleIds = [$seniorRole->id];
+                }
+            } elseif ($actor instanceof Member && ($actor->slug === 'admin' || $actor->slug === 'super-admin' || $actor->isAdmin())) {
                 $adminRole = null;
                 if ($companyId) {
                     $adminRole = ConstructionRole::where('company_id', $companyId)
@@ -562,6 +577,11 @@ class ConstructionAuthorizationService
         ];
 
         $matchesManage = static function (string $perm) use ($userPerms, $manageableSuffixes): bool {
+            // Creating a new project requires explicit project.create; project.manage must not grant it
+            // so senior_survey_men can manage projects without being able to create new projects.
+            if ($perm === 'project.create') {
+                return false;
+            }
             $dotPos = strpos($perm, '.');
             if ($dotPos === false) {
                 return false;
@@ -668,7 +688,7 @@ class ConstructionAuthorizationService
      */
     public function getProjects(Member $member): Collection
     {
-        if ((int) $member->id === 1 || (string) $member->id === '1' || (isset($member->is_project_owner) && (int) $member->is_project_owner === 1)) {
+        if (isset($member->is_project_owner) && (int) $member->is_project_owner === 1) {
             return Project::latest()->get();
         }
 
@@ -682,6 +702,33 @@ class ConstructionAuthorizationService
 
         if ($member->isAdmin()) {
             if ($companyId) {
+                $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
+                $isSeniorSurveyActor = in_array($activeRoleSlug, ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'], true)
+                    || (
+                        $member->hasRole('senior_survey_men')
+                        && !$member->hasRole('admin')
+                        && !$member->hasRole('project_admin')
+                        && !$member->hasRole('super_admin')
+                    );
+
+                if ($isSeniorSurveyActor) {
+                    $seniorSvc = app(ProjectSeniorSurveyAssignmentService::class);
+                    $seniorSvc->reconcileCompanyProjects((int) $companyId);
+                    $candidates = $seniorSvc->getCompanySeniorSurveyMen((int) $companyId);
+
+                    if (count($candidates) >= 2) {
+                        $assignedIds = $this->resolveAssignedProjectIdsForMember((int) $member->getKey());
+                        if ($assignedIds === []) {
+                            return new Collection();
+                        }
+
+                        return Project::where('company_id', $companyId)
+                            ->whereIn('id', $assignedIds)
+                            ->latest()
+                            ->get();
+                    }
+                }
+
                 return Project::where('company_id', $companyId)->latest()->get();
             }
             return Project::all();

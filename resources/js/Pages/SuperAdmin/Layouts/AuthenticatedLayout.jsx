@@ -19,6 +19,7 @@ import NewProjectModal, {
     useNewProjectModalTrigger,
 } from "@/Pages/Construction/Components/NewProjectModal";
 import { route } from "ziggy-js";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 
 import {
     DropdownMenu,
@@ -35,54 +36,18 @@ function isValidationError(error) {
 
 export default function AuthenticatedLayout({ header, children }) {
     const user = usePage().props;
-    const authUser = user.auth?.user;
-    const guard = user.auth?.guard;
-    const activeRole = user.auth?.active_role;
-    const activeRoleSlug = String(activeRole?.slug || activeRole || "").toLowerCase();
-    const isProjectAdmin = activeRoleSlug === "project_admin";
-    const isImpersonating = Boolean(user.is_impersonating || user.auth?.is_impersonating);
-
-    const isRestrictedRole = Boolean(
-        activeRoleSlug &&
-        !['super_admin', 'superadmin', 'crm_super_admin', 'admin', 'project_admin'].includes(activeRoleSlug)
-    );
-
-    const isProjectOwner = !isImpersonating && !isRestrictedRole && !isProjectAdmin && Boolean(
-        authUser?.is_project_owner == 1 ||
-        authUser?.is_project_owner === true ||
-        authUser?.id == 1 ||
-        authUser?.id === '1' ||
-        (!authUser?.company_id && guard === "superadmin")
-    );
-
-    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !isProjectAdmin && (
-        isProjectOwner ||
-        guard === "superadmin" ||
-        (Array.isArray(authUser?.roles) && (authUser.roles.includes("super_admin") || authUser.roles.includes("superadmin")))
-    );
-
-    const isAdminUser =
-        isSuperAdmin ||
-        Boolean(authUser?.is_admin) ||
-        authUser?.slug === "admin" ||
-        (Array.isArray(authUser?.assigned_roles) && (authUser.assigned_roles.includes("admin") || authUser.assigned_roles.includes("project_admin"))) ||
-        (Array.isArray(authUser?.roles) && (authUser.roles.includes("admin") || authUser.roles.includes("project_admin") || authUser.roles.includes(9) || authUser.roles.includes("9") || authUser.roles.includes(3) || authUser.roles.includes("3")));
+    const {
+        user: authUser,
+        guard,
+        isProjectAdmin,
+        isImpersonating,
+        isProjectOwner,
+        isSuperAdmin,
+        isAdminUser,
+        hasPerm,
+    } = resolvePermissionState(user, { excludeProjectAdminBypass: true });
 
     const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
-
-    const userPermissions = user.auth?.permissions || user.auth?.construction_permissions || user.permissions || [];
-
-    const hasPerm = (itemPerms) => {
-        if (isProjectOwner || isSuperAdmin) return true;
-        if (!itemPerms || itemPerms.length === 0) return true;
-        if (!Array.isArray(userPermissions) || userPermissions.length === 0) return false;
-        const perms = Array.isArray(itemPerms) ? itemPerms : [itemPerms];
-        return perms.some((permSlug) => {
-            if (userPermissions.includes(permSlug) || userPermissions.includes('*')) return true;
-            const prefix = permSlug.split('.')[0];
-            return userPermissions.includes(prefix + '.*');
-        });
-    };
 
     const quickPills = [
         {
@@ -512,25 +477,56 @@ export default function AuthenticatedLayout({ header, children }) {
                                                                                 : x
                                                                         )
                                                                     );
-                                                                    window.location.href = withSuperPrefix(
-                                                                        "/super/job-requests"
-                                                                    );
+                                                                    const projectId = n?.project_id || n?.data?.project_id;
+                                                                    if (projectId) {
+                                                                        window.location.href = withSuperPrefix(
+                                                                            `/super/construction/projects/${projectId}`
+                                                                        );
+                                                                    } else if (n?.category) {
+                                                                        window.location.href = withSuperPrefix(
+                                                                            "/super/construction/dashboard"
+                                                                        );
+                                                                    } else {
+                                                                        window.location.href = withSuperPrefix(
+                                                                            "/super/job-requests"
+                                                                        );
+                                                                    }
                                                                 }}
                                                             >
                                                                 <div className="w-full flex items-start justify-between gap-2">
-                                                                    <div
-                                                                        className={
-                                                                            "text-sm " +
-                                                                            (n.status === "unread" &&
-                                                                                !n.viewed_at
-                                                                                ? "font-semibold"
-                                                                                : "font-normal")
-                                                                        }
-                                                                    >
-                                                                        {notificationText(n)}
+                                                                    <div className="min-w-0 flex-1">
+                                                                        <div className="flex flex-wrap items-center gap-1.5">
+                                                                            <span
+                                                                                className={
+                                                                                    "text-sm " +
+                                                                                    (n.status === "unread" &&
+                                                                                        !n.viewed_at
+                                                                                        ? "font-semibold"
+                                                                                        : "font-normal")
+                                                                                }
+                                                                            >
+                                                                                {notificationText(n)}
+                                                                            </span>
+                                                                            {n?.priority === "critical" && (
+                                                                                <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                                                                    Critical
+                                                                                </span>
+                                                                            )}
+                                                                            {n?.priority === "important" && (
+                                                                                <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                                                                    Important
+                                                                                </span>
+                                                                            )}
+                                                                        </div>
+                                                                        {n?.data?.message &&
+                                                                            n.data.message !== notificationText(n) && (
+                                                                                <p className="mt-0.5 text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                                                                                    {n.data.message}
+                                                                                </p>
+                                                                            )}
                                                                     </div>
                                                                     {n.status === "unread" && !n.viewed_at && (
-                                                                        <span className="mt-[6px] w-2 h-2 rounded-full bg-emerald-600" />
+                                                                        <span className="mt-[6px] w-2 h-2 shrink-0 rounded-full bg-emerald-600" />
                                                                     )}
                                                                 </div>
                                                                 <div className="text-xs text-gray-500">
@@ -660,27 +656,41 @@ export default function AuthenticatedLayout({ header, children }) {
                             {/* Mobile menu */}
                             <div className="hidden sm:hidden border-t border-gray-200 dark:border-gray-700">
                                 <div className="space-y-1 pb-4 pt-3 px-3">
-                                    <ResponsiveNavLink href={route("super.dashboard")} active={route().current("super.dashboard") || route().current("super.construction.dashboard")}>
-                                        Control Tower
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.clients.index")} active={route().current("super.construction.clients.*")}>
-                                        Client Registration
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.projects.index")} active={route().current("super.construction.projects.*")}>
-                                        Projects & Budget
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.vehicles.index")} active={route().current("super.construction.vehicles.*")}>
-                                        Vehicle Tracking
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.equipment.index")} active={route().current("super.construction.equipment.*")}>
-                                        Equipment Tracking
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.billing.index")} active={route().current("super.construction.billing.*")}>
-                                        Accounts & Billing
-                                    </ResponsiveNavLink>
-                                    <ResponsiveNavLink href={route("super.construction.handover.index")} active={route().current("super.construction.handover.*")}>
-                                        Handover & Closure
-                                    </ResponsiveNavLink>
+                                    {hasPerm(["dashboard.view"]) && (
+                                        <ResponsiveNavLink href={route("super.dashboard")} active={route().current("super.dashboard") || route().current("super.construction.dashboard")}>
+                                            Control Tower
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["client.manage", "client.view"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.clients.index")} active={route().current("super.construction.clients.*")}>
+                                            Client Registration
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["project.manage", "project.view"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.projects.index")} active={route().current("super.construction.projects.*")}>
+                                            Projects & Budget
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.manage", "vehicle.view", "vehicle_tracking.view"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.vehicles.index")} active={route().current("super.construction.vehicles.*")}>
+                                            Vehicle Tracking
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["equipment_tracking.manage", "equipment_tracking.view", "equipment.manage", "equipment_allocation.manage", "equipment_usage.manage", "equipment.view"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.equipment.index")} active={route().current("super.construction.equipment.*")}>
+                                            Equipment Tracking
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["billing.manage", "billing.view", "billing_invoice.manage", "billing_payment.manage"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.billing.index")} active={route().current("super.construction.billing.*")}>
+                                            Accounts & Billing
+                                        </ResponsiveNavLink>
+                                    )}
+                                    {hasPerm(["handover.manage", "project_closure.manage", "handover.view"]) && (
+                                        <ResponsiveNavLink href={route("super.construction.handover.index")} active={route().current("super.construction.handover.*")}>
+                                            Handover & Closure
+                                        </ResponsiveNavLink>
+                                    )}
                                 </div>
                             </div>
                         </div>

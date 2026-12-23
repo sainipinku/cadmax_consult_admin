@@ -112,7 +112,8 @@ class CadApprovalAdminAssignmentUnitTest extends TestCase
         $this->assertStringContainsString('cad-action-blink-border', $superDashboard);
         $this->assertStringContainsString('pending_assigned_cad_approvals', $superDashboard);
 
-        $this->assertStringContainsString('cad-action-blink-border', $adminProjects);
+        $this->assertStringContainsString('@/Pages/SuperAdmin/Construction/Projects/Index', $adminProjects);
+        $this->assertStringContainsString('variant="admin"', $adminProjects);
         $this->assertStringContainsString('cad-action-blink-border', $superProjects);
 
         $this->assertStringContainsString('@keyframes cad-action-blink-border', $appCss);

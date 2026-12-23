@@ -1,9 +1,17 @@
-import { useForm } from "@inertiajs/react";
+import { Link, useForm } from "@inertiajs/react";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
 import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
+import {
+    FaTasks,
+    FaCalendarCheck,
+    FaFileAlt,
+    FaClock,
+    FaProjectDiagram,
+    FaTachometerAlt,
+} from "react-icons/fa";
 
 export default function ExecutionIndex({ projects, tasks, latestAttendance, latestReports, openAttendance }) {
     const documentRouteBase = "member.construction.documents";
@@ -57,11 +65,38 @@ export default function ExecutionIndex({ projects, tasks, latestAttendance, late
             description="Update attendance, task progress, and daily progress directly from the member construction panel."
             variant="member"
         >
+            <div className="mb-2 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                    <h2 className="text-[22px] font-bold text-slate-900 dark:text-white tracking-tight">
+                        Execution Control
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Manage attendance check-ins, assigned task progress, and daily progress reports.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                        href={route("member.construction.projects.index")}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                        <FaProjectDiagram size={13} className="text-emerald-600 dark:text-emerald-400" />
+                        Assigned Projects
+                    </Link>
+                    <Link
+                        href={route("member.dashboard")}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500"
+                    >
+                        <FaTachometerAlt size={13} />
+                        Project Dashboard
+                    </Link>
+                </div>
+            </div>
+
             <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Assigned Tasks" value={tasks.length} />
-                <StatCard label="Attendance Records" value={latestAttendance.length} />
-                <StatCard label="DPR Records" value={latestReports.length} />
-                <StatCard label="Open Attendance" value={openAttendance ? 1 : 0} />
+                <StatCard label="Assigned Tasks" value={tasks.length} hint="Active site assignments" icon={FaTasks} color="teal" />
+                <StatCard label="Attendance Records" value={latestAttendance.length} hint="Logged check-ins" icon={FaCalendarCheck} color="emerald" />
+                <StatCard label="DPR Records" value={latestReports.length} hint="Daily progress entries" icon={FaFileAlt} color="sky" />
+                <StatCard label="Open Attendance" value={openAttendance ? 1 : 0} hint="Active shift status" icon={FaClock} color="amber" />
             </div>
 
             <div className="grid gap-6 xl:grid-cols-2">
@@ -340,7 +375,7 @@ function PrimaryButton({ children, disabled = false }) {
         <button
             type="submit"
             disabled={disabled}
-            className="rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500 disabled:cursor-not-allowed disabled:opacity-60"
         >
             {children}
         </button>

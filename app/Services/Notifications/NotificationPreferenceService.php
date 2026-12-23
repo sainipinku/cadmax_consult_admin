@@ -7,6 +7,7 @@ use App\Models\MemberNotificationPreference;
 use App\Models\SuperAdmin;
 use App\Support\NotificationEventCatalog;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Evaluates and updates per-recipient notification preferences while enforcing policy-locked alerts.
@@ -35,6 +36,15 @@ class NotificationPreferenceService
                 'in_app' => true,
                 'email' => $defaultEmail,
                 'policy_locked' => true,
+            ];
+        }
+
+        if (! Schema::hasTable('member_notification_preferences')) {
+            return [
+                'push' => $defaultPush,
+                'in_app' => $defaultInApp,
+                'email' => $defaultEmail,
+                'policy_locked' => false,
             ];
         }
 

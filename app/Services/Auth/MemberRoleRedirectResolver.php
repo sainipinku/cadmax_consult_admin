@@ -11,7 +11,7 @@ use App\Models\Member;
  */
 class MemberRoleRedirectResolver
 {
-    public const ADMIN_SLUGS = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin'];
+    public const ADMIN_SLUGS = ['super_admin', 'superadmin', 'admin', 'project_admin', 'project-admin', 'senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'];
     public const DRAFT_SLUGS = ['draft_person', 'draft_man', 'draftsman', 'drafter', 'draftperson'];
 
     /**
@@ -48,6 +48,7 @@ class MemberRoleRedirectResolver
             'site_employee', 'execution' => 'site_employee',
             'vehicle_driver', 'driver', 'car_driver', 'truck_driver' => 'vehicle_driver',
             'project_admin', 'project-admin' => 'project_admin',
+            'senior_survey_men', 'senior-survey-men', 'senior survey men', 'senior_survey_man', 'senior-survey-man', 'senior survey man' => 'senior_survey_men',
             'super_admin', 'superadmin' => 'super_admin',
             default => $lower,
         };
@@ -68,6 +69,7 @@ class MemberRoleRedirectResolver
             'vehicle_driver' => ['vehicle_driver', 'driver'],
             'site_employee' => ['site_employee', 'execution'],
             'project_admin' => ['project_admin', 'project-admin'],
+            'senior_survey_men' => ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'],
             default => [$canonical],
         };
     }
@@ -119,9 +121,13 @@ class MemberRoleRedirectResolver
         }
 
         if ($hasAdminPrivilege) {
-            $adminSlug = in_array('project_admin', $allHeldRoles, true) && !in_array('admin', $allHeldRoles, true)
-                ? 'project_admin'
-                : 'admin';
+            if (in_array('senior_survey_men', $allHeldRoles, true) && !in_array('admin', $allHeldRoles, true) && !in_array('project_admin', $allHeldRoles, true)) {
+                $adminSlug = 'senior_survey_men';
+            } elseif (in_array('project_admin', $allHeldRoles, true) && !in_array('admin', $allHeldRoles, true)) {
+                $adminSlug = 'project_admin';
+            } else {
+                $adminSlug = 'admin';
+            }
 
             return [
                 'active_role' => $adminSlug,
@@ -164,7 +170,7 @@ class MemberRoleRedirectResolver
             'site_employee' => route('member.construction.execution.index'),
             'vehicle_driver' => route('member.construction.vehicles.index'),
             'draft_person' => route('member.construction.projects.index'),
-            'admin', 'project_admin', 'super_admin' => route('admin.dashboard'),
+            'admin', 'project_admin', 'senior_survey_men', 'super_admin' => route('admin.dashboard'),
             'member' => $defaultRouteName ? route($defaultRouteName) : route('member.construction.dashboard', ['role' => 'member']),
             default => route('member.construction.dashboard', ['role' => $normalizedSlug]),
         };

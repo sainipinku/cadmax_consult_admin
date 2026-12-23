@@ -74,7 +74,6 @@ JS;
 
         $uiFiles = [
             'resources/js/Pages/Admin/Construction/Dashboard.jsx',
-            'resources/js/Pages/Member/Construction/Projects/Index.jsx',
             'resources/js/Pages/SuperAdmin/Construction/Drafting/Index.jsx',
             'resources/js/Pages/SuperAdmin/Construction/Projects/Show.jsx',
         ];
@@ -89,5 +88,14 @@ JS;
             );
             $this->assertStringContainsString('READY_FOR_SUBMISSION_LABEL', $content);
         }
+
+        $memberProjects = file_get_contents(base_path('resources/js/Pages/Member/Construction/Projects/Index.jsx'));
+        $superProjects = file_get_contents(base_path('resources/js/Pages/SuperAdmin/Construction/Projects/Index.jsx'));
+        $this->assertIsString($memberProjects);
+        $this->assertIsString($superProjects);
+        $this->assertDoesNotMatchRegularExpression('/Ready [Ff]or Construction/', $memberProjects);
+        $this->assertDoesNotMatchRegularExpression('/Ready [Ff]or Construction/', $superProjects);
+        $this->assertStringContainsString('@/Pages/SuperAdmin/Construction/Projects/Index', $memberProjects);
+        $this->assertStringContainsString('StatusBadge', $superProjects);
     }
 }

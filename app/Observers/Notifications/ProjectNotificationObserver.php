@@ -10,7 +10,7 @@ class ProjectNotificationObserver
 {
     public function updated(Project $project): void
     {
-        if (! Schema::hasTable('notifications') || ! Schema::hasTable('notification_cooldowns')) {
+        if (! Schema::hasTable('notifications')) {
             return;
         }
 

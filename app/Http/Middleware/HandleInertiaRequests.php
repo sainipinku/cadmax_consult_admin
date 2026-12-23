@@ -218,6 +218,27 @@ class HandleInertiaRequests extends Middleware
         }
 
         return array_merge(parent::share($request), [
+            'seo' => function () use ($request) {
+                $seo = $request->attributes->get('seo');
+                if (!is_array($seo)) {
+                    return null;
+                }
+                return [
+                    'locale' => $seo['locale'] ?? 'en',
+                    'title' => $seo['title'] ?? 'Track My Survey',
+                    'description' => $seo['description'] ?? '',
+                    'robots' => $seo['robots'] ?? 'index, follow',
+                    'canonical' => $seo['canonical'] ?? '',
+                    'alternates' => $seo['alternates'] ?? [],
+                    'og_locale' => $seo['og_locale'] ?? 'en_US',
+                    'og_locale_alternate' => $seo['og_locale_alternate'] ?? 'hi_IN',
+                    'og_type' => $seo['og_type'] ?? 'website',
+                    'og_image' => $seo['og_image'] ?? '',
+                    'twitter_card' => $seo['twitter_card'] ?? 'summary_large_image',
+                    'origin' => $seo['origin'] ?? '',
+                    'site_name' => $seo['site_name'] ?? 'Track My Survey',
+                ];
+            },
             'messages' => flash()->render('array'),
             'delete_approval_requests' => $deleteApprovalRequestsMap,
             'pending_assigned_cad_approvals' => $pendingAssignedCadApprovals,

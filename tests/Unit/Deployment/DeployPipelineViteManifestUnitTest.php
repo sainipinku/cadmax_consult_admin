@@ -40,4 +40,13 @@ class DeployPipelineViteManifestUnitTest extends TestCase
         $this->assertStringContainsString('npm run build', $yaml, 'Deploy script must support fallback build');
         $this->assertStringContainsString('[ ! -f public/build/manifest.json ]', $yaml, 'Deploy script must fail hard if public/build/manifest.json is still missing');
     }
+
+    public function test_deploy_workflow_runs_for_same_repo_pull_requests_and_uses_head_ref(): void
+    {
+        $yaml = file_get_contents(base_path('.github/workflows/deploy.yml'));
+
+        $this->assertStringContainsString('group: deploy-${{ github.head_ref || github.ref_name }}', $yaml);
+        $this->assertStringContainsString("github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository", $yaml);
+        $this->assertStringContainsString('TARGET_BRANCH="${{ github.head_ref || github.ref_name }}"', $yaml);
+    }
 }

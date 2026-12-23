@@ -51,5 +51,14 @@ class AdminLayoutZiggyAndNotificationsUnitTest extends TestCase
             '$superAdmin = Auth::guard(\'superadmin\')->user();',
             substr($superController, strpos($superController, 'notificationsUnreadCount'))
         );
+
+        $adminLayout = file_get_contents(resource_path('js/Pages/Admin/Layouts/AuthenticatedLayout.jsx'));
+        $superLayout = file_get_contents(resource_path('js/Pages/SuperAdmin/Layouts/AuthenticatedLayout.jsx'));
+        $this->assertNotFalse($adminLayout);
+        $this->assertNotFalse($superLayout);
+        $this->assertStringContainsString('n?.data?.message', $adminLayout);
+        $this->assertStringContainsString('/admin/construction/projects/', $adminLayout);
+        $this->assertStringContainsString('n?.data?.message', $superLayout);
+        $this->assertStringContainsString('/super/construction/projects/', $superLayout);
     }
 }

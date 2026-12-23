@@ -11,6 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 class SendNotificationEmailJob implements ShouldQueue
@@ -34,12 +35,13 @@ class SendNotificationEmailJob implements ShouldQueue
         public readonly ?string $actionUrl = null,
         public readonly array $metadata = [],
         public readonly ?int $dispatchLogId = null,
+        public readonly bool $rethrowOnRetry = true,
     ) {
     }
 
     public function handle(): void
     {
-        $log = $this->dispatchLogId
+        $log = ($this->dispatchLogId && Schema::hasTable('notification_dispatch_logs'))
             ? NotificationDispatchLog::query()->find($this->dispatchLogId)
             : null;
 
@@ -71,7 +73,7 @@ class SendNotificationEmailJob implements ShouldQueue
                 'error_message' => null,
             ]);
         } catch (Throwable $e) {
-            $willRetry = $this->attempts() < $this->tries;
+            $willRetry = $this->rethrowOnRetry && $this->attempts() < $this->tries;
             $log?->update([
                 'status' => $willRetry ? NotificationDispatchLog::STATUS_RETRYING : NotificationDispatchLog::STATUS_FAILED,
                 'failed_at' => $willRetry ? null : now(),

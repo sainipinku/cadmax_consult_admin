@@ -1,7 +1,24 @@
-import { Head, Link } from '@inertiajs/react';
+import { useEffect, useRef } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ThemeProvider, useTheme } from '@/Contexts/ThemeContext';
+import { LanguageProvider, useLanguage } from '@/Contexts/LanguageContext';
 import HomepageLayout, { useBookDemo } from '@/Layouts/HomepageLayout';
-import Footer from '@/Components/Homepage/Footer';
+import {
+    buildAboutSchema,
+    resolveSeoOrigin,
+    serializeJsonLd,
+} from '@/lib/seoSchema';
+import {
+    PixelBarPrimitive,
+    RollButtonContent,
+    SplitHeading,
+    Tilt3DCard,
+} from '@/Components/PublicMotion';
+import {
+    gsap,
+    prefersReducedMotion,
+    registerPublicGsapPlugins,
+} from '@/lib/motionConfig';
 import {
     ArrowRight,
     Building2,
@@ -15,85 +32,168 @@ import {
 function AboutContent() {
     const { isDark } = useTheme();
     const { openDemo } = useBookDemo();
+    const { locale, copy, localizedPath } = useLanguage();
+    const { seo } = usePage().props;
+    const t = copy.about;
+    const origin = resolveSeoOrigin(seo);
+    const pageTitle = t.seo.title;
+    const pageDescription = t.seo.description;
+    const canonical = `${origin}${localizedPath('/about')}`;
+    const ogImage = `${origin}/images/Logo_1.jpeg`;
+    const alternates = seo?.alternates || {};
+    const ogLocale = seo?.og_locale || (locale === 'hi' ? 'hi_IN' : 'en_US');
+    const ogLocaleAlt = seo?.og_locale_alternate || (locale === 'hi' ? 'en_US' : 'hi_IN');
+    const rootRef = useRef(null);
 
-    const pillars = [
-        {
-            icon: Compass,
-            title: 'For Surveying Firms',
-            body: 'Centralize every land, topographic, highway, metro, and engineering survey project inside one structured workspace—replacing scattered spreadsheets, calls, and informal messaging.',
-        },
-        {
-            icon: Truck,
-            title: 'For Field Teams & Drivers',
-            body: 'Equip surveyors, draft persons, drivers, and vehicle crews with daily route tracking, site check-ins, field photograph uploads, and continuous multi-day work logs.',
-        },
-        {
-            icon: ShieldCheck,
-            title: 'For Supervisors & Admins',
-            body: 'Govern every project from one Admin Panel with live Google Maps visibility, dynamic checklists, CAD drafting approval workflows, RBAC access controls, and billing oversight.',
-        },
-    ];
+    useEffect(() => {
+        if (!rootRef.current || prefersReducedMotion()) return undefined;
+        registerPublicGsapPlugins();
+
+        const ctx = gsap.context(() => {
+            gsap.fromTo(
+                '.about-topo-line',
+                { drawSVG: '0%', opacity: 0.2 },
+                { drawSVG: '100%', opacity: 1, duration: 1.4, stagger: 0.16, ease: 'power2.out' }
+            );
+            gsap.from('.about-hero-stagger', {
+                y: 18,
+                opacity: 0,
+                duration: 0.6,
+                stagger: 0.08,
+                delay: 0.12,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+            });
+            gsap.from('.about-pillar-card', {
+                y: 26,
+                scale: 0.96,
+                opacity: 0,
+                duration: 0.62,
+                stagger: 0.1,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+                scrollTrigger: {
+                    trigger: '#about-pillars-grid',
+                    start: 'top 85%',
+                    once: true,
+                },
+            });
+            gsap.from('.about-summary-card', {
+                y: 24,
+                opacity: 0,
+                duration: 0.7,
+                ease: 'power3.out',
+                clearProps: 'transform,opacity',
+                scrollTrigger: {
+                    trigger: '.about-summary-card',
+                    start: 'top 86%',
+                    once: true,
+                },
+            });
+        }, rootRef);
+
+        return () => ctx.revert();
+    }, []);
+
+    const pillarIcons = [Compass, Truck, ShieldCheck];
+    const pillars = t.pillars.map((item, idx) => ({
+        ...item,
+        icon: pillarIcons[idx] || Compass,
+    }));
 
     return (
+        <>
+        <Head title={pageTitle}>
+            <meta head-key="description" name="description" content={pageDescription} />
+            <meta head-key="robots" name="robots" content="index, follow" />
+            <link head-key="canonical" rel="canonical" href={canonical} />
+            {alternates.en && <link head-key="hreflang-en" rel="alternate" hrefLang="en" href={alternates.en} />}
+            {alternates.hi && <link head-key="hreflang-hi" rel="alternate" hrefLang="hi" href={alternates.hi} />}
+            {alternates['x-default'] && <link head-key="hreflang-x-default" rel="alternate" hrefLang="x-default" href={alternates['x-default']} />}
+            <meta head-key="og:type" property="og:type" content="website" />
+            <meta head-key="og:locale" property="og:locale" content={ogLocale} />
+            <meta head-key="og:locale:alternate" property="og:locale:alternate" content={ogLocaleAlt} />
+            <meta head-key="og:title" property="og:title" content={pageTitle} />
+            <meta head-key="og:description" property="og:description" content={pageDescription} />
+            <meta head-key="og:url" property="og:url" content={canonical} />
+            <meta head-key="og:image" property="og:image" content={ogImage} />
+            <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
+            <meta head-key="twitter:title" name="twitter:title" content={pageTitle} />
+            <meta head-key="twitter:description" name="twitter:description" content={pageDescription} />
+            <meta head-key="twitter:image" name="twitter:image" content={ogImage} />
+            <script type="application/ld+json" head-key="jsonld-0">
+                {serializeJsonLd(buildAboutSchema(origin, pageTitle, pageDescription, locale))}
+            </script>
+        </Head>
         <div
-            className={`pt-28 pb-20 transition-colors duration-300 ${
+            ref={rootRef}
+            className={`relative overflow-hidden pt-28 pb-20 transition-colors duration-300 ${
                 isDark
                     ? 'bg-gradient-to-b from-[#04120D] via-[#061A13] to-[#04120D] text-white'
                     : 'bg-gradient-to-b from-[#F8FAF9] via-white to-[#F2F7F4] text-slate-900'
             }`}
         >
-            <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-80 overflow-hidden opacity-25 dark:opacity-20">
+                <svg viewBox="0 0 1200 320" fill="none" className="h-full w-full" preserveAspectRatio="none">
+                    <path className="about-topo-line" d="M-40 240 C 260 140, 520 290, 820 170 C 1020 90, 1140 160, 1260 110" stroke="#50B000" strokeWidth="1.25" />
+                    <path className="about-topo-line" d="M-20 170 C 240 80, 540 210, 840 100 C 1020 40, 1130 95, 1240 50" stroke="#10B981" strokeWidth="1" strokeDasharray="5 5" />
+                </svg>
+            </div>
+
+            <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mb-14 text-center">
                     <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold uppercase tracking-wider ${
+                        className={`about-hero-stagger inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-semibold uppercase tracking-wider ${
                             isDark
                                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                                 : 'border-emerald-200 bg-emerald-50 text-[#3A8400]'
                         }`}
                     >
                         <Building2 size={14} />
-                        About Track My Survey
+                        {t.badge}
                     </span>
-                    <h1 className="mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl">
-                        Connecting Every Survey Site With Office Control
-                    </h1>
+                    <SplitHeading as="h1" variant="lines" immediate stagger={0.09} className="mt-5 text-3xl font-extrabold tracking-tight sm:text-5xl">
+                        {t.h1}
+                    </SplitHeading>
+                    <PixelBarPrimitive className="mt-5" widthClass="w-28" />
                     <p
-                        className={`mx-auto mt-5 max-w-3xl text-base leading-relaxed sm:text-lg ${
+                        className={`about-hero-stagger mx-auto mt-5 max-w-3xl text-base leading-relaxed sm:text-lg ${
                             isDark ? 'text-slate-300' : 'text-slate-600'
                         }`}
                     >
-                        Track My Survey is an integrated Surveying Business Management & Field Operations Software platform
-                        built specifically for land surveying companies, infrastructure surveyors, GIS specialists, and
-                        engineering consultancy firms.
+                        {t.intro}
                     </p>
                 </div>
 
                 {/* Operational Pillars */}
-                <div className="grid gap-6 md:grid-cols-3">
+                <div id="about-pillars-grid" className="grid gap-6 md:grid-cols-3">
                     {pillars.map((item) => (
-                        <div
-                            key={item.title}
-                            className={`rounded-2xl border p-6 transition-all ${
-                                isDark
-                                    ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/40'
-                                    : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/40 hover:shadow-md'
-                            }`}
-                        >
-                            <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20">
-                                <item.icon size={22} />
-                            </div>
-                            <h2 className="text-lg font-bold">{item.title}</h2>
-                            <p className={`mt-2.5 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                                {item.body}
-                            </p>
+                        <div key={item.title} className="about-pillar-card h-full">
+                            <Tilt3DCard
+                                maxTilt={4.5}
+                                scaleOnHover={1.012}
+                                className={`group flex h-full flex-col rounded-2xl border p-6 transition-colors ${
+                                    isDark
+                                        ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/45'
+                                        : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/45 hover:shadow-md'
+                                }`}
+                            >
+                                <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
+                                    <item.icon size={22} />
+                                </div>
+                                <h2 className="text-lg font-bold">{item.title}</h2>
+                                <p className={`mt-2.5 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                                    {item.body}
+                                </p>
+                            </Tilt3DCard>
                         </div>
                     ))}
                 </div>
 
                 {/* Connected Workflow Summary */}
                 <div
-                    className={`mt-12 rounded-3xl border p-8 sm:p-10 ${
+                    className={`about-summary-card mt-12 rounded-3xl border p-8 sm:p-10 ${
                         isDark
                             ? 'border-emerald-500/25 bg-gradient-to-br from-[#08241C] to-[#0A1F17]'
                             : 'border-emerald-200 bg-gradient-to-br from-emerald-50/70 to-white'
@@ -103,15 +203,13 @@ function AboutContent() {
                         <div className="lg:col-span-2">
                             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#50B000] dark:text-emerald-400">
                                 <MapPin size={14} />
-                                Built Around Real Surveying Workflows
+                                {t.summaryBadge}
                             </div>
                             <h2 className="mt-2 text-2xl font-bold sm:text-3xl">
-                                Every Project. Every Team. Every Field Operation. Connected.
+                                {t.summaryHeading}
                             </h2>
                             <p className={`mt-3 text-sm leading-relaxed sm:text-base ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                                From client onboarding and resource allocation to live Google Maps location monitoring, daily
-                                site photographs, equipment & vehicle tracking, CAD drafting approval, and billing closure —
-                                Track My Survey eliminates operational blind spots across multi-location surveying operations.
+                                {t.summaryBody}
                             </p>
                         </div>
 
@@ -119,35 +217,71 @@ function AboutContent() {
                             <button
                                 type="button"
                                 onClick={openDemo}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
+                                className="group sr-cta-sheen inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
                             >
-                                <CalendarCheck size={16} />
-                                Book a Free Demo
+                                <RollButtonContent>
+                                    <CalendarCheck size={16} />
+                                    <span>{t.primaryCta}</span>
+                                </RollButtonContent>
                             </button>
                             <Link
-                                href={`${route('homepage')}#features`}
+                                href={`${localizedPath('/homepage')}#features`}
                                 className={`inline-flex items-center justify-center gap-2 rounded-xl border px-6 py-3 text-sm font-semibold transition-all ${
                                     isDark
                                         ? 'border-emerald-500/30 bg-white/5 text-white hover:bg-emerald-500/10'
                                         : 'border-emerald-200 bg-white text-[#06281E] hover:bg-emerald-50'
                                 }`}
                             >
-                                Explore Features
+                                {t.secondaryCta}
                                 <ArrowRight size={15} />
                             </Link>
                             <Link
-                                href={route('contact.show')}
+                                href={localizedPath('/contact')}
                                 className={`inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2.5 text-sm font-medium transition-colors ${
                                     isDark ? 'text-emerald-300 hover:text-white' : 'text-emerald-700 hover:text-[#3A8400]'
                                 }`}
                             >
-                                Contact Us
+                                {t.contactLink}
                             </Link>
                         </div>
                     </div>
                 </div>
+
+                {/* GEO Entity & Role Ecosystem Summary */}
+                <div className="mt-10 grid gap-6 md:grid-cols-2">
+                    <article
+                        className={`rounded-2xl border p-6 ${
+                            isDark ? 'border-emerald-500/20 bg-[#0A1F17]/90' : 'border-emerald-100 bg-white shadow-sm'
+                        }`}
+                    >
+                        <h2 className="text-xl font-bold">{t.geo1Title}</h2>
+                        <p className={`mt-2.5 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                            {t.geo1Body}
+                        </p>
+                    </article>
+
+                    <article
+                        className={`rounded-2xl border p-6 ${
+                            isDark ? 'border-emerald-500/20 bg-[#0A1F17]/90' : 'border-emerald-100 bg-white shadow-sm'
+                        }`}
+                    >
+                        <h2 className="text-xl font-bold">{t.geo2Title}</h2>
+                        <p className={`mt-2.5 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                            {t.geo2Body}
+                        </p>
+                        <div className="mt-4 flex flex-wrap gap-4 text-xs font-semibold">
+                            <Link href={localizedPath('/jobs')} className="text-[#3A8400] hover:underline dark:text-emerald-300">
+                                {t.jobsLink}
+                            </Link>
+                            <Link href={localizedPath('/companies')} className="text-[#3A8400] hover:underline dark:text-emerald-300">
+                                {t.companiesLink}
+                            </Link>
+                        </div>
+                    </article>
+                </div>
             </div>
         </div>
+        </>
     );
 }
 
@@ -157,11 +291,11 @@ function AboutContent() {
 export default function About() {
     return (
         <ThemeProvider>
-            <Head title="About Us | Track My Survey" />
-            <HomepageLayout>
-                <AboutContent />
-                <Footer />
-            </HomepageLayout>
+            <LanguageProvider>
+                <HomepageLayout>
+                    <AboutContent />
+                </HomepageLayout>
+            </LanguageProvider>
         </ThemeProvider>
     );
 }

@@ -91,16 +91,16 @@ export default function SuperForgetPassword({ status }) {
             )}
 
             {submitted ? (
-                <div className="w-full max-w-md mx-auto bg-white shadow-md dark:bg-slate-900 rounded-lg p-6 text-center">
-                    <h2 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">
+                <div className="w-full max-w-md mx-auto bg-white shadow-sm border border-slate-200/90 dark:border-slate-800 dark:bg-slate-900 rounded-2xl p-6 text-center">
+                    <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">
                         Check Your Email
                     </h2>
-                    <p className="text-gray-600 dark:text-gray-300 mb-6">
+                    <p className="text-slate-600 dark:text-slate-300 mb-6">
                         We've emailed you a password reset link. Please check your inbox.
                     </p>
                     <Link
                         href={route('login')}
-                        className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                        className="font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300"
                     >
                         Return to login
                     </Link>
@@ -108,20 +108,23 @@ export default function SuperForgetPassword({ status }) {
             ) : (
                 <form
                     onSubmit={submit}
-                    className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-md dark:bg-slate-900 rounded-lg p-[15px] md:p-6"
+                    className="w-full flex items-center flex-col max-w-md mx-auto bg-white shadow-sm border border-slate-200/90 dark:border-slate-800 dark:bg-slate-900 rounded-2xl p-6 md:p-8"
                 >
-                    <h2 className="text-2xl font-bold text-center text-gray-800 dark:text-gray-100 mb-6">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400 mb-1">
+                        Construction ERP
+                    </p>
+                    <h2 className="text-2xl font-bold text-center text-slate-900 dark:text-white mb-3">
                         Forgot Your Password?
                     </h2>
 
-                    <p className="text-gray-600 dark:text-gray-300 mb-6 text-center">
+                    <p className="text-sm text-slate-600 dark:text-slate-300 mb-6 text-center">
                         No problem. Just let us know your email address and we'll email you a password reset link.
                     </p>
 
                     {/* Email Input */}
                     <div className="mb-6 w-full">
-                        <label htmlFor="email" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                            <MdEmail className="mr-2" size={18} />
+                        <label htmlFor="email" className="flex items-center text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-2">
+                            <MdEmail className="mr-2 text-emerald-600 dark:text-emerald-400" size={16} />
                             Email
                         </label>
                         <TextInput
@@ -130,7 +133,7 @@ export default function SuperForgetPassword({ status }) {
                             name="email"
                             value={data.email}
                             placeholder="Enter your Email"
-                            className="w-full border border-gray-300 dark:border-gray-600 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-blue-600"
+                            className="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-950 text-slate-900 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                             autoComplete="email"
                             isFocused={true}
                             onChange={handleEmailChange}
@@ -138,7 +141,7 @@ export default function SuperForgetPassword({ status }) {
                             required
                         />
                         {checkingEmail && (
-                            <p className="mt-2 text-sm text-gray-500">Checking email...</p>
+                            <p className="mt-2 text-sm text-slate-500">Checking email...</p>
                         )}
                         {emailValid === false && (
                             <InputError message="This email is not registered in our system" className="mt-2" />
@@ -150,7 +153,7 @@ export default function SuperForgetPassword({ status }) {
 
                     <div className="w-full">
                         <PrimaryButton
-                            className="w-full justify-center"
+                            className="w-full justify-center rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 py-3 font-semibold shadow-sm"
                             disabled={processing || emailValid === false || checkingEmail}
                         >
                             {processing ? "Sending..." : "Email Password Reset Link"}
@@ -160,7 +163,7 @@ export default function SuperForgetPassword({ status }) {
                     <div className="mt-4 text-center">
                         <Link
                             href={route('home')}
-                            className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            className="text-sm font-medium text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 dark:hover:text-emerald-300"
                         >
                             Remember your password? Login here
                         </Link>

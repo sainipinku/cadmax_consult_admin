@@ -290,7 +290,7 @@ class SurveyNotificationCoordinator
      * @param  array<int, int>  $oldMemberIds
      * @param  array<int, int>  $newMemberIds
      */
-    public function notifyTaskReassigned(Task $task, array $oldMemberIds, array $newMemberIds, ?Model $actor = null): void
+    public function notifyTaskReassigned(Task|ExecutionTask $task, array $oldMemberIds, array $newMemberIds, ?Model $actor = null): void
     {
         if (! $this->isReady()) {
             return;
@@ -306,6 +306,8 @@ class SurveyNotificationCoordinator
             return;
         }
 
+        $taskKey = $this->canonicalTaskDedupeKey($task, $project);
+
         $this->dispatcher->dispatch(
             'task_reassigned',
             $targets,
@@ -313,20 +315,21 @@ class SurveyNotificationCoordinator
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
                 'company_id' => $project?->company_id,
-                'task_id' => $task->id,
+                'task_id' => $task instanceof Task ? $task->id : null,
+                'execution_task_id' => $task instanceof ExecutionTask ? $task->id : null,
                 'task_title' => $task->title,
                 'old_assignee_ids' => $oldMemberIds,
                 'new_assignee_ids' => $newMemberIds,
             ],
             $actor,
             [
-                'dedupe_key' => "task_reassigned:task:{$task->id}:" . implode(',', $newMemberIds),
+                'dedupe_key' => "task_reassigned:{$taskKey}:" . implode(',', $newMemberIds),
                 'cooldown_minutes' => 5,
             ]
         );
     }
 
-    public function notifyTaskDetailsUpdated(Task $task, ?Model $actor = null): void
+    public function notifyTaskDetailsUpdated(Task|ExecutionTask $task, ?Model $actor = null): void
     {
         if (! $this->isReady()) {
             return;
@@ -337,6 +340,8 @@ class SurveyNotificationCoordinator
         if ($targets->isEmpty()) {
             return;
         }
+
+        $taskKey = $this->canonicalTaskDedupeKey($task, $project);
 
         $this->dispatcher->dispatch(
             'task_details_updated',
@@ -345,18 +350,19 @@ class SurveyNotificationCoordinator
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
                 'company_id' => $project?->company_id,
-                'task_id' => $task->id,
+                'task_id' => $task instanceof Task ? $task->id : null,
+                'execution_task_id' => $task instanceof ExecutionTask ? $task->id : null,
                 'task_title' => $task->title,
             ],
             $actor,
             [
-                'dedupe_key' => "task_details_updated:task:{$task->id}:" . now()->format('Y-m-d-H-i'),
+                'dedupe_key' => "task_details_updated:{$taskKey}:" . now()->format('Y-m-d-H-i'),
                 'cooldown_minutes' => 2,
             ]
         );
     }
 
-    public function notifyDeadlineOrPriorityChanged(Task $task, ?Model $actor = null): void
+    public function notifyDeadlineOrPriorityChanged(Task|ExecutionTask $task, ?Model $actor = null): void
     {
         if (! $this->isReady()) {
             return;
@@ -367,6 +373,9 @@ class SurveyNotificationCoordinator
         if ($targets->isEmpty()) {
             return;
         }
+
+        $taskKey = $this->canonicalTaskDedupeKey($task, $project);
+        $dueDate = $task instanceof ExecutionTask ? $task->planned_end_date : $task->end_date;
 
         $this->dispatcher->dispatch(
             'deadline_or_priority_changed',
@@ -375,19 +384,20 @@ class SurveyNotificationCoordinator
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
                 'company_id' => $project?->company_id,
-                'task_id' => $task->id,
+                'task_id' => $task instanceof Task ? $task->id : null,
+                'execution_task_id' => $task instanceof ExecutionTask ? $task->id : null,
                 'task_title' => $task->title,
-                'due_date' => $task->end_date ? \Carbon\Carbon::parse($task->end_date)->toDateString() : null,
+                'due_date' => $dueDate ? \Carbon\Carbon::parse($dueDate)->toDateString() : null,
             ],
             $actor,
             [
-                'dedupe_key' => "deadline_or_priority_changed:task:{$task->id}:" . now()->format('Y-m-d-H-i'),
+                'dedupe_key' => "deadline_or_priority_changed:{$taskKey}:" . now()->format('Y-m-d-H-i'),
                 'cooldown_minutes' => 2,
             ]
         );
     }
 
-    public function notifyTaskCancelled(Task $task, ?Model $actor = null): void
+    public function notifyTaskCancelled(Task|ExecutionTask $task, ?Model $actor = null): void
     {
         if (! $this->isReady()) {
             return;
@@ -399,6 +409,8 @@ class SurveyNotificationCoordinator
             return;
         }
 
+        $taskKey = $this->canonicalTaskDedupeKey($task, $project);
+
         $this->dispatcher->dispatch(
             'task_cancelled',
             $targets,
@@ -406,15 +418,28 @@ class SurveyNotificationCoordinator
                 'project_id' => $project?->id,
                 'project_name' => $project?->name ?? 'Project',
                 'company_id' => $project?->company_id,
-                'task_id' => $task->id,
+                'task_id' => $task instanceof Task ? $task->id : null,
+                'execution_task_id' => $task instanceof ExecutionTask ? $task->id : null,
                 'task_title' => $task->title,
             ],
             $actor,
             [
-                'dedupe_key' => "task_cancelled:task:{$task->id}",
+                'dedupe_key' => "task_cancelled:{$taskKey}",
                 'cooldown_minutes' => 60,
             ]
         );
+    }
+
+    private function canonicalTaskDedupeKey(Task|ExecutionTask $task, ?Project $project): string
+    {
+        $taskCode = trim((string) ($task->task_code ?? ''));
+        if ($taskCode !== '') {
+            return "project:{$project?->id}:code:{$taskCode}";
+        }
+
+        return $task instanceof ExecutionTask
+            ? "execution_task:{$task->id}"
+            : "task:{$task->id}";
     }
 
     public function notifyTaskPausedOrResumed(Model $task, string $action, ?string $reason = null, ?Model $actor = null): void
@@ -812,6 +837,6 @@ class SurveyNotificationCoordinator
 
     private function isReady(): bool
     {
-        return Schema::hasTable('notifications') && Schema::hasTable('notification_cooldowns');
+        return Schema::hasTable('notifications');
     }
 }

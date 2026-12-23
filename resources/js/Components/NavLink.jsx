@@ -18,8 +18,8 @@ export default function NavLink({
             className={
                 'group flex items-center gap-[10px] relative pb-[10px] ' +
                 (active
-                    ? 'text-[#5246E6] font-[600] '
-                    : ' text-[16px] font-[600] text-[#727272] hover:text-[#5246E6]') +
+                    ? 'text-emerald-600 dark:text-emerald-400 font-[600] '
+                    : ' text-[16px] font-[600] text-slate-600 hover:text-emerald-600 dark:text-slate-300 dark:hover:text-emerald-400') +
                 className
             }
         >

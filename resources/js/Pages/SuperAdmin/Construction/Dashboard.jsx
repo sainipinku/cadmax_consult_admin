@@ -7,6 +7,7 @@ import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import DeleteActionButton from "@/Components/DeleteActionButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import { openNewProjectModal } from "@/Pages/Construction/Components/NewProjectModal";
+import { isRestrictedActiveRole, resolveActiveRoleSlug } from "@/lib/constructionPermissions";
 import {
     FaProjectDiagram,
     FaPlayCircle,
@@ -58,7 +59,14 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
         ? props.pending_assigned_cad_approvals
         : [];
     const isImpersonating = Boolean(props?.is_impersonating || auth?.is_impersonating);
-    const isSuperAdmin = !isImpersonating && (
+    const activeRoleSlug = resolveActiveRoleSlug(props);
+    const seniorSurveyBlocked =
+        activeRoleSlug === "senior_survey_men" ||
+        activeRoleSlug === "senior-survey-men" ||
+        activeRoleSlug === "senior_survey_man" ||
+        activeRoleSlug === "senior-survey-man";
+    const isRestrictedRole = isRestrictedActiveRole(props);
+    const isSuperAdmin = !isImpersonating && !isRestrictedRole && !seniorSurveyBlocked && (
         auth?.guard === "superadmin" ||
         auth?.user?.email === "superadmin@gmail.com" ||
         Boolean(auth?.user?.is_super_admin) ||

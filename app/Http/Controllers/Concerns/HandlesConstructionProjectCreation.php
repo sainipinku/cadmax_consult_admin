@@ -57,11 +57,25 @@ trait HandlesConstructionProjectCreation
 
     public function createMeta(): JsonResponse
     {
-        return response()->json($this->resolveProjectCreateMeta());
+        $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
+
+        return response()->json($this->resolveProjectCreateMeta($actor));
     }
 
     public function nextProjectCode(): JsonResponse
     {
+        $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
+
         return response()->json([
             'code' => Project::generateUniqueProjectCode(),
         ]);
@@ -72,6 +86,11 @@ trait HandlesConstructionProjectCreation
         ConstructionActivityService $activityService
     ) {
         $actor = $this->constructionActor();
+        abort_unless(
+            app(ConstructionAuthorizationService::class)->hasAnyPermission($actor, ['project.create']),
+            403,
+            'Unauthorized: You do not have permission (project.create) to create projects.'
+        );
         $userCompanyId = $this->getAccessibleCompanyId($actor);
 
         if ($userCompanyId) {
@@ -231,6 +250,12 @@ trait HandlesConstructionProjectCreation
 
         ConstructionAuthorizationService::clearInMemoryCaches();
         ReferenceCatalogCache::bumpConstructionDashboardVersion();
+
+        app(\App\Services\Construction\ProjectSeniorSurveyAssignmentService::class)->reconcileProjectOnCreate(
+            $project,
+            $actor,
+            $request->filled('senior_survey_member_id') ? (int) $request->input('senior_survey_member_id') : null
+        );
 
         $activityService->log(
             module: 'project',

@@ -240,7 +240,7 @@ export default function Dashboard() {
                             <Link
                                 href={route("member.dashboard")}
                                 method="get"
-                                className="flex gap-[8px] text-[16px] text-prime-color font-[500]"
+                                className="flex gap-[8px] text-[16px] text-emerald-600 dark:text-emerald-400 font-[500]"
                             >
                                 <svg
                                     width="23"
@@ -271,7 +271,7 @@ export default function Dashboard() {
                         </div>
 
                         {/* Profile Header */}
-                        <div className="flex items-center justify-between flex-wrap md:flex-nowrap gap-[10px] md:gap-[25px] bg-[#5146E6] dark:bg-[#5146E6] px-[20px] py-[15px] rounded-[15px] shadow-md">
+                        <div className="flex items-center justify-between flex-wrap md:flex-nowrap gap-[10px] md:gap-[25px] bg-gradient-to-r from-emerald-600 to-teal-600 px-[20px] py-[18px] rounded-2xl shadow-sm">
                             <div className="flex items-center gap-4">
                                 <img
                                     className="w-16 h-16 md:w-24 md:h-24 rounded-full border-2 border-white object-cover"
@@ -291,7 +291,7 @@ export default function Dashboard() {
                                 </div>
                             </div>
                             <div className="flex gap-3">
-                                <label className="px-4 py-2 bg-white text-[#5146E6] font-medium rounded-lg shadow transition hover:bg-opacity-90 flex items-center gap-2 cursor-pointer">
+                                <label className="px-4 py-2 bg-white text-emerald-700 font-semibold text-sm rounded-xl shadow-sm transition hover:bg-emerald-50 flex items-center gap-2 cursor-pointer">
                                     <FiUpload size={16} />
                                     Change Photo
                                     <input
@@ -322,9 +322,9 @@ export default function Dashboard() {
                                 )}
 
                                 <button
-  onClick={() => setIsIdCardOpen(true)}
-  className="px-4 py-2 bg-green-600 text-white font-medium rounded-lg hover:bg-green-700 transition"
->
+                                  onClick={() => setIsIdCardOpen(true)}
+                                  className="px-4 py-2 bg-white/15 border border-white/30 text-white font-medium rounded-xl hover:bg-white/25 transition text-sm"
+                                >
   Show ID Card
 </button>
                             </div>
@@ -435,7 +435,7 @@ export default function Dashboard() {
                                                 <button
                                                     onClick={handleCrop}
                                                     disabled={isCropping}
-                                                    className={`px-4 py-2 text-sm font-medium text-white bg-[#5146E6] rounded-lg hover:bg-[#4339C7] flex items-center gap-2 ${
+                                                    className={`px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl hover:from-emerald-500 hover:to-teal-50 shadow-sm flex items-center gap-2 ${
                                                         isCropping
                                                             ? "opacity-75 cursor-not-allowed"
                                                             : ""
@@ -496,7 +496,7 @@ export default function Dashboard() {
                                         </button>
                                         <button
                                             onClick={handleProfileUpdate}
-                                            className="px-3 py-1 text-sm bg-[#5146E6] text-white rounded hover:bg-[#4339C7] flex items-center gap-1"
+                                            className="px-3 py-1 text-sm bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:from-emerald-500 hover:to-teal-50 shadow-sm flex items-center gap-1"
                                         >
                                             <FiSave size={14} />
                                             Save
@@ -505,7 +505,7 @@ export default function Dashboard() {
                                 ) : (
                                     <button
                                         onClick={() => setIsEditing(true)}
-                                        className="px-3 py-1 text-sm text-[#5146E6] border border-[#5146E6] rounded hover:bg-[#5146E6] hover:text-white flex items-center gap-1"
+                                        className="px-3 py-1 text-sm text-emerald-700 border border-emerald-200 bg-emerald-50 rounded-xl hover:bg-emerald-600 hover:text-white dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-600 dark:hover:text-white flex items-center gap-1"
                                     >
                                         <FiEdit2 size={14} />
                                         Edit
@@ -529,7 +529,7 @@ export default function Dashboard() {
                                                 isEditing
                                                     ? "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                                                     : "border-transparent bg-gray-100 dark:bg-gray-700"
-                                            } focus:ring-2 focus:ring-[#5146E6] focus:border-transparent`}
+                                            } focus:ring-2 focus:ring-emerald-500 focus:border-transparent`}
                                         />
                                     </div>
 
@@ -547,7 +547,7 @@ export default function Dashboard() {
                                                 isEditing
                                                     ? "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                                                     : "border-transparent bg-gray-100 dark:bg-gray-700"
-                                            } focus:ring-2 focus:ring-[#5146E6] focus:border-transparent`}
+                                            } focus:ring-2 focus:ring-emerald-500 focus:border-transparent`}
                                         />
                                     </div>
 
@@ -565,7 +565,7 @@ export default function Dashboard() {
                                                 isEditing
                                                     ? "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                                                     : "border-transparent bg-gray-100 dark:bg-gray-700"
-                                            } focus:ring-2 focus:ring-[#5146E6] focus:border-transparent`}
+                                            } focus:ring-2 focus:ring-emerald-500 focus:border-transparent`}
                                             placeholder="+1 (555) 123-4567"
                                         />
                                     </div>
@@ -584,7 +584,7 @@ export default function Dashboard() {
                                                 isEditing
                                                     ? "border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                                                     : "border-transparent bg-gray-100 dark:bg-gray-700"
-                                            } focus:ring-2 focus:ring-[#5146E6] focus:border-transparent`}
+                                            } focus:ring-2 focus:ring-emerald-500 focus:border-transparent`}
                                         />
                                     </div>
                                 </form>
@@ -629,7 +629,7 @@ export default function Dashboard() {
                                                 className={`w-full px-4 py-3 rounded-lg border ${
                                                     passwordErrors.current_password
                                                         ? "border-red-500 focus:ring-red-500"
-                                                        : "border-gray-300 dark:border-gray-600 focus:ring-[#5146E6]"
+                                                        : "border-gray-300 dark:border-gray-600 focus:ring-emerald-500"
                                                 } bg-white dark:bg-gray-800 focus:ring-2 focus:border-transparent pr-10`}
                                                 required
                                             />
@@ -676,7 +676,7 @@ export default function Dashboard() {
                                                 className={`w-full px-4 py-3 rounded-lg border ${
                                                     passwordErrors.password
                                                         ? "border-red-500 focus:ring-red-500"
-                                                        : "border-gray-300 dark:border-gray-600 focus:ring-[#5146E6]"
+                                                        : "border-gray-300 dark:border-gray-600 focus:ring-emerald-500"
                                                 } bg-white dark:bg-gray-800 focus:ring-2 focus:border-transparent pr-10`}
                                                 required
                                             />
@@ -738,7 +738,7 @@ export default function Dashboard() {
                                                         ? "border-red-500 focus:ring-red-500"
                                                         : isPasswordMatching
                                                         ? "border-green-500 focus:ring-green-500"
-                                                        : "border-gray-300 dark:border-gray-600 focus:ring-[#5146E6]"
+                                                        : "border-gray-300 dark:border-gray-600 focus:ring-emerald-500"
                                                 } bg-white dark:bg-gray-800 focus:ring-2 focus:border-transparent pr-10`}
                                                 required
                                             />
@@ -771,7 +771,7 @@ export default function Dashboard() {
                                         <button
                                             type="submit"
                                             disabled={isSubmitting}
-                                            className={`px-4 py-2 text-sm font-medium text-white bg-[#5146E6] rounded-lg hover:bg-[#4339C7] flex items-center justify-center gap-2 ${
+                                            className={`px-4 py-2 text-sm font-medium text-white bg-gradient-to-r from-emerald-600 to-teal-600 rounded-xl hover:from-emerald-500 hover:to-teal-50 shadow-sm flex items-center justify-center gap-2 ${
                                                 isSubmitting
                                                     ? "opacity-75 cursor-not-allowed"
                                                     : ""

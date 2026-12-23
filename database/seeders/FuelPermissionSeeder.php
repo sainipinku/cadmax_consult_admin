@@ -73,7 +73,7 @@ class FuelPermissionSeeder extends Seeder
             ]);
         }
 
-        $adminRoles = ConstructionRole::whereIn('slug', ['project_admin', 'admin'])->get();
+        $adminRoles = ConstructionRole::whereIn('slug', ['project_admin', 'admin', 'senior_survey_men'])->get();
         if ($adminRoles->isEmpty()) {
             $adminRoles = collect([
                 ConstructionRole::firstOrCreate(

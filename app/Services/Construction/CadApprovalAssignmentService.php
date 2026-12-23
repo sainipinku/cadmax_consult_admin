@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
 
 class CadApprovalAssignmentService
 {
-    public const ADMIN_ROLE_SLUGS = ['admin', 'project_admin', 'super_admin', 'superadmin'];
+    public const ADMIN_ROLE_SLUGS = ['admin', 'project_admin', 'senior_survey_men', 'super_admin', 'superadmin'];
 
     public function __construct(
         private readonly ConstructionAuthorizationService $authorization,
@@ -240,6 +240,8 @@ class CadApprovalAssignmentService
             $roleLabel = 'Admin';
             if (in_array('super_admin', $adminSlugs, true) || in_array('superadmin', $adminSlugs, true)) {
                 $roleLabel = 'Super Admin';
+            } elseif (in_array('senior_survey_men', $adminSlugs, true) && ! in_array('admin', $adminSlugs, true) && ! in_array('project_admin', $adminSlugs, true)) {
+                $roleLabel = 'Senior Survey Men';
             } elseif (in_array('project_admin', $adminSlugs, true) && ! in_array('admin', $adminSlugs, true)) {
                 $roleLabel = 'Project Admin';
             }
@@ -274,7 +276,7 @@ class CadApprovalAssignmentService
 
         if ($actor instanceof SuperAdmin) {
             $activeRole = strtolower(trim((string) (session('active_role') ?? request()->query('role') ?? '')));
-            if ($activeRole !== '' && ! in_array($activeRole, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin'], true)) {
+            if ($activeRole !== '' && ! in_array($activeRole, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin', 'senior_survey_men'], true)) {
                 return false;
             }
 
