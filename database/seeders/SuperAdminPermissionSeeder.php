@@ -428,10 +428,17 @@ class SuperAdminPermissionSeeder extends Seeder
             $provisioningService->syncAllSuperAdminAndAdminPermissions();
         }
 
-        // 5. Ensure Super Admin members have member role assignments
-        $members = Member::where('slug', 'admin')
-            ->orWhere('slug', 'super-admin')
-            ->orWhereJsonContains('roles', 1)
+        // 5. Ensure genuine Super Admin members have member role assignments (never match role ID 1 = Member)
+        $superAdminLegacyRoleId = Role::whereIn('slug', ['super_admin', 'superadmin'])
+            ->where('slug', '!=', 'member')
+            ->value('id');
+
+        $members = Member::whereIn('slug', ['super-admin', 'super_admin', 'superadmin'])
+            ->orWhereJsonContains('roles', 'super_admin')
+            ->orWhereJsonContains('roles', 'superadmin')
+            ->when($superAdminLegacyRoleId && (int) $superAdminLegacyRoleId !== 1, function ($q) use ($superAdminLegacyRoleId) {
+                $q->orWhereJsonContains('roles', (int) $superAdminLegacyRoleId);
+            })
             ->get();
 
         foreach ($members as $member) {

@@ -337,11 +337,111 @@ class CompanyRoleProvisioningService
             $dirty = true;
         }
 
+        // 5. Clean up polluted super_admin assignments previously created by roles containing ID 1 (Member)
+        if ($this->cleanupPollutedSuperAdminAssignments()) {
+            $dirty = true;
+        }
+
         if ($dirty) {
             ReferenceCatalogCache::forgetSystemRoles();
             ReferenceCatalogCache::forgetConstructionRoles();
             ConstructionAuthorizationService::clearInMemoryCaches();
         }
+    }
+
+    /**
+     * Remove stray `super_admin` construction_member_role_assignments inserted onto regular Members
+     * by the legacy seeder bug that matched `roles` JSON containing ID 1 (Member).
+     */
+    public function cleanupPollutedSuperAdminAssignments(): bool
+    {
+        if (!Schema::hasTable('construction_member_role_assignments') || !Schema::hasTable('members')) {
+            return false;
+        }
+
+        $superAdminCRoleIds = ConstructionRole::withTrashed()
+            ->whereIn('slug', ['super_admin', 'superadmin'])
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if ($superAdminCRoleIds === []) {
+            return false;
+        }
+
+        $assignments = DB::table('construction_member_role_assignments')
+            ->whereIn('role_id', $superAdminCRoleIds)
+            ->where('status', 1)
+            ->get(['id', 'member_id']);
+
+        if ($assignments->isEmpty()) {
+            return false;
+        }
+
+        $superAdminEmails = Schema::hasTable('super_admins')
+            ? SuperAdmin::whereNotNull('email')
+                ->pluck('email')
+                ->map(fn ($e) => strtolower(trim((string) $e)))
+                ->flip()
+                ->all()
+            : [];
+
+        $genuineSuperLegacyIds = Schema::hasTable('roles')
+            ? Role::withTrashed()
+                ->whereIn('slug', ['super_admin', 'superadmin'])
+                ->where('slug', '!=', 'member')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->reject(fn (int $id) => $id === 1)
+                ->values()
+                ->all()
+            : [];
+
+        $memberIds = $assignments->pluck('member_id')->map(fn ($id) => (int) $id)->unique()->all();
+        $membersById = Member::withTrashed()
+            ->whereIn('id', $memberIds)
+            ->get(['id', 'slug', 'email', 'roles', 'designation'])
+            ->keyBy('id');
+
+        $dirty = false;
+        foreach ($assignments as $assignment) {
+            $member = $membersById->get((int) $assignment->member_id);
+            if (!$member) {
+                continue;
+            }
+
+            $slugLower = strtolower(trim((string) ($member->slug ?? '')));
+            $emailLower = strtolower(trim((string) ($member->email ?? '')));
+            $rawRoles = $member->getRawOriginal('roles');
+            $roles = is_array($rawRoles) ? $rawRoles : (json_decode((string) ($rawRoles ?? ''), true) ?: []);
+            $designation = $member->designation;
+            $designationStr = strtolower(is_array($designation) ? implode(' ', $designation) : (string) ($designation ?? ''));
+
+            $isGenuineSuperAdmin = in_array($slugLower, ['super-admin', 'super_admin', 'superadmin'], true)
+                || ($emailLower !== '' && isset($superAdminEmails[$emailLower]))
+                || in_array('super_admin', $roles, true)
+                || in_array('superadmin', $roles, true)
+                || str_contains($designationStr, 'super admin');
+
+            if (!$isGenuineSuperAdmin && $genuineSuperLegacyIds !== []) {
+                foreach ($roles as $r) {
+                    if (is_numeric($r) && in_array((int) $r, $genuineSuperLegacyIds, true)) {
+                        $isGenuineSuperAdmin = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$isGenuineSuperAdmin) {
+                DB::table('construction_member_role_assignments')
+                    ->where('id', $assignment->id)
+                    ->delete();
+                Member::clearInstanceCacheForMember((int) $member->id);
+                $dirty = true;
+            }
+        }
+
+        return $dirty;
     }
 
     /**

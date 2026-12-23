@@ -1,9 +1,18 @@
 import { useState, useRef, useEffect } from "react";
+import { router } from "@inertiajs/react";
 import Loading from "@/Components/Loading";
 import NoData from "@/Components/NoData";
 import EmulateUserButton from "@/Components/EmulateUserButton";
 import DeleteActionButton from "@/Components/DeleteActionButton";
-import { FiCamera, FiPlus, FiEye } from "react-icons/fi";
+import { FiCamera, FiPlus, FiEye, FiX } from "react-icons/fi";
+
+const resolveRemoveRoleUrl = (uuid) => {
+    try {
+        return route("super.employees.remove_role", uuid);
+    } catch {
+        return `/super/employees/remove-role/${uuid}`;
+    }
+};
 
 export default function EmployeeTable({
     employees,
@@ -19,6 +28,26 @@ export default function EmployeeTable({
 }) {
     const [openDropdownId, setOpenDropdownId] = useState(null);
     const [position, setPosition] = useState({ top: 0, left: 0 });
+    const [removingRoleKey, setRemovingRoleKey] = useState(null);
+
+    const handleRemoveRole = (employee, item) => {
+        if (!employee?.uuid || !item) return;
+        const key = `${employee.uuid}:${item.slug || item.name}`;
+        if (removingRoleKey === key) return;
+        setRemovingRoleKey(key);
+
+        router.post(
+            resolveRemoveRoleUrl(employee.uuid),
+            {
+                role_slug: item.slug || "",
+                role_name: item.name || "",
+            },
+            {
+                preserveScroll: true,
+                onFinish: () => setRemovingRoleKey(null),
+            }
+        );
+    };
 
     const handleToggleDropdown = (employeeId, buttonElement) => {
         if (openDropdownId === employeeId) {
@@ -187,31 +216,75 @@ export default function EmployeeTable({
                                         </td>
                                         <td className="p-3">
                                             <div className="flex items-center gap-2">
-                                                <button
-                                                    onClick={() => handleAssignRole && handleAssignRole(employee)}
-                                                    className="flex flex-wrap items-center gap-1.5 hover:opacity-80 transition cursor-pointer text-left group"
-                                                    title="Click to Assign or Update Roles"
-                                                >
-                                                    {member.assigned_role_names && member.assigned_role_names.length > 0 ? (
-                                                        member.assigned_role_names.map((rName, rIdx) => (
-                                                            <span
-                                                                key={rIdx}
-                                                                className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-sm"
-                                                            >
-                                                                {rName}
-                                                            </span>
-                                                        ))
-                                                    ) : (
-                                                        <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 group-hover:border-blue-500">
-                                                            {member.role_name || "Member"}
-                                                        </span>
-                                                    )}
-                                                </button>
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                    {(() => {
+                                                        const roleItems =
+                                                            Array.isArray(member.assigned_role_items) && member.assigned_role_items.length > 0
+                                                                ? member.assigned_role_items
+                                                                : Array.isArray(member.assigned_role_names) && member.assigned_role_names.length > 0
+                                                                    ? member.assigned_role_names.map((rName, rIdx) => ({
+                                                                          slug: Array.isArray(member.assigned_roles) ? member.assigned_roles[rIdx] || rName : rName,
+                                                                          name: rName,
+                                                                          removable: true,
+                                                                      }))
+                                                                    : [];
+
+                                                        if (roleItems.length === 0) {
+                                                            return (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleAssignRole && handleAssignRole(employee)}
+                                                                    className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:border-blue-500 transition cursor-pointer"
+                                                                    title="Click to Assign or Update Roles"
+                                                                >
+                                                                    {member.role_name || "Member"}
+                                                                </button>
+                                                            );
+                                                        }
+
+                                                        return roleItems.map((item, rIdx) => {
+                                                            const roleKey = `${employee.uuid}:${item.slug || item.name}`;
+                                                            const isRemoving = removingRoleKey === roleKey;
+                                                            const canRemove = item.removable !== false;
+
+                                                            return (
+                                                                <span
+                                                                    key={`${item.slug || item.name}-${rIdx}`}
+                                                                    className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shadow-sm"
+                                                                >
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleAssignRole && handleAssignRole(employee)}
+                                                                        className="hover:opacity-80 transition cursor-pointer text-left"
+                                                                        title="Click to Assign or Update Roles"
+                                                                    >
+                                                                        {item.name}
+                                                                    </button>
+                                                                    {canRemove && (
+                                                                        <button
+                                                                            type="button"
+                                                                            disabled={isRemoving}
+                                                                            onClick={(e) => {
+                                                                                e.stopPropagation();
+                                                                                handleRemoveRole(employee, item);
+                                                                            }}
+                                                                            className="inline-flex items-center justify-center w-4 h-4 rounded-full text-indigo-600 hover:bg-rose-100 hover:text-rose-700 dark:text-indigo-300 dark:hover:bg-rose-900/60 dark:hover:text-rose-200 transition disabled:opacity-40 cursor-pointer"
+                                                                            title={`Remove ${item.name}`}
+                                                                            aria-label={`Remove ${item.name}`}
+                                                                        >
+                                                                            <FiX size={11} />
+                                                                        </button>
+                                                                    )}
+                                                                </span>
+                                                            );
+                                                        });
+                                                    })()}
+                                                </div>
 
                                                 <button
                                                     type="button"
                                                     onClick={() => handleAssignRole && handleAssignRole(employee)}
-                                                    className="flex items-center justify-center w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all transform hover:scale-105"
+                                                    className="flex shrink-0 items-center justify-center w-6 h-6 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-all transform hover:scale-105 cursor-pointer"
                                                     title="Assign / Add Role"
                                                 >
                                                     <FiPlus size={14} />

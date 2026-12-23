@@ -888,4 +888,103 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
 
         $this->assertFalse($svc->canManageSeniorSurveyAssignment($vikas->fresh(), $p1));
     }
+
+    public function test_polluted_super_admin_assignment_is_cleaned_and_employee_remove_role_works(): void
+    {
+        [$company, $superAdmin] = $this->createExistingCompanyAndSuperAdmin();
+        $this->seed(RoleSeeder::class);
+
+        $superAdminCRole = ConstructionRole::whereNull('company_id')->where('slug', 'super_admin')->firstOrFail();
+
+        // Genuine SuperAdmin mirror member
+        $genuineSaMember = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'GoRun',
+            'username' => 'gorun',
+            'email' => $superAdmin->email,
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [Role::where('slug', 'super_admin')->value('id')],
+            'slug' => 'super-admin',
+        ]);
+        MemberRoleAssignment::create([
+            'member_id' => $genuineSaMember->id,
+            'role_id' => $superAdminCRole->id,
+            'project_id' => null,
+            'status' => 1,
+        ]);
+
+        // Regular employee who previously had roles = [1] (Member) and got polluted super_admin assignment
+        $vikas = Member::create([
+            'created_by' => $superAdmin->id,
+            'company_name' => $company->name,
+            'name' => 'vikas saini',
+            'username' => 'vikas_saini',
+            'email' => 'vikassaini@gmail.com',
+            'phone' => '9521343377',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [1],
+            'slug' => 'vikas-saini',
+        ]);
+        $vikasEmp = Employee::create([
+            'uuid' => (string) Str::uuid(),
+            'member_id' => $vikas->id,
+            'employee_id' => 'EMP-000635',
+        ]);
+        MemberRoleAssignment::create([
+            'member_id' => $vikas->id,
+            'role_id' => $superAdminCRole->id,
+            'project_id' => null,
+            'status' => 1,
+        ]);
+
+        $project = Project::create([
+            'company_id' => $company->id,
+            'name' => 'Showroom',
+            'project_code' => 'PRJ-00014',
+            'status' => 'active',
+        ]);
+
+        $empCtrl = app(EmployeeController::class);
+        $empCtrl->syncMemberRoles($vikas->id, ['senior_survey_men']);
+
+        // Polluted super_admin assignment must be removed on Vikas, kept on GoRun
+        $this->assertFalse(
+            MemberRoleAssignment::where('member_id', $vikas->id)->where('role_id', $superAdminCRole->id)->exists()
+        );
+        $this->assertTrue(
+            MemberRoleAssignment::where('member_id', $genuineSaMember->id)->where('role_id', $superAdminCRole->id)->exists()
+        );
+
+        Auth::guard('superadmin')->setUser($superAdmin);
+        $indexResp = $empCtrl->index(Request::create('/super/employees/list', 'GET'));
+        $ref = new \ReflectionProperty($indexResp, 'props');
+        $ref->setAccessible(true);
+        $props = $ref->getValue($indexResp);
+        $vikasRow = collect($props['employees']->items())->firstWhere('id', $vikasEmp->id);
+
+        $this->assertNotNull($vikasRow);
+        $serialized = $vikasRow->member->toArray();
+        $this->assertSame(['Senior Survey Men'], $serialized['assigned_role_names']);
+        $this->assertSame('senior_survey_men', $serialized['assigned_role_items'][0]['slug']);
+        $this->assertTrue($serialized['assigned_role_items'][0]['removable']);
+
+        // Remove Senior Survey Men directly via removeRole endpoint
+        $removeReq = Request::create("/super/employees/remove-role/{$vikasEmp->uuid}", 'POST', [
+            'role_slug' => 'senior_survey_men',
+            'role_name' => 'Senior Survey Men',
+        ]);
+        $removeReq->headers->set('Accept', 'application/json');
+        $removeResp = $empCtrl->removeRole($removeReq, $vikasEmp->uuid);
+        $this->assertSame(200, $removeResp->getStatusCode());
+
+        $vikas = $vikas->fresh();
+        $this->assertFalse($vikas->hasRole('senior_survey_men'));
+        $this->assertSame(
+            [],
+            app(ProjectSeniorSurveyAssignmentService::class)->getAssignedSeniorSurveyMenForProjects([$project->id], $company->id)[$project->id]
+        );
+    }
 }

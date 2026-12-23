@@ -1014,6 +1014,10 @@ class Member extends Authenticatable
 
     public function getAssignedRoleNamesAttribute(): array
     {
+        if (array_key_exists('assigned_role_names', $this->attributes) && is_array($this->attributes['assigned_role_names'])) {
+            return array_values($this->attributes['assigned_role_names']);
+        }
+
         $this->syncRoleMemoEpoch();
         if ($this->memoAssignedRoleNames !== null && !$this->isDirty(['roles', 'slug'])) {
             return $this->memoAssignedRoleNames;
