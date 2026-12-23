@@ -104,6 +104,7 @@ export default function ProjectShow({
     );
     const canAssignDraftsman = isRootSuperAdmin || hasPerm("execution.edit") || hasPerm("execution.manage");
     const canAssignApprovalAdminPerm =
+        String(auth?.guard || "").toLowerCase() === "superadmin" &&
         Boolean(canAssignApprovalAdmin) &&
         (isRootSuperAdmin || hasPerm("drawing_approval.assign_admin"));
     const canReviewCad =

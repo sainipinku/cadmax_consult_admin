@@ -5,12 +5,21 @@ import { resolvePermissionState } from "@/lib/constructionPermissions";
 import {
     FaTachometerAlt,
     FaProjectDiagram,
+    FaCalendarCheck,
     FaTruck,
     FaCogs,
     FaHandshake,
     FaUserCircle,
     FaBell,
 } from "react-icons/fa";
+
+const safeRoute = (routeName, fallback = "#") => {
+    try {
+        return route(routeName);
+    } catch {
+        return fallback;
+    }
+};
 
 const navigation = [
     {
@@ -34,6 +43,13 @@ const navigation = [
                 active: ["member.construction.projects.*"],
                 icon: FaProjectDiagram,
                 permissions: ["project.manage", "project.view"],
+            },
+            {
+                label: "Attendance Logs",
+                href: safeRoute("member.construction.attendance.index", "/member/construction/attendance"),
+                active: ["member.construction.attendance.*"],
+                icon: FaCalendarCheck,
+                permissions: ["attendance.view", "attendance.review", "attendance.details", "attendance.manage", "attendance.mark"],
             },
         ],
     },

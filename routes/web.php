@@ -600,16 +600,16 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->name('execution.attendance.review');
 
         Route::get('/attendance', [App\Http\Controllers\SuperAdmin\Construction\AttendanceController::class, 'index'])
-            ->middleware('construction.permission:attendance.view')
+            ->middleware('construction.permission:attendance.view,attendance.review,attendance.details,attendance.manage')
             ->name('attendance.index');
         Route::get('/attendance/export', [App\Http\Controllers\SuperAdmin\Construction\AttendanceController::class, 'export'])
-            ->middleware('construction.permission:attendance.export')
+            ->middleware('construction.permission:attendance.export,attendance.manage')
             ->name('attendance.export');
         Route::get('/attendance/{attendance}', [App\Http\Controllers\SuperAdmin\Construction\AttendanceController::class, 'show'])
-            ->middleware('construction.permission:attendance.details')
+            ->middleware('construction.permission:attendance.details,attendance.view,attendance.review,attendance.manage')
             ->name('attendance.show');
         Route::post('/attendance/{attendance}/review', [App\Http\Controllers\SuperAdmin\Construction\AttendanceController::class, 'review'])
-            ->middleware('construction.permission:attendance.review')
+            ->middleware('construction.permission:attendance.review,attendance.manage')
             ->name('attendance.review');
 
         Route::get('/materials', [App\Http\Controllers\SuperAdmin\Construction\MaterialsController::class, 'index'])
@@ -891,16 +891,16 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->name('execution.attendance.review');
 
         Route::get('/attendance', [App\Http\Controllers\Admin\Construction\AttendanceController::class, 'index'])
-            ->middleware('construction.permission:attendance.view')
+            ->middleware('construction.permission:attendance.view,attendance.review,attendance.details,attendance.manage')
             ->name('attendance.index');
         Route::get('/attendance/export', [App\Http\Controllers\Admin\Construction\AttendanceController::class, 'export'])
-            ->middleware('construction.permission:attendance.export')
+            ->middleware('construction.permission:attendance.export,attendance.manage')
             ->name('attendance.export');
         Route::get('/attendance/{attendance}', [App\Http\Controllers\Admin\Construction\AttendanceController::class, 'show'])
-            ->middleware('construction.permission:attendance.details')
+            ->middleware('construction.permission:attendance.details,attendance.view,attendance.review,attendance.manage')
             ->name('attendance.show');
         Route::post('/attendance/{attendance}/review', [App\Http\Controllers\Admin\Construction\AttendanceController::class, 'review'])
-            ->middleware('construction.permission:attendance.review')
+            ->middleware('construction.permission:attendance.review,attendance.manage')
             ->name('attendance.review');
 
         Route::get('/materials', [App\Http\Controllers\Admin\Construction\MaterialsController::class, 'index'])
@@ -1116,11 +1116,23 @@ Route::prefix('member')->middleware(['member'])->group(function () {
             Route::get('/execution', [App\Http\Controllers\Member\ConstructionController::class, 'execution'])
                 ->middleware('construction.permission:execution_task.manage,dpr.manage,attendance.manage,drafting.manage')
                 ->name('execution.index');
+            Route::get('/attendance', [App\Http\Controllers\Member\Construction\AttendanceController::class, 'index'])
+                ->middleware('construction.permission:attendance.view,attendance.review,attendance.details,attendance.manage,attendance.mark')
+                ->name('attendance.index');
+            Route::get('/attendance/export', [App\Http\Controllers\Member\Construction\AttendanceController::class, 'export'])
+                ->middleware('construction.permission:attendance.export,attendance.manage')
+                ->name('attendance.export');
             Route::post('/attendance/check-in', [App\Http\Controllers\Member\ConstructionController::class, 'attendanceCheckIn'])
-                ->middleware('construction.permission:attendance.manage')
+                ->middleware('construction.permission:attendance.mark,attendance.manage')
                 ->name('attendance.checkin');
+            Route::get('/attendance/{attendance}', [App\Http\Controllers\Member\Construction\AttendanceController::class, 'show'])
+                ->middleware('construction.permission:attendance.details,attendance.view,attendance.review,attendance.manage,attendance.mark')
+                ->name('attendance.show');
+            Route::post('/attendance/{attendance}/review', [App\Http\Controllers\Member\Construction\AttendanceController::class, 'review'])
+                ->middleware('construction.permission:attendance.review,attendance.manage')
+                ->name('attendance.review');
             Route::post('/attendance/{attendance}/check-out', [App\Http\Controllers\Member\ConstructionController::class, 'attendanceCheckOut'])
-                ->middleware('construction.permission:attendance.manage')
+                ->middleware('construction.permission:attendance.mark,attendance.manage')
                 ->name('attendance.checkout');
             Route::post('/tasks/{task}/progress', [App\Http\Controllers\Member\ConstructionController::class, 'updateTaskProgress'])
                 ->middleware('construction.permission:execution_task.manage')

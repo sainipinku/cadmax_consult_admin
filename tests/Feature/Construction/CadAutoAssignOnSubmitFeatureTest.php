@@ -255,9 +255,17 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
         $globalPage->assertOk();
         $this->assertCount(0, collect($globalPage->inertiaProps('pending_assigned_cad_approvals')));
 
-        // Global admin can re-assign (transfer) the approval to themselves
-        $reassignRes = $this->actingOnlyAs($f['globalAdmin'], 'admin')
+        // Global admin (Member) cannot re-assign CAD approvals (SuperAdmin only)
+        $adminReassignRes = $this->actingOnlyAs($f['globalAdmin'], 'admin')
             ->post(route('admin.construction.projects.drawing-approvals.assign-admin', $f['project']->id), [
+                'drawing_approval_id' => $approval->id,
+                'assignee_key' => "member:{$f['globalAdmin']->id}",
+            ]);
+        $adminReassignRes->assertStatus(403);
+
+        // Project's SuperAdmin can re-assign (transfer) the approval to globalAdmin
+        $reassignRes = $this->actingOnlyAs($f['superAdmin'], 'superadmin')
+            ->post(route('super.construction.projects.drawing-approvals.assign-admin', $f['project']->id), [
                 'drawing_approval_id' => $approval->id,
                 'assignee_key' => "member:{$f['globalAdmin']->id}",
             ]);
@@ -352,12 +360,12 @@ class CadAutoAssignOnSubmitFeatureTest extends TestCase
         $this->assertNull($approval4->assigned_to_type);
         $this->assertNull($approval4->assigned_to_id);
 
-        // Global admin & SuperAdmin see 0 pending auto-assigned approvals, while manual assignment remains available.
+        // Global admin sees canAssignApprovalAdmin=false; SuperAdmin sees canAssignApprovalAdmin=true.
         $globalPage = $this->actingOnlyAs($f['globalAdmin'], 'admin')
             ->get(route('admin.construction.projects.show', $f['project']->id));
         $globalPage->assertOk();
         $globalPage->assertInertia(fn ($page) => $page
-            ->where('canAssignApprovalAdmin', true)
+            ->where('canAssignApprovalAdmin', false)
             ->has('pending_assigned_cad_approvals', 0)
         );
 

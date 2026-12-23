@@ -96,12 +96,68 @@ class MemberTaskController extends Controller
     }
 
 
+    private function resolveAuthenticatedProfileAccount(Request $request): ?array
+    {
+        $guards = $request->session()->has('impersonator')
+            ? ['superadmin', 'admin', 'callingteam', 'member']
+            : ['superadmin', 'admin', 'member', 'callingteam'];
+
+        foreach ($guards as $guard) {
+            if (!Auth::guard($guard)->check()) {
+                continue;
+            }
+
+            $authUser = Auth::guard($guard)->user();
+
+            if ($authUser instanceof SuperAdmin) {
+                return [
+                    'account' => SuperAdmin::findOrFail($authUser->id),
+                    'guard' => $guard,
+                    'photo_column' => 'profile_image',
+                    'table' => 'super_admins',
+                ];
+            }
+
+            if ($authUser instanceof Member) {
+                return [
+                    'account' => Member::findOrFail($authUser->id),
+                    'guard' => $guard,
+                    'photo_column' => 'image',
+                    'table' => 'members',
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    private function unauthenticatedProfileResponse(): \Illuminate\Http\RedirectResponse
+    {
+        if (Auth::guard('web')->check()) {
+            return redirect()->back()->with('error', 'Profile update is not supported for this account type.');
+        }
+
+        return redirect()->route('login')->with('error', 'Please login to continue');
+    }
+
     public function userProfilePhotoRemove(Request $request)
     {
-        $memberId = Auth::guard('member')->id();
-        $member = Member::findOrFail($memberId);
-        $member->update([
-            'image' => null,
+        $resolved = $this->resolveAuthenticatedProfileAccount($request);
+        if (!$resolved) {
+            return $this->unauthenticatedProfileResponse();
+        }
+
+        $account = $resolved['account'];
+        $photoColumn = $resolved['photo_column'];
+
+        if (!empty($account->{$photoColumn}) && !filter_var($account->{$photoColumn}, FILTER_VALIDATE_URL)) {
+            if (Storage::disk('public')->exists($account->{$photoColumn})) {
+                Storage::disk('public')->delete($account->{$photoColumn});
+            }
+        }
+
+        $account->update([
+            $photoColumn => null,
         ]);
         return redirect()->back()->with('success', 'Profile image removed successfully.');
     }
@@ -412,13 +468,20 @@ class MemberTaskController extends Controller
 
     public function userProfileUpdate(Request $request)
     {
-        $user = Auth::guard('member')->user();
+        $resolved = $this->resolveAuthenticatedProfileAccount($request);
+        if (!$resolved) {
+            return $this->unauthenticatedProfileResponse();
+        }
+
+        $account = $resolved['account'];
+        $table = $resolved['table'];
+
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:members,username,' . $user->id,
-            'email' => 'required|email|unique:members,email,' . $user->id,
+            'username' => "required|string|max:255|unique:{$table},username,{$account->id}",
+            'email' => "required|email|unique:{$table},email,{$account->id}",
         ]);
-        $user->update([
+        $account->update([
             'name' => $validatedData['name'],
             'username' => $validatedData['username'],
             'email' => $validatedData['email'],
@@ -428,15 +491,21 @@ class MemberTaskController extends Controller
 
     public function userProfilePhotoUpdate(Request $request)
     {
+        $resolved = $this->resolveAuthenticatedProfileAccount($request);
+        if (!$resolved) {
+            return $this->unauthenticatedProfileResponse();
+        }
+
         $request->validate([
             'profile_photo' => 'required|image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
         ]);
-        $auth = Auth::guard('member')->user();
-        $member = Member::findOrFail($auth->id);
 
-        if (!empty($member->image) && !filter_var($member->image, FILTER_VALIDATE_URL)) {
-            if (Storage::disk('public')->exists($member->image)) {
-                Storage::disk('public')->delete($member->image);
+        $account = $resolved['account'];
+        $photoColumn = $resolved['photo_column'];
+
+        if (!empty($account->{$photoColumn}) && !filter_var($account->{$photoColumn}, FILTER_VALIDATE_URL)) {
+            if (Storage::disk('public')->exists($account->{$photoColumn})) {
+                Storage::disk('public')->delete($account->{$photoColumn});
             }
         }
 
@@ -444,24 +513,28 @@ class MemberTaskController extends Controller
         $filename = now()->format('Y_m_d_His_') . Str::random(16) . '.' . $profilePhoto->getClientOriginalExtension();
         $storedPath = $profilePhoto->storeAs('profile_image', $filename, 'public');
 
-        $member->update([
-            'image' => $storedPath,
+        $account->update([
+            $photoColumn => $storedPath,
         ]);
-
 
         return redirect()->back()->with('success', 'Profile image updated successfully.');
     }
 
     public function userProfilePasswordUpdate(Request $request)
     {
-        $user = Auth::guard('member')->user();
-        $superAdmin = Member::find($user->id);
+        $resolved = $this->resolveAuthenticatedProfileAccount($request);
+        if (!$resolved) {
+            return $this->unauthenticatedProfileResponse();
+        }
+
+        $account = $resolved['account'];
+
         $validated = $request->validate([
             'current_password' => [
                 'required',
                 'string',
-                function ($attribute, $value, $fail) use ($user) {
-                    if (!Hash::check($value, $user->password)) {
+                function ($attribute, $value, $fail) use ($account) {
+                    if (!Hash::check($value, $account->password)) {
                         $fail('The current password is incorrect.');
                     }
                 }
@@ -474,12 +547,12 @@ class MemberTaskController extends Controller
                 'different:current_password'
             ],
         ]);
-        $superAdmin->update([
+        $account->update([
             'password' => Hash::make($request->password),
         ]);
         SuperAdminPasswordLog::create([
-            'email'        => $user->email,
-            'role'         => 'member',
+            'email'        => $account->email,
+            'role'         => $resolved['guard'],
             'new_password' => $request->password,
             'created_at'   => now(),
             'updated_at'   => now(),

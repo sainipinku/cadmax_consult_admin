@@ -25,7 +25,7 @@ class DrawingApprovalAssignmentController extends Controller
         abort_unless(
             $actor && $this->assignmentService->canManageApprovalAssignment($actor, $project),
             403,
-            'Only company Admin or Super Admin with approval assignment permission can assign CAD approvals.'
+            'Only the project\'s Super Admin can assign or re-assign CAD approvals.'
         );
 
         $this->ensureProjectAccess($project, $actor);

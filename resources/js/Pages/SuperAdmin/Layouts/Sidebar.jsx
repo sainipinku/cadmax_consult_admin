@@ -286,7 +286,7 @@ export default function Sidebar({ isOpen, onClose }) {
         .map((group) => {
             const items = group.items
                 .filter((item) => {
-                    if (item.companySuperAdminOnly && !isCompanySuperAdmin) return false;
+                    if (item.companySuperAdminOnly && !isCompanySuperAdmin && !isProjectOwner) return false;
                     if (isProjectOwner) return true;
                     if (item.superAdminOnly && !isSuperAdmin) return false;
                     if (item.superAdminRoleManagerOnly && !canManageRoles) return false;

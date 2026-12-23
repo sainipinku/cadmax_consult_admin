@@ -3259,7 +3259,7 @@ $completed = SurveyPlan::whereHas(
             'check_in_at' => $nowKolkata,
             'attendance_type' => $attendanceType,
             'notes' => $notes,
-            'status' => 'submitted',
+            'status' => 'pending',
         ];
         if (
             is_numeric($latitude)

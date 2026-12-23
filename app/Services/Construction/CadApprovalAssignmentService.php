@@ -261,12 +261,17 @@ class CadApprovalAssignmentService
     }
 
     /**
-     * Check whether the actor is an Admin or Super Admin of this project's company
-     * AND holds the `drawing_approval.assign_admin` permission.
+     * Check whether the actor is the Super Admin of this project's company (or root Project Owner SuperAdmin).
+     * Regular company Admins (Member accounts) cannot assign or re-assign CAD approvals.
      */
     public function canManageApprovalAssignment(?Model $actor, Project $project): bool
     {
-        if (! $actor) {
+        if (! $actor instanceof SuperAdmin) {
+            return false;
+        }
+
+        $activeRole = strtolower(trim((string) (session('active_role') ?? request()->query('role') ?? '')));
+        if ($activeRole !== '' && ! in_array($activeRole, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner'], true)) {
             return false;
         }
 
@@ -274,43 +279,10 @@ class CadApprovalAssignmentService
             return true;
         }
 
-        if ($actor instanceof SuperAdmin) {
-            $activeRole = strtolower(trim((string) (session('active_role') ?? request()->query('role') ?? '')));
-            if ($activeRole !== '' && ! in_array($activeRole, ['super_admin', 'superadmin', 'crm_super_admin', 'project_owner', 'admin', 'project_admin', 'senior_survey_men'], true)) {
-                return false;
-            }
+        $projectCompanyId = (int) ($project->company_id ?? 0);
+        $actorCompanyId = (int) ($actor->company_id ?? 0);
 
-            if ($actor->company_id && (int) $actor->company_id !== (int) $project->company_id) {
-                return false;
-            }
-
-            return true;
-        }
-
-        if (! $actor instanceof Member) {
-            return false;
-        }
-
-        if (! $this->memberBelongsToProjectCompany($actor, $project)) {
-            return false;
-        }
-
-        if (! $this->isMemberAdminRole($actor, $project)) {
-            return false;
-        }
-
-        // Evaluate company-scoped / project-scoped ConstructionRole permissions first so
-        // per-company permission grants and revocations take effect deterministically.
-        $companyScopedPerms = $this->memberCompanyScopedPermissionSlugs($actor, $project);
-        if ($companyScopedPerms !== null) {
-            return in_array('drawing_approval.assign_admin', $companyScopedPerms, true);
-        }
-
-        return $this->authorization->hasAnyPermission(
-            $actor,
-            ['drawing_approval.assign_admin'],
-            null
-        );
+        return $projectCompanyId > 0 && $actorCompanyId === $projectCompanyId;
     }
 
     /**

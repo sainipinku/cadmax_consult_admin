@@ -305,7 +305,7 @@ class ConstructionController extends Controller
             ),
             'attendanceRecords' => fn ($query) => $this->withPermission(
                 $query->with(['member', 'executionTask'])->latest('attendance_date'),
-                ['attendance.mark', 'attendance.manage', 'attendance.review'],
+                ['attendance.view', 'attendance.details', 'attendance.mark', 'attendance.manage', 'attendance.review'],
                 $permissions
             ),
             'materialStocks' => fn ($query) => $this->withPermission(

@@ -987,4 +987,207 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
             app(ProjectSeniorSurveyAssignmentService::class)->getAssignedSeniorSurveyMenForProjects([$project->id], $company->id)[$project->id]
         );
     }
+
+    public function test_product_super_admin_sees_and_manages_all_company_senior_surveyors_in_hod_department(): void
+    {
+        $this->seed(PermissionSeeder::class);
+        $this->seed(RoleSeeder::class);
+
+        $goRunCompany = Company::create(['name' => 'GoRun', 'status' => 'active']);
+        $buildCorpCompany = Company::create(['name' => 'BuildCorp', 'status' => 'active']);
+
+        $productOwner = SuperAdmin::create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => null,
+            'is_project_owner' => 1,
+            'roles' => ['super_admin'],
+            'name' => 'Super Admin',
+            'email' => 'superadmin@gmail.com',
+            'username' => 'superadmin',
+            'phone' => '9999999999',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+        ]);
+
+        $goRunAdmin = SuperAdmin::create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => $goRunCompany->id,
+            'is_project_owner' => 0,
+            'roles' => ['super_admin'],
+            'name' => 'GoRun',
+            'email' => 'gorun@gmail.com',
+            'username' => 'gorun',
+            'phone' => '9888888888',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+        ]);
+
+        $buildCorpAdmin = SuperAdmin::create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => $buildCorpCompany->id,
+            'is_project_owner' => 0,
+            'roles' => ['super_admin'],
+            'name' => 'BuildCorp Admin',
+            'email' => 'buildcorp@gmail.com',
+            'username' => 'buildcorp',
+            'phone' => '9777777777',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+        ]);
+
+        app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($goRunCompany->id);
+        app(CompanyRoleProvisioningService::class)->ensureSeniorSurveyMenProvisioned($buildCorpCompany->id);
+
+        $hodCtrl = app(HodDepartmentController::class);
+        $empCtrl = app(EmployeeController::class);
+
+        // 1. GoRun creates Ajay Saini via HodDepartmentController@storeSenior
+        Auth::guard('superadmin')->setUser($goRunAdmin);
+        $hodCtrl->storeSenior(Request::create('/super/hod-department/senior', 'POST', [
+            'name' => 'Ajay Saini',
+            'email' => 'ajay@gmail.com',
+            'phone' => '9521333411',
+            'role' => 'Senior Surveyor / Survey Man',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ]));
+
+        // 2. GoRun assigns Senior Survey Men to existing employee vikas saini
+        $vikas = Member::create([
+            'created_by' => $goRunAdmin->id,
+            'company_name' => $goRunCompany->name,
+            'name' => 'vikas saini',
+            'username' => 'vikassaini',
+            'email' => 'vikassaini@gmail.com',
+            'phone' => '9521343377',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+            'roles' => [1],
+            'slug' => 'vikas-saini',
+        ]);
+        $vikasEmp = Employee::create([
+            'uuid' => (string) Str::uuid(),
+            'member_id' => $vikas->id,
+            'employee_id' => 'EMP-000635',
+        ]);
+        $empCtrl->syncMemberRoles($vikas->id, ['senior_survey_men']);
+
+        // 3. BuildCorp creates its own Senior Surveyor
+        Auth::guard('superadmin')->setUser($buildCorpAdmin);
+        $hodCtrl->storeSenior(Request::create('/super/hod-department/senior', 'POST', [
+            'name' => 'Rohan Mehta',
+            'email' => 'rohan@buildcorp.test',
+            'phone' => '9111111111',
+            'role' => 'Senior Surveyor / Survey Man',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ]));
+        $buildCorpSenior = Member::where('email', 'rohan@buildcorp.test')->firstOrFail();
+
+        $extractProps = static function ($inertiaResponse): array {
+            $ref = new \ReflectionProperty($inertiaResponse, 'props');
+            $ref->setAccessible(true);
+            return $ref->getValue($inertiaResponse);
+        };
+
+        // 4. GoRun sees only GoRun's 2 Senior Surveyors and cannot modify BuildCorp's
+        Auth::guard('superadmin')->setUser($goRunAdmin);
+        $goRunProps = $extractProps($hodCtrl->index(Request::create('/super/hod-department', 'GET')));
+        $goRunNames = collect($goRunProps['seniorSurveyors'])->pluck('name')->sort()->values()->all();
+        $this->assertSame(['Ajay Saini', 'vikas saini'], $goRunNames);
+        $this->assertFalse($goRunProps['isProjectOwner']);
+        foreach ($goRunProps['seniorSurveyors'] as $row) {
+            $this->assertSame('GoRun', $row->resolved_company_name);
+        }
+
+        try {
+            $hodCtrl->toggleSeniorStatus($buildCorpSenior);
+            $this->fail('GoRun SuperAdmin must not toggle BuildCorp Senior Surveyor.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+            $this->assertSame(404, $e->getStatusCode());
+        }
+
+        // 5. Product Super Admin (with company_id = null) sees ALL 3 Senior Surveyors with real company names
+        Auth::guard('superadmin')->setUser($productOwner);
+        $ownerProps = $extractProps($hodCtrl->index(Request::create('/super/hod-department', 'GET')));
+        $this->assertTrue($ownerProps['isProjectOwner']);
+        $this->assertCount(2, $ownerProps['companies']);
+
+        $byEmail = collect($ownerProps['seniorSurveyors'])->keyBy('email');
+        $this->assertCount(3, $byEmail);
+        $this->assertSame('GoRun', $byEmail['ajay@gmail.com']->resolved_company_name);
+        $this->assertSame($goRunCompany->id, $byEmail['ajay@gmail.com']->resolved_company_id);
+        $this->assertSame('GoRun', $byEmail['vikassaini@gmail.com']->resolved_company_name);
+        $this->assertSame('BuildCorp', $byEmail['rohan@buildcorp.test']->resolved_company_name);
+
+        // Even if Product Super Admin has a company_id pointing to BuildCorp, it still sees all companies
+        $productOwnerWithCompany = SuperAdmin::create([
+            'uuid' => (string) Str::uuid(),
+            'company_id' => $buildCorpCompany->id,
+            'roles' => ['super_admin'],
+            'name' => 'Root Owner With Company',
+            'email' => 'owner2@gmail.com',
+            'username' => 'owner2',
+            'phone' => '9666666666',
+            'password' => Hash::make('secret123'),
+            'status' => 1,
+        ]);
+        $productOwnerWithCompany->forceFill(['is_project_owner' => 1])->save();
+        $productOwnerWithCompany = $productOwnerWithCompany->fresh();
+        Auth::guard('superadmin')->setUser($productOwnerWithCompany);
+        $owner2Props = $extractProps($hodCtrl->index(Request::create('/super/hod-department', 'GET')));
+        $this->assertCount(3, $owner2Props['seniorSurveyors']);
+
+        // 6. Product Super Admin creates, updates, toggles status, and removes a Senior Surveyor under GoRun
+        Auth::guard('superadmin')->setUser($productOwner);
+        $hodCtrl->storeSenior(Request::create('/super/hod-department/senior', 'POST', [
+            'company_id' => $goRunCompany->id,
+            'name' => 'Owner Created Senior',
+            'email' => 'owner.senior@gorun.test',
+            'phone' => '9444444444',
+            'role' => 'Senior Surveyor / Survey Man',
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+        ]));
+        $ownerCreated = Member::where('email', 'owner.senior@gorun.test')->firstOrFail();
+        $this->assertSame('GoRun', $ownerCreated->company_name);
+        $this->assertSame($goRunAdmin->id, (int) $ownerCreated->created_by);
+
+        // GoRun also sees the Senior Surveyor created for GoRun by Product Super Admin
+        Auth::guard('superadmin')->setUser($goRunAdmin);
+        $goRunPropsAfter = $extractProps($hodCtrl->index(Request::create('/super/hod-department', 'GET')));
+        $this->assertTrue(collect($goRunPropsAfter['seniorSurveyors'])->pluck('email')->contains('owner.senior@gorun.test'));
+
+        Auth::guard('superadmin')->setUser($productOwner);
+        $hodCtrl->updateSenior(Request::create("/super/hod-department/senior/{$ownerCreated->id}", 'PUT', [
+            'name' => 'Owner Updated Senior',
+            'email' => 'owner.senior@gorun.test',
+            'phone' => '9444444445',
+            'role' => 'Senior Surveyor / Survey Man',
+        ]), $ownerCreated);
+        $this->assertSame('Owner Updated Senior', $ownerCreated->fresh()->name);
+
+        $hodCtrl->toggleSeniorStatus($ownerCreated->fresh());
+        $this->assertSame(0, (int) $ownerCreated->fresh()->status);
+
+        $hodCtrl->removeSenior($ownerCreated->fresh());
+        $this->assertNull(Member::find($ownerCreated->id));
+        $this->assertFalse(DB::table('hod_senior_surveyors')->where('senior_surveyor_member_id', $ownerCreated->id)->exists());
+
+        // 7. Removing Senior Survey Men role via EmployeeController@removeRole removes vikas from HOD listing
+        Auth::guard('superadmin')->setUser($goRunAdmin);
+        $removeReq = Request::create("/super/employees/remove-role/{$vikasEmp->uuid}", 'POST', [
+            'role_slug' => 'senior_survey_men',
+            'role_name' => 'Senior Survey Men',
+        ]);
+        $removeReq->headers->set('Accept', 'application/json');
+        $empCtrl->removeRole($removeReq, $vikasEmp->uuid);
+
+        $this->assertFalse(DB::table('hod_senior_surveyors')->where('senior_surveyor_member_id', $vikas->id)->exists());
+
+        Auth::guard('superadmin')->setUser($productOwner);
+        $ownerPropsFinal = $extractProps($hodCtrl->index(Request::create('/super/hod-department', 'GET')));
+        $finalEmails = collect($ownerPropsFinal['seniorSurveyors'])->pluck('email')->sort()->values()->all();
+        $this->assertSame(['ajay@gmail.com', 'rohan@buildcorp.test'], $finalEmails);
+    }
 }

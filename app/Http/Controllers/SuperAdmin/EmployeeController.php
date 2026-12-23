@@ -962,6 +962,12 @@ class EmployeeController extends Controller
                     ->update(['status' => 'inactive', 'updated_at' => now()]);
             }
 
+            if ($normalizedLower === 'senior_survey_men' && \Illuminate\Support\Facades\Schema::hasTable('hod_senior_surveyors')) {
+                \Illuminate\Support\Facades\DB::table('hod_senior_surveyors')
+                    ->where('senior_surveyor_member_id', $member->id)
+                    ->delete();
+            }
+
             $matchingLegacyRoleIds = Role::withTrashed()
                 ->where(function ($q) use ($slugVariants, $roleName, $rawToken) {
                     $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(slug)'), $slugVariants);
@@ -1148,6 +1154,12 @@ class EmployeeController extends Controller
                     }
                 })
                 ->update(['status' => 'inactive', 'updated_at' => now()]);
+        }
+
+        if (!$assigningSeniorSurveyMen && \Illuminate\Support\Facades\Schema::hasTable('hod_senior_surveyors')) {
+            \Illuminate\Support\Facades\DB::table('hod_senior_surveyors')
+                ->where('senior_surveyor_member_id', $memberId)
+                ->delete();
         }
 
         // Preserve any existing protected admin legacy role IDs on the member

@@ -6,6 +6,14 @@ import SuperAdminLayout from "@/Pages/SuperAdmin/Layouts/AuthenticatedLayout";
 import AdminLayout from "@/Pages/Admin/Layouts/AuthenticatedLayout";
 import MemberLayout from "@/Pages/Member/Layouts/AuthenticatedLayout";
 
+const safeRoute = (routeName, fallback = "#") => {
+    try {
+        return route(routeName);
+    } catch {
+        return fallback;
+    }
+};
+
 const variantConfig = {
     super: {
         layout: SuperAdminLayout,
@@ -39,6 +47,7 @@ const variantConfig = {
         items: [
             { label: "Project Dashboard", href: route("member.dashboard"), active: "member.construction.dashboard", permissions: ["dashboard.view"] },
             { label: "Assigned Projects", href: route("member.construction.projects.index"), active: "member.construction.projects.*", permissions: ["project.manage", "project.view"] },
+            { label: "Attendance Logs", href: safeRoute("member.construction.attendance.index", "/member/construction/attendance"), active: "member.construction.attendance.*", permissions: ["attendance.view", "attendance.review", "attendance.details", "attendance.manage", "attendance.mark"] },
             { label: "Site Execution", href: route("member.construction.execution.index"), active: "member.construction.execution.*", permissions: ["execution_task.manage", "execution.task.view", "execution.manage", "execution.view", "dpr.manage", "attendance.manage"] },
             { label: "Vehicle Tracking", href: route("member.construction.vehicles.index"), active: "member.construction.vehicles.*", permissions: ["vehicle_tracking.manage", "vehicle.manage"] },
             { label: "Equipment Tracking", href: route("member.construction.equipment.index"), active: "member.construction.equipment.*", permissions: ["equipment_tracking.manage", "equipment_tracking.view", "equipment_allocation.manage", "equipment_usage.manage", "equipment.manage"] },

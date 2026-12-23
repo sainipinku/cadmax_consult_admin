@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { router } from "@inertiajs/react";
 import {
     FaTimes,
@@ -22,11 +22,21 @@ export default function AttendanceDetailModal({
     variant = "super",
     canReview = true,
 }) {
-    if (!isOpen || !record) return null;
+    const normalizeStatus = (val) =>
+        !val || val === "submitted" ? "pending" : val;
 
-    const [status, setStatus] = useState(record.status || "approved");
-    const [reviewNotes, setReviewNotes] = useState(record.review_notes || "");
+    const [status, setStatus] = useState(normalizeStatus(record?.status) || "approved");
+    const [reviewNotes, setReviewNotes] = useState(record?.review_notes || "");
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (record) {
+            setStatus(normalizeStatus(record.status));
+            setReviewNotes(record.review_notes || "");
+        }
+    }, [record?.id, record?.status, record?.review_notes]);
+
+    if (!isOpen || !record) return null;
 
     const hasCheckInCoords =
         record.check_in_latitude !== null &&
@@ -55,9 +65,11 @@ export default function AttendanceDetailModal({
         setIsSubmitting(true);
 
         const reviewRoute =
-            variant === "admin"
-                ? route("admin.construction.attendance.review", record.id)
-                : route("super.construction.attendance.review", record.id);
+            variant === "member"
+                ? route("member.construction.attendance.review", record.id)
+                : variant === "admin"
+                    ? route("admin.construction.attendance.review", record.id)
+                    : route("super.construction.attendance.review", record.id);
 
         router.post(
             reviewRoute,
@@ -301,7 +313,7 @@ export default function AttendanceDetailModal({
                     </div>
 
                     {/* Notes & Verification Form */}
-                    {canReview && (
+                    {canReview && !record.is_readonly && (
                         <form onSubmit={handleReviewSubmit} className="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-3 dark:bg-[#141b2e] dark:border-[#22304e]">
                             <div className="flex items-center justify-between">
                                 <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
