@@ -113,9 +113,11 @@ class MemberRoleRedirectResolver
                 in_array($normalizedSession, $allHeldRoles, true)
                 || ($hasAdminPrivilege && in_array($normalizedSession, self::ADMIN_SLUGS, true))
             )) {
+                $sessionUrl = $this->routeForSlug($normalizedSession, $defaultRouteName);
+                $isAdminPanel = in_array($normalizedSession, self::ADMIN_SLUGS, true);
                 return [
                     'active_role' => $normalizedSession,
-                    'url' => $this->routeForSlug($normalizedSession, $defaultRouteName),
+                    'url' => $this->resolvePermittedLandingUrl($member, $sessionUrl, $isAdminPanel, $normalizedSession),
                 ];
             }
         }
@@ -129,9 +131,10 @@ class MemberRoleRedirectResolver
                 $adminSlug = 'admin';
             }
 
+            $defaultUrl = route('admin.dashboard');
             return [
                 'active_role' => $adminSlug,
-                'url' => route('admin.dashboard'),
+                'url' => $this->resolvePermittedLandingUrl($member, $defaultUrl, true, $adminSlug),
             ];
         }
 
@@ -149,9 +152,11 @@ class MemberRoleRedirectResolver
         $primaryRole = $primaryRole ?? ($normalizedRoleIds[0] ?? $fallbackSlug);
 
         if ($primaryRole !== null && $primaryRole !== 'member') {
+            $defaultUrl = $this->routeForSlug($primaryRole, $defaultRouteName);
+            $isAdminPanel = in_array($primaryRole, self::ADMIN_SLUGS, true);
             return [
                 'active_role' => $primaryRole,
-                'url' => $this->routeForSlug($primaryRole, $defaultRouteName),
+                'url' => $this->resolvePermittedLandingUrl($member, $defaultUrl, $isAdminPanel, $primaryRole),
             ];
         }
 
@@ -159,8 +164,140 @@ class MemberRoleRedirectResolver
 
         return [
             'active_role' => $primaryRole,
-            'url' => $fallbackUrl,
+            'url' => $this->resolvePermittedLandingUrl($member, $fallbackUrl, false, $primaryRole),
         ];
+    }
+
+    /**
+     * Redirect the member to their preferred landing URL if permitted, otherwise to the
+     * first ERP route they have permission to access, falling back to their profile page.
+     */
+    public function resolvePermittedLandingUrl(
+        Member $member,
+        string $defaultUrl,
+        bool $isAdminPanel,
+        ?string $activeRoleSlug = null
+    ): string {
+        try {
+            if (!\Illuminate\Support\Facades\Schema::hasTable('construction_permissions')
+                || \App\Models\Permission::query()->doesntExist()
+            ) {
+                return $defaultUrl;
+            }
+
+            $authSvc = app(\App\Services\Construction\ConstructionAuthorizationService::class);
+            if ($authSvc->isProjectOwner($member)) {
+                return $defaultUrl;
+            }
+
+            $previousRole = session('active_role');
+            if ($activeRoleSlug !== null && $activeRoleSlug !== '') {
+                session(['active_role' => $activeRoleSlug]);
+                \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+            }
+
+            try {
+                $userPerms = $authSvc->permissionsFor($member);
+                if (empty($userPerms)) {
+                    return $this->safeProfileFallbackUrl($isAdminPanel, $defaultUrl);
+                }
+
+                $defaultRoutePerms = $this->requiredPermissionsForLandingUrl($defaultUrl);
+                if ($defaultRoutePerms === [] || $authSvc->matchesAnyPermission($userPerms, $defaultRoutePerms)) {
+                    return $defaultUrl;
+                }
+
+                $candidates = $isAdminPanel
+                    ? [
+                        ['admin.construction.dashboard', ['dashboard.view']],
+                        ['admin.construction.projects.index', ['project.view', 'project.manage']],
+                        ['admin.construction.attendance.index', ['attendance.view', 'attendance.review', 'attendance.details', 'attendance.manage']],
+                        ['admin.construction.vehicles.index', ['vehicle_tracking.view', 'vehicle_tracking.manage', 'vehicle_assignment.manage']],
+                        ['admin.construction.fuel.index', ['fuel_entry.view', 'fuel_entry.verify', 'fuel_entry.details']],
+                        ['admin.construction.equipment.index', ['equipment_tracking.view', 'equipment_tracking.manage', 'equipment_allocation.manage', 'equipment_usage.manage']],
+                        ['admin.construction.billing.index', ['billing.view', 'billing.manage', 'billing_invoice.manage', 'billing_payment.manage']],
+                        ['admin.construction.handover.index', ['handover.view', 'handover.manage', 'project_closure.manage']],
+                        ['super.construction.clients.index', ['client.view', 'client.manage']],
+                        ['super.employees.list', ['employee.view', 'employee.manage']],
+                        ['super.vehicles.list', ['vehicle.view', 'vehicle.manage']],
+                        ['super.equipment.categories.list', ['equipment_category.view', 'equipment_category.manage']],
+                        ['super.equipment.list', ['equipment.view', 'equipment.manage']],
+                        ['super.audit_logs.index', ['audit_log.view', 'audit_log.manage', 'activity_log.view']],
+                        ['super.role.list', ['role.view', 'role.manage', 'role.assign_permissions', 'role.create', 'role.edit']],
+                    ]
+                    : [
+                        ['member.construction.dashboard', ['dashboard.view']],
+                        ['member.construction.projects.index', ['project.view', 'project.manage', 'drafting.manage']],
+                        ['member.construction.execution.index', ['execution_task.manage', 'dpr.manage', 'attendance.manage', 'drafting.manage']],
+                        ['member.construction.attendance.index', ['attendance.view', 'attendance.review', 'attendance.details', 'attendance.manage', 'attendance.mark']],
+                        ['member.construction.vehicles.index', ['vehicle_tracking.view', 'vehicle_tracking.manage', 'vehicle.view', 'vehicle.manage']],
+                        ['member.construction.equipment.index', ['equipment_tracking.view', 'equipment_tracking.manage', 'equipment_allocation.manage', 'equipment_usage.manage', 'equipment.view', 'equipment.manage']],
+                        ['member.construction.handover.index', ['handover.view', 'handover.manage', 'project_closure.manage']],
+                        ['super.construction.billing.index', ['billing.view', 'billing.manage', 'billing_invoice.manage', 'billing_payment.manage']],
+                        ['super.construction.clients.index', ['client.view', 'client.manage']],
+                        ['super.employees.list', ['employee.view', 'employee.manage']],
+                        ['super.vehicles.list', ['vehicle.view', 'vehicle.manage']],
+                        ['super.construction.fuel.index', ['fuel_entry.view', 'fuel_entry.verify', 'fuel_entry.details']],
+                        ['super.equipment.categories.list', ['equipment_category.view', 'equipment_category.manage']],
+                        ['super.equipment.list', ['equipment.view', 'equipment.manage']],
+                        ['super.audit_logs.index', ['audit_log.view', 'audit_log.manage', 'activity_log.view']],
+                        ['super.role.list', ['role.view', 'role.manage', 'role.assign_permissions', 'role.create', 'role.edit']],
+                    ];
+
+                foreach ($candidates as [$routeName, $requiredPerms]) {
+                    if ($authSvc->matchesAnyPermission($userPerms, $requiredPerms)) {
+                        try {
+                            return route($routeName);
+                        } catch (\Throwable) {
+                            continue;
+                        }
+                    }
+                }
+
+                return $this->safeProfileFallbackUrl($isAdminPanel, $defaultUrl);
+            } finally {
+                if ($activeRoleSlug !== null && $activeRoleSlug !== '') {
+                    if ($previousRole === null) {
+                        session()->forget('active_role');
+                    } else {
+                        session(['active_role' => $previousRole]);
+                    }
+                    \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+                }
+            }
+        } catch (\Throwable) {
+            return $defaultUrl;
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function requiredPermissionsForLandingUrl(string $url): array
+    {
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+
+        return match (true) {
+            str_contains($path, '/admin/dashboard'),
+            str_contains($path, '/admin/construction/dashboard'),
+            str_contains($path, '/member/dashboard'),
+            str_contains($path, '/member/construction/dashboard') => ['dashboard.view'],
+            str_contains($path, '/member/construction/execution') => ['execution_task.manage', 'dpr.manage', 'attendance.manage', 'drafting.manage'],
+            str_contains($path, '/member/construction/vehicles') => ['vehicle_tracking.view', 'vehicle_tracking.manage', 'vehicle.view', 'vehicle.manage'],
+            str_contains($path, '/member/construction/projects') => ['project.view', 'project.manage', 'dashboard.view', 'drafting.manage', 'execution_task.manage', 'dpr.manage', 'attendance.manage'],
+            str_contains($path, '/admin/construction/projects') => ['project.view', 'project.manage'],
+            default => [],
+        };
+    }
+
+    private function safeProfileFallbackUrl(bool $isAdminPanel, string $defaultUrl): string
+    {
+        $profileRoute = $isAdminPanel ? 'admin.profile' : 'member.profile';
+        try {
+            return route($profileRoute);
+        } catch (\Throwable) {
+            return $defaultUrl;
+        }
     }
 
     public function routeForSlug(string $normalizedSlug, ?string $defaultRouteName = null): string

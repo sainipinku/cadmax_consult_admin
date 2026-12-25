@@ -45,7 +45,7 @@ const navigation = [
             },
             {
                 label: "Activity & Audit Logs",
-                permissions: ["audit_log.view", "dashboard.view"],
+                permissions: ["audit_log.view", "audit_log.manage", "activity_log.view"],
                 href: route("super.audit_logs.index"),
                 active: ["super.audit_logs.*"],
                 icon: FaHistory,
@@ -139,7 +139,7 @@ const navigation = [
             },
             {
                 label: "Vehicle Tracking",
-                permissions: ["vehicle_tracking.manage", "vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"],
+                permissions: ["vehicle_tracking.manage", "vehicle_tracking.view", "vehicle_assignment.manage"],
                 href: route("super.construction.vehicles.index"),
                 active: ["super.construction.vehicles.*"],
                 icon: FaRoute,
@@ -153,14 +153,14 @@ const navigation = [
             },
             {
                 label: "Equipment Categories",
-                permissions: ["equipment_category.manage", "equipment.manage", "equipment_category.view"],
+                permissions: ["equipment_category.manage", "equipment_category.view"],
                 href: route("super.equipment.categories.list"),
                 active: ["super.equipment.categories.*"],
                 icon: FaLayerGroup,
             },
             {
                 label: "Equipment Management",
-                permissions: ["equipment.manage", "equipment_usage.manage", "equipment_allocation.manage", "equipment.view"],
+                permissions: ["equipment.manage", "equipment.view"],
                 href: route("super.equipment.list"),
                 active: ["super.equipment.*"],
                 exclude: ["super.equipment.categories.*"],
@@ -171,10 +171,8 @@ const navigation = [
                 permissions: [
                     "equipment_tracking.manage",
                     "equipment_tracking.view",
-                    "equipment.manage",
                     "equipment_allocation.manage",
                     "equipment_usage.manage",
-                    "equipment.view",
                 ],
                 href: route("super.construction.equipment.index"),
                 active: ["super.construction.equipment.*"],

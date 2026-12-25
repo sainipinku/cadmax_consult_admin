@@ -14,7 +14,8 @@ import DynamicChecklistManager from "@/Pages/Construction/Components/DynamicChec
 import FieldNotesDisplay from "@/Pages/Construction/Components/FieldNotesDisplay";
 import ProjectActivityLog from "@/Pages/Construction/Components/ProjectActivityLog";
 import { getMemberRoleBadges, formatMemberSelectOption, formatMemberOptionLabel } from "@/lib/memberBadges";
-import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
+import { mergeProjectExecutionTasks, matchDraftingJobForTask, isTaskAssignedPendingCadApproval } from "@/lib/taskMerge";
+import { hasConstructionPermission } from "@/lib/constructionPermissions";
 import AssignToDraftsmanButton from "@/Pages/Construction/Components/AssignToDraftsmanButton";
 import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApprovalAdminButton";
 import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
@@ -244,6 +245,13 @@ const taskMatchesRole = (task, targetRoleKey, { members = [], projectTeamMembers
         return taskRolesInfo.normalized.has("surveyor") || taskRolesInfo.normalized.has("surveyman");
     }
 
+    // 3b. Senior Survey Men
+    if (targetNorm === "seniorsurveymen" || targetNorm === "seniorsurveyman" || targetNorm === "seniorsurveyor") {
+        return taskRolesInfo.normalized.has("seniorsurveymen") ||
+            taskRolesInfo.normalized.has("seniorsurveyman") ||
+            taskRolesInfo.normalized.has("seniorsurveyor");
+    }
+
     // 4. Site Employee
     if (targetNorm === "siteemployee") {
         return taskRolesInfo.normalized.has("siteemployee") || taskRolesInfo.normalized.has("worker") || taskRolesInfo.normalized.has("executor");
@@ -380,22 +388,27 @@ export default function ProjectShow({
     }, [activeRoleSlug, currentUser, project]);
 
     const userPermissions = auth?.permissions || auth?.construction_permissions || [];
-    const hasPerm = (slug) => {
-        if (isRootSuperAdmin) return true;
-        if (!slug) return true;
-        const slugs = Array.isArray(slug) ? slug : [slug];
-        return slugs.some((s) => userPermissions.includes(s) || userPermissions.includes('*'));
-    };
+    const hasPerm = (slug) => hasConstructionPermission(userPermissions, slug, isRootSuperAdmin);
+
+    const isAdminActiveRole = [
+        "admin",
+        "project_admin",
+        "project-admin",
+        "senior_survey_men",
+        "senior-survey-men",
+        "senior_survey_man",
+        "senior-survey-man",
+    ].includes(activeRoleSlug);
 
     const isAdminUser = isSuperAdmin || Boolean(
         currentUser?.is_admin ||
         currentUser?.slug === "admin" ||
-        activeRoleSlug === "senior_survey_men" ||
+        isAdminActiveRole ||
         (Array.isArray(currentUser?.assigned_roles) && (currentUser.assigned_roles.includes("admin") || currentUser.assigned_roles.includes("project_admin") || currentUser.assigned_roles.includes("senior_survey_men"))) ||
         (Array.isArray(currentUser?.roles) && (currentUser.roles.includes("admin") || currentUser.roles.includes("project_admin") || currentUser.roles.includes("senior_survey_men") || currentUser.roles.includes(9) || currentUser.roles.includes("9") || currentUser.roles.includes(3) || currentUser.roles.includes("3")))
     );
 
-    const isEmployeeView = (isImpersonating && !isAdminUser) || guard === "member" || (!isSuperAdmin && !isAdminUser);
+    const isEmployeeView = !isAdminUser && (isImpersonating || guard === "member" || !isSuperAdmin);
     const showBillingAndHandover = (isRootSuperAdmin || isAdminUser) && !isEmployeeView && !isRestrictedRole;
 
     const canAddTeamMember = hasPerm(["project_team.create", "project_team.manage"]);
@@ -598,21 +611,33 @@ export default function ProjectShow({
     });
 
     const [editingTask, setEditingTask] = useState(null);
+    const pendingApprovalsAll = useMemo(
+        () => (pageProps?.pending_assigned_cad_approvals || []).filter(
+            (a) => Number(a.project_id) === Number(project.id)
+        ),
+        [pageProps?.pending_assigned_cad_approvals, project.id]
+    );
     const mergedTaskList = useMemo(() => {
         const allTasks = mergedTasksForExecutionList(project);
-        if (!isEmployeeView || !currentUser?.id) {
-            return allTasks;
-        }
-        const currentUid = Number(currentUser.id);
-        return allTasks.filter((task) => {
-            if (Number(task.member_id) === currentUid || Number(task.assigned_to) === currentUid) return true;
-            if (Number(task.supervisor_member_id) === currentUid || Number(task.assigned_supervisor_member_id) === currentUid) return true;
-            if (Array.isArray(task.assignees) && task.assignees.some((a) => isActiveAssignment(a) && (Number(a.member_id) === currentUid || Number(a.assigned_to) === currentUid))) return true;
-            const assignments = task.task_assignments || task.assignments;
-            if (Array.isArray(assignments) && assignments.some((a) => isActiveAssignment(a) && Number(a.assigned_to) === currentUid)) return true;
-            return false;
+        const scopedTasks = (!isEmployeeView || !currentUser?.id)
+            ? allTasks
+            : allTasks.filter((task) => {
+                const currentUid = Number(currentUser.id);
+                if (Number(task.member_id) === currentUid || Number(task.assigned_to) === currentUid) return true;
+                if (Number(task.supervisor_member_id) === currentUid || Number(task.assigned_supervisor_member_id) === currentUid) return true;
+                if (Array.isArray(task.assignees) && task.assignees.some((a) => isActiveAssignment(a) && (Number(a.member_id) === currentUid || Number(a.assigned_to) === currentUid))) return true;
+                const assignments = task.task_assignments || task.assignments;
+                if (Array.isArray(assignments) && assignments.some((a) => isActiveAssignment(a) && Number(a.assigned_to) === currentUid)) return true;
+                return isTaskAssignedPendingCadApproval(task, project, pendingApprovalsAll, auth).isAssignedToCurrentUser;
+            });
+
+        // Always surface tasks with a pending CAD approval assigned to the current actor first
+        return [...scopedTasks].sort((a, b) => {
+            const aPending = isTaskAssignedPendingCadApproval(a, project, pendingApprovalsAll, auth).isAssignedToCurrentUser ? 1 : 0;
+            const bPending = isTaskAssignedPendingCadApproval(b, project, pendingApprovalsAll, auth).isAssignedToCurrentUser ? 1 : 0;
+            return bPending - aPending;
         });
-    }, [project, isEmployeeView, currentUser]);
+    }, [project, isEmployeeView, currentUser, pendingApprovalsAll, auth]);
 
     const [selectedRoleFilter, setSelectedRoleFilter] = useState("all");
 
@@ -1948,6 +1973,7 @@ export default function ProjectShow({
                                         canAssignDraftsman={isAdminUser && canTransferTask}
                                         companyApprovalAdmins={companyApprovalAdmins}
                                         canAssignApprovalAdmin={Boolean(canAssignApprovalAdmin)}
+                                        onReviewCad={openBannerCadReview}
                                         onEdit={() => setEditingTask(task)}
                                         onPopEnter={handleTaskPopEnter}
                                         onPopLeave={handleTaskPopLeave}
@@ -2263,6 +2289,7 @@ function TaskRow({
     canAssignDraftsman: propCanAssignDraftsman,
     companyApprovalAdmins = [],
     canAssignApprovalAdmin: propCanAssignApprovalAdmin = false,
+    onReviewCad = null,
 }) {
     const pageProps = usePage().props;
     const { auth } = pageProps;
@@ -2294,12 +2321,13 @@ function TaskRow({
     const isRootSuperAdmin = isProjectOwnerModal || isSuperAdminModal;
 
     const userPermissions = auth?.permissions || auth?.construction_permissions || [];
-    const hasPerm = (slug) => {
-        if (isRootSuperAdmin) return true;
-        if (!slug) return true;
-        const slugs = Array.isArray(slug) ? slug : [slug];
-        return slugs.some((s) => userPermissions.includes(s) || userPermissions.includes('*'));
-    };
+    const hasPerm = (slug) => hasConstructionPermission(userPermissions, slug, isRootSuperAdmin);
+    const canReviewCad = hasPerm([
+        "drawing_approval.approve",
+        "drawing_approval.manage",
+        "drafting.manage",
+        "execution_task.manage",
+    ]);
 
     const canEditTask = propCanEdit ?? hasPerm([
         "execution.edit",
@@ -2557,40 +2585,10 @@ function TaskRow({
         return false;
     }, [activeRoleSlug, currentUser, project]);
 
-    const taskDraftingJob = useMemo(() => {
-        const jobs = project.drafting_jobs || project.draftingJobs || [];
-        if (task.drafting_job_id) {
-            const byDirectId = jobs.find((j) => Number(j.id) === Number(task.drafting_job_id));
-            if (byDirectId) return byDirectId;
-        }
-        const bySub = jobs.find((job) => {
-            const sub = job.survey_submission || job.surveySubmission;
-            if (!sub) return false;
-            if (Number(sub.task_id) === Number(task.id) || Number(sub.execution_task_id) === Number(task.id)) {
-                return true;
-            }
-            if (taskVisits.some((v) => Number(v.id) === Number(sub.survey_visit_id))) {
-                return true;
-            }
-            return false;
-        });
-        if (bySub) return bySub;
-
-        const isDraftStatus =
-            task.status === "drafting_in_progress" ||
-            task.status === "drawing_approval_pending" ||
-            (task.assignees || []).some((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
-            (task.assignments || []).some((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
-        if (isDraftStatus && jobs.length > 0) {
-            const draftAssignee =
-                (task.assignees || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person") ||
-                (task.assignments || []).find((a) => isActiveAssignment(a) && a.assignment_role === "draft_person");
-            const targetDraftId = draftAssignee?.member_id || draftAssignee?.assignee_id || task.supervisor_member_id || task.supervisor?.id || task.member_id;
-            const matchingJob = jobs.find((j) => Number(j.assigned_to_member_id) === Number(targetDraftId));
-            return matchingJob || (jobs.length === 1 ? jobs[0] : null);
-        }
-        return null;
-    }, [project.drafting_jobs, project.draftingJobs, task, taskVisits]);
+    const taskDraftingJob = useMemo(
+        () => matchDraftingJobForTask(task, project, taskVisits),
+        [project, task, taskVisits]
+    );
 
     const isSurveyApproved = useMemo(() => {
         if (task.status === "survey_approved" || task.status === "drafting_in_progress") {
@@ -3237,6 +3235,33 @@ function TaskRow({
                             routeName="super.construction.projects.drawing-approvals.assign-admin"
                             authorized={hasAssignApprovalAdminPerm}
                         />
+                        {latestRevision && String(latestPendingApproval?.decision || "pending").toLowerCase() === "pending" && !isDrawingApproved && (canReviewCad || isAssignedToCurrentUserPendingApproval) && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    if (typeof onReviewCad === "function") {
+                                        onReviewCad({
+                                            approval_id: latestPendingApproval?.id || null,
+                                            drafting_job_id: taskDraftingJob?.id || null,
+                                            drawing_revision_id: latestRevision?.id || null,
+                                            drawing_no: latestRevision?.drawing_no || null,
+                                            revision_no: latestRevision?.revision_no || null,
+                                            drawing_type: latestRevision?.drawing_type || null,
+                                            file_path: latestRevision?.pdf_document?.path || latestRevision?.dwg_document?.path || latestRevision?.preview_image_path || null,
+                                        });
+                                    } else {
+                                        setShowDetailsModal(true);
+                                    }
+                                }}
+                                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white transition ${
+                                    isAssignedToCurrentUserPendingApproval
+                                        ? "bg-rose-600 hover:bg-rose-500"
+                                        : "bg-emerald-600 hover:bg-emerald-500"
+                                }`}
+                            >
+                                <span>Review CAD</span>
+                            </button>
+                        )}
                         <button
                             type="button"
                             onClick={() => setShowDetailsModal(true)}

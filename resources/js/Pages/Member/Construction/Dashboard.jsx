@@ -1,6 +1,7 @@
 import { useRef } from "react";
-import { Link, router } from "@inertiajs/react";
+import { Link, router, usePage } from "@inertiajs/react";
 import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 import ConstructionShell from "@/Pages/Construction/Components/ConstructionShell";
 import EmptyState from "@/Pages/Construction/Components/EmptyState";
 import SectionCard from "@/Pages/Construction/Components/SectionCard";
@@ -56,6 +57,14 @@ export default function Dashboard({
     dashboard,
 }) {
     const overviewRootRef = useRef(null);
+    const { props: pageProps } = usePage();
+    const { hasPerm } = resolvePermissionState(pageProps, { variant: "member" });
+    const canViewProjects = hasPerm(["project.view", "project.manage"]);
+    const canViewSurvey = hasPerm(["survey.view", "survey.manage", "survey_plan.manage", "survey_submission.review"]);
+    const canViewDrafting = hasPerm(["drafting.view", "drafting.manage", "drawing_approval.view", "drawing_approval.manage", "drawing_approval.approve"]);
+    const canViewExecution = hasPerm(["execution.view", "execution.manage", "execution_task.manage", "execution.task.view", "dpr.view", "dpr.manage"]);
+    const canViewAttendance = hasPerm(["attendance.view", "attendance.review", "attendance.details", "attendance.manage", "attendance.mark"]);
+    const canViewVehicles = hasPerm(["vehicle.view", "vehicle.manage", "vehicle_tracking.view", "vehicle_tracking.manage"]);
     const projectList = Array.isArray(projects) ? projects : [];
     const hasMultipleProjects = projectList.length > 1;
     const hasMultipleRoles = (available_roles?.length ?? 0) > 1;
@@ -136,14 +145,16 @@ export default function Dashboard({
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                        href={route("member.construction.projects.index")}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                    >
-                        <FaProjectDiagram size={13} className="text-emerald-600 dark:text-emerald-400" />
-                        Assigned Projects
-                    </Link>
-                    {active_project ? (
+                    {canViewProjects && (
+                        <Link
+                            href={route("member.construction.projects.index")}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-[13px] font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                        >
+                            <FaProjectDiagram size={13} className="text-emerald-600 dark:text-emerald-400" />
+                            Assigned Projects
+                        </Link>
+                    )}
+                    {active_project && canViewProjects ? (
                         <Link
                             href={route("member.construction.projects.show", active_project.id)}
                             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500"
@@ -151,7 +162,7 @@ export default function Dashboard({
                             <FaEye size={13} />
                             Open Workflow
                         </Link>
-                    ) : (
+                    ) : canViewExecution ? (
                         <Link
                             href={route("member.construction.execution.index")}
                             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-[13px] font-medium text-white shadow-sm transition hover:from-emerald-500 hover:to-teal-500"
@@ -159,7 +170,7 @@ export default function Dashboard({
                             <FaHardHat size={13} />
                             Site Execution
                         </Link>
-                    )}
+                    ) : null}
                 </div>
             </div>
 
@@ -208,144 +219,156 @@ export default function Dashboard({
                 </div>
 
                 {/* 1. Projects Portfolio Summary */}
-                <SectionGroupHeader
-                    title="Projects"
-                    subtitle={
-                        active_project
-                            ? "Live stage and lifecycle status for the selected project"
-                            : "Live portfolio health across your assigned construction stages"
-                    }
-                    href={route("member.construction.projects.index")}
-                    hrefLabel="View Projects"
-                />
-                <div className="erp-stagger-item grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <StatCard
-                        label="Total Projects"
-                        value={projectStats.total}
-                        hint="All assigned construction projects"
-                        icon={FaProjectDiagram}
-                        color="teal"
-                        onClick={() => router.visit(route("member.construction.projects.index"))}
-                    />
-                    <StatCard
-                        label="Running Projects"
-                        value={projectStats.running}
-                        hint="In-progress across active stages"
-                        icon={FaPlayCircle}
-                        color="emerald"
-                    />
-                    <StatCard
-                        label="Completed Projects"
-                        value={projectStats.completed}
-                        hint="Handed over & closed projects"
-                        icon={FaCheckCircle}
-                        color="sky"
-                    />
-                    <StatCard
-                        label="Pending Projects"
-                        value={projectStats.pending}
-                        hint="Draft or awaiting stage transition"
-                        icon={FaHourglassHalf}
-                        color="amber"
-                    />
-                </div>
-
-                {/* 2. Tasks Overview */}
-                <SectionGroupHeader
-                    title="Tasks & Field Work"
-                    subtitle={
-                        active_project
-                            ? `Tasks assigned to or supervised by you in ${active_project.name}`
-                            : "Total, in-progress, pending, and completed tasks across your projects"
-                    }
-                    rightSlot={
-                        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300">
-                            {taskStats.completion_rate}% Completed
-                        </span>
-                    }
-                />
-                <div className="erp-stagger-item space-y-4">
-                    <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <StatCard
-                            label="Total Tasks"
-                            value={taskStats.total}
-                            hint="All tasks assigned or supervised"
-                            icon={FaTasks}
-                            color="teal"
+                {canViewProjects && (
+                    <>
+                        <SectionGroupHeader
+                            title="Projects"
+                            subtitle={
+                                active_project
+                                    ? "Live stage and lifecycle status for the selected project"
+                                    : "Live portfolio health across your assigned construction stages"
+                            }
+                            href={route("member.construction.projects.index")}
+                            hrefLabel="View Projects"
                         />
-                        <StatCard
-                            label="Running Tasks"
-                            value={taskStats.running}
-                            hint="In progress or submitted"
-                            icon={FaPlayCircle}
-                            color="sky"
-                        />
-                        <StatCard
-                            label="Pending Tasks"
-                            value={taskStats.pending}
-                            hint="Planned or awaiting start"
-                            icon={FaHourglassHalf}
-                            color="amber"
-                        />
-                        <StatCard
-                            label="Completed Tasks"
-                            value={taskStats.completed}
-                            icon={FaCheckCircle}
-                            color="emerald"
-                            trend={taskStats.completion_rate}
-                            trendLabel="completion rate"
-                        />
-                    </div>
-
-                    <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-950">
-                        <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
-                            <span>Overall Task Completion Progress</span>
-                            <span className="font-bold text-slate-900 dark:text-white">
-                                {taskStats.completed} / {taskStats.total} ({taskStats.completion_rate}%)
-                            </span>
-                        </div>
-                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                            <div
-                                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
-                                style={{ width: `${Math.min(100, Math.max(0, taskStats.completion_rate))}%` }}
+                        <div className="erp-stagger-item grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <StatCard
+                                label="Total Projects"
+                                value={projectStats.total}
+                                hint="All assigned construction projects"
+                                icon={FaProjectDiagram}
+                                color="teal"
+                                onClick={() => router.visit(route("member.construction.projects.index"))}
+                            />
+                            <StatCard
+                                label="Running Projects"
+                                value={projectStats.running}
+                                hint="In-progress across active stages"
+                                icon={FaPlayCircle}
+                                color="emerald"
+                            />
+                            <StatCard
+                                label="Completed Projects"
+                                value={projectStats.completed}
+                                hint="Handed over & closed projects"
+                                icon={FaCheckCircle}
+                                color="sky"
+                            />
+                            <StatCard
+                                label="Pending Projects"
+                                value={projectStats.pending}
+                                hint="Draft or awaiting stage transition"
+                                icon={FaHourglassHalf}
+                                color="amber"
                             />
                         </div>
-                    </div>
-                </div>
+                    </>
+                )}
+
+                {/* 2. Tasks Overview */}
+                {canViewExecution && (
+                    <>
+                        <SectionGroupHeader
+                            title="Tasks & Field Work"
+                            subtitle={
+                                active_project
+                                    ? `Tasks assigned to or supervised by you in ${active_project.name}`
+                                    : "Total, in-progress, pending, and completed tasks across your projects"
+                            }
+                            rightSlot={
+                                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300">
+                                    {taskStats.completion_rate}% Completed
+                                </span>
+                            }
+                        />
+                        <div className="erp-stagger-item space-y-4">
+                            <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                                <StatCard
+                                    label="Total Tasks"
+                                    value={taskStats.total}
+                                    hint="All tasks assigned or supervised"
+                                    icon={FaTasks}
+                                    color="teal"
+                                />
+                                <StatCard
+                                    label="Running Tasks"
+                                    value={taskStats.running}
+                                    hint="In progress or submitted"
+                                    icon={FaPlayCircle}
+                                    color="sky"
+                                />
+                                <StatCard
+                                    label="Pending Tasks"
+                                    value={taskStats.pending}
+                                    hint="Planned or awaiting start"
+                                    icon={FaHourglassHalf}
+                                    color="amber"
+                                />
+                                <StatCard
+                                    label="Completed Tasks"
+                                    value={taskStats.completed}
+                                    icon={FaCheckCircle}
+                                    color="emerald"
+                                    trend={taskStats.completion_rate}
+                                    trendLabel="completion rate"
+                                />
+                            </div>
+
+                            <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-950">
+                                <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300">
+                                    <span>Overall Task Completion Progress</span>
+                                    <span className="font-bold text-slate-900 dark:text-white">
+                                        {taskStats.completed} / {taskStats.total} ({taskStats.completion_rate}%)
+                                    </span>
+                                </div>
+                                <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                    <div
+                                        className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+                                        style={{ width: `${Math.min(100, Math.max(0, taskStats.completion_rate))}%` }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </>
+                )}
 
                 {/* 3. Attendance & Working Hours */}
-                <SectionGroupHeader
-                    title="Attendance & Working Hours"
-                    subtitle={
-                        active_project
-                            ? `Your attendance rate and logged working hours for ${active_project.name}`
-                            : "Your attendance average, present days, and logged field hours across projects"
-                    }
-                    rightSlot={
-                        <span
-                            className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
-                                attendanceStats.today_status === "Checked In (Active)"
-                                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300"
-                                    : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                            }`}
+                {canViewAttendance && (
+                    <>
+                        <SectionGroupHeader
+                            title="Attendance & Working Hours"
+                            subtitle={
+                                active_project
+                                    ? `Your attendance rate and logged working hours for ${active_project.name}`
+                                    : "Your attendance average, present days, and logged field hours across projects"
+                            }
+                            rightSlot={
+                                <span
+                                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
+                                        attendanceStats.today_status === "Checked In (Active)"
+                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/35 dark:text-emerald-300"
+                                            : "border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                                    }`}
+                                >
+                                    Today: {attendanceStats.today_status}
+                                </span>
+                            }
+                        />
+                        <SectionCard
+                            title="Field Attendance Summary"
+                            description="GPS-verified check-ins, present days, and working duration."
+                            className="erp-stagger-item"
+                            actions={
+                                canViewExecution ? (
+                                    <Link
+                                        href={route("member.construction.execution.index")}
+                                        className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-600 hover:text-emerald-500"
+                                    >
+                                        Open Site Execution →
+                                    </Link>
+                                ) : null
+                            }
                         >
-                            Today: {attendanceStats.today_status}
-                        </span>
-                    }
-                />
-                <SectionCard
-                    title="Field Attendance Summary"
-                    description="GPS-verified check-ins, present days, and working duration."
-                    className="erp-stagger-item"
-                    actions={
-                        <Link
-                            href={route("member.construction.execution.index")}
-                            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-emerald-600 hover:text-emerald-500"
-                        >
-                            Open Site Execution →
-                        </Link>
-                    }
-                >
                     <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
                         <StatCard
                             label="Attendance Avg"
@@ -418,6 +441,8 @@ export default function Dashboard({
                         </div>
                     ) : null}
                 </SectionCard>
+                    </>
+                )}
 
                 {/* 4. Role-Specific Metrics (when single project + active role selected) */}
                 {hasRoleWidgets ? (
@@ -427,7 +452,7 @@ export default function Dashboard({
                             subtitle="Role-specific activity on the active project"
                         />
                         <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-4">
-                            {dashboard?.assigned_surveys !== undefined && (
+                            {canViewSurvey && dashboard?.assigned_surveys !== undefined && (
                                 <StatCard
                                     label="Assigned Surveys"
                                     value={dashboard.assigned_surveys}
@@ -436,7 +461,7 @@ export default function Dashboard({
                                     color="sky"
                                 />
                             )}
-                            {dashboard?.assigned_vehicles !== undefined && active_role?.slug !== "vehicle_driver" && (
+                            {canViewVehicles && dashboard?.assigned_vehicles !== undefined && active_role?.slug !== "vehicle_driver" && (
                                 <StatCard
                                     label="Assigned Vehicles"
                                     value={dashboard.assigned_vehicles?.length ?? 0}
@@ -445,7 +470,7 @@ export default function Dashboard({
                                     color="emerald"
                                 />
                             )}
-                            {dashboard?.active_tasks !== undefined && (
+                            {canViewExecution && dashboard?.active_tasks !== undefined && (
                                 <StatCard
                                     label="Active Tasks"
                                     value={dashboard.active_tasks}
@@ -454,7 +479,7 @@ export default function Dashboard({
                                     color="teal"
                                 />
                             )}
-                            {dashboard?.open_attendance !== undefined && (
+                            {canViewAttendance && dashboard?.open_attendance !== undefined && (
                                 <StatCard
                                     label="Open Attendance"
                                     value={dashboard.open_attendance}
@@ -463,7 +488,7 @@ export default function Dashboard({
                                     color="amber"
                                 />
                             )}
-                            {dashboard?.submitted_reports !== undefined && (
+                            {canViewExecution && dashboard?.submitted_reports !== undefined && (
                                 <StatCard
                                     label="Submitted Reports"
                                     value={dashboard.submitted_reports}
@@ -472,7 +497,7 @@ export default function Dashboard({
                                     color="teal"
                                 />
                             )}
-                            {dashboard?.drafting_jobs !== undefined && (
+                            {canViewDrafting && dashboard?.drafting_jobs !== undefined && (
                                 <StatCard
                                     label="Drafting Jobs"
                                     value={dashboard.drafting_jobs}
@@ -481,7 +506,7 @@ export default function Dashboard({
                                     color="fuchsia"
                                 />
                             )}
-                            {dashboard?.pending_approvals !== undefined && (
+                            {canViewDrafting && dashboard?.pending_approvals !== undefined && (
                                 <StatCard
                                     label="Pending Approvals"
                                     value={dashboard.pending_approvals}
@@ -492,7 +517,7 @@ export default function Dashboard({
                             )}
                         </div>
 
-                        {dashboard?.assigned_vehicles?.length > 0 && active_role?.slug !== "vehicle_driver" && (
+                        {canViewVehicles && dashboard?.assigned_vehicles?.length > 0 && active_role?.slug !== "vehicle_driver" && (
                             <SectionCard title="My Vehicles" description="Vehicles assigned to you on this project.">
                                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                     {dashboard.assigned_vehicles.map((assignment) => (
@@ -515,7 +540,7 @@ export default function Dashboard({
                 ) : null}
 
                 {/* 5. Assigned Projects Breakdown (Visible in All Projects overview) */}
-                {!active_project ? (
+                {!active_project && canViewProjects ? (
                     <SectionCard
                         title="Assigned Projects Summary"
                         description="Quick breakdown of each project's lifecycle stage and your task progress."

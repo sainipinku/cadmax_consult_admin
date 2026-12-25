@@ -89,6 +89,12 @@ export default function List({ roles, auth, filters, all_permissions = [], group
     };
 
     const handleOpenPermissionModal = (role) => {
+        const canEditThisRole = role.can_edit_permissions !== undefined
+            ? Boolean(role.can_edit_permissions)
+            : canAssignPermissions;
+        if (!canEditThisRole) {
+            return;
+        }
         setSelectedRoleForPerms(role);
         setSelectedPermissionIds(role.permissions || []);
         setPermSearchTerm("");
@@ -529,6 +535,9 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                     roles.data.map((role, index) => {
                                         const permCount = (role.permissions || []).length;
                                         const serialNumber = (roles.from ?? 1) + index;
+                                        const canEditThisRolePerms = role.can_edit_permissions !== undefined
+                                            ? Boolean(role.can_edit_permissions)
+                                            : canAssignPermissions;
                                         return (
                                             <tr
                                                 key={role.id}
@@ -552,7 +561,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                                     </div>
                                                 </td>
                                                 <td className="px-5 py-3.5 !border-b-0">
-                                                    {canAssignPermissions ? (
+                                                    {canEditThisRolePerms ? (
                                                         <button
                                                             type="button"
                                                             onClick={() => handleOpenPermissionModal(role)}
@@ -595,7 +604,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                                 </td>
                                                 <td className="px-5 py-3.5 !border-b-0">
                                                     <div className="flex items-center justify-center gap-2">
-                                                        {canAssignPermissions && (
+                                                        {canEditThisRolePerms && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleOpenPermissionModal(role)}
@@ -604,7 +613,7 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                                                 Permissions
                                                             </button>
                                                         )}
-                                                        {!role.is_default && (canEdit || canDelete) && (
+                                                        {!role.is_default && (canEdit || canDelete || canEditThisRolePerms) && (
                                                             <DownMenuItem
                                                                 taskItem={role}
                                                                 handleEdit={handleEdit}
@@ -612,13 +621,26 @@ export default function List({ roles, auth, filters, all_permissions = [], group
                                                                 toggleStatus={toggleStatus}
                                                                 setMemberToDelete={setMemberToDelete}
                                                                 setShowDeleteDialog={setShowDeleteDialog}
-                                                                canAssignPermissions={canAssignPermissions}
+                                                                canAssignPermissions={canEditThisRolePerms}
                                                                 canEdit={canEdit}
                                                                 canDelete={canDelete}
                                                             />
                                                         )}
-                                                        {role.is_default && (
-                                                            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Locked (Default)</span>
+                                                        {role.is_default && canEditThisRolePerms && (
+                                                            <span
+                                                                className="text-xs text-slate-500 dark:text-slate-400 font-medium"
+                                                                title="Default role name & status are locked; permissions can be customized"
+                                                            >
+                                                                System Role
+                                                            </span>
+                                                        )}
+                                                        {!canEditThisRolePerms && (
+                                                            <span
+                                                                className="text-xs text-amber-600 dark:text-amber-400 font-medium"
+                                                                title="You cannot modify permissions for your own or higher-privilege roles"
+                                                            >
+                                                                Protected
+                                                            </span>
                                                         )}
                                                     </div>
                                                 </td>

@@ -11,6 +11,15 @@ import {
     FaHandshake,
     FaUserCircle,
     FaBell,
+    FaHistory,
+    FaUsers,
+    FaShieldAlt,
+    FaCity,
+    FaRoute,
+    FaGasPump,
+    FaLayerGroup,
+    FaTools,
+    FaMoneyBillWave,
 } from "react-icons/fa";
 
 const safeRoute = (routeName, fallback = "#") => {
@@ -31,6 +40,46 @@ const navigation = [
                 active: ["member.dashboard", "member.construction.dashboard"],
                 icon: FaTachometerAlt,
                 permissions: ["dashboard.view"],
+            },
+            {
+                label: "Activity & Audit Logs",
+                href: safeRoute("super.audit_logs.index", "/super/audit-logs"),
+                active: ["super.audit_logs.*", "admin.audit_logs.*"],
+                icon: FaHistory,
+                permissions: ["audit_log.view", "audit_log.manage", "activity_log.view"],
+            },
+            {
+                label: "Admin",
+                href: safeRoute("super.super_admins.index", "/super/super-admins"),
+                active: ["super.super_admins.*"],
+                icon: FaUsers,
+                permissions: ["super_admin.manage", "super_admin.view"],
+            },
+            {
+                label: "Role Management",
+                href: safeRoute("super.role.list", "/super/role/list"),
+                active: ["super.role.*"],
+                icon: FaShieldAlt,
+                permissions: ["role.manage", "role.view", "role.assign_permissions", "role.create", "role.edit"],
+            },
+        ],
+    },
+    {
+        section: "Foundation",
+        items: [
+            {
+                label: "Employee Management",
+                href: safeRoute("super.employees.list", "/super/employees/list"),
+                active: ["super.employees.*"],
+                icon: FaUsers,
+                permissions: ["employee.manage", "employee.view"],
+            },
+            {
+                label: "Client Registration",
+                href: safeRoute("super.construction.clients.index", "/super/construction/clients"),
+                active: ["super.construction.clients.*"],
+                icon: FaCity,
+                permissions: ["client.manage", "client.view"],
             },
         ],
     },
@@ -57,18 +106,59 @@ const navigation = [
         section: "Fleet & Equipment",
         items: [
             {
+                label: "Vehicle Management",
+                href: safeRoute("super.vehicles.list", "/super/vehicles/list"),
+                active: ["super.vehicles.*"],
+                icon: FaTruck,
+                permissions: ["vehicle.manage", "vehicle.view"],
+            },
+            {
                 label: "Vehicle Tracking",
                 href: route("member.construction.vehicles.index"),
                 active: ["member.construction.vehicles.*"],
-                icon: FaTruck,
-                permissions: ["vehicle_tracking.manage", "vehicle_tracking.view", "vehicle.manage", "vehicle.view"],
+                icon: FaRoute,
+                permissions: ["vehicle_tracking.manage", "vehicle_tracking.view", "vehicle_assignment.manage"],
+            },
+            {
+                label: "Fuel History Logs",
+                href: safeRoute("super.construction.fuel.index", "/super/construction/fuel"),
+                active: ["super.construction.fuel.*", "admin.construction.fuel.*"],
+                icon: FaGasPump,
+                permissions: ["fuel_entry.view", "fuel_entry.verify", "fuel_entry.details"],
+            },
+            {
+                label: "Equipment Categories",
+                href: safeRoute("super.equipment.categories.list", "/super/equipment-categories/list"),
+                active: ["super.equipment.categories.*"],
+                icon: FaLayerGroup,
+                permissions: ["equipment_category.manage", "equipment_category.view"],
+            },
+            {
+                label: "Equipment Management",
+                href: safeRoute("super.equipment.list", "/super/equipment/list"),
+                active: ["super.equipment.*"],
+                exclude: ["super.equipment.categories.*"],
+                icon: FaTools,
+                permissions: ["equipment.manage", "equipment.view"],
             },
             {
                 label: "Equipment Tracking",
                 href: route("member.construction.equipment.index"),
                 active: ["member.construction.equipment.*"],
                 icon: FaCogs,
-                permissions: ["equipment_tracking.manage", "equipment_tracking.view", "equipment_allocation.manage", "equipment_allocation.view", "equipment_usage.manage", "equipment.manage", "equipment.view"],
+                permissions: ["equipment_tracking.manage", "equipment_tracking.view", "equipment_allocation.manage", "equipment_usage.manage"],
+            },
+        ],
+    },
+    {
+        section: "Finance & Closure",
+        items: [
+            {
+                label: "Accounts & Billing",
+                href: safeRoute("super.construction.billing.index", "/super/construction/billing"),
+                active: ["super.construction.billing.*", "admin.construction.billing.*"],
+                icon: FaMoneyBillWave,
+                permissions: ["billing.manage", "billing.view", "billing_invoice.manage", "billing_payment.manage"],
             },
             {
                 label: "Handover & Closure",
@@ -280,7 +370,9 @@ export default function Sidebar({ isOpen, onClose }) {
                             </p>
                             <div className="space-y-1">
                                 {group.items.map((item) => {
-                                    const isActive = item.active.some((pattern) => route().current(pattern));
+                                    const isActive =
+                                        item.active.some((pattern) => route().current(pattern)) &&
+                                        (!item.exclude || !item.exclude.some((pattern) => route().current(pattern)));
                                     const Icon = item.icon;
                                     return (
                                         <Link

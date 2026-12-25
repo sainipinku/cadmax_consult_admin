@@ -24,6 +24,21 @@ class SuperAdminMiddleware
             return $next($request);
         }
 
+        if (Auth::guard('member')->check()) {
+            $routeMiddleware = $request->route()?->gatherMiddleware() ?? [];
+            $isPermissionGated = collect($routeMiddleware)->contains(
+                fn ($m) => is_string($m) && (
+                    str_starts_with($m, 'construction.permission:')
+                    || $m === 'superadmin.role-management'
+                    || $m === EnsureConstructionPermission::class
+                    || $m === SuperAdminRoleManagementMiddleware::class
+                )
+            );
+            if ($isPermissionGated) {
+                return $next($request);
+            }
+        }
+
         return redirect()->route('login');
     }
 }

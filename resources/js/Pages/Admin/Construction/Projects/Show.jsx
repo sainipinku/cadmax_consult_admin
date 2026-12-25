@@ -17,7 +17,8 @@ import AssignApprovalAdminButton from "@/Pages/Construction/Components/AssignApp
 import AssignSeniorSurveyButton from "@/Pages/Construction/Components/AssignSeniorSurveyButton";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import CadReviewModal from "@/Pages/Construction/Components/CadReviewModal";
-import { mergeProjectExecutionTasks } from "@/lib/taskMerge";
+import { mergeProjectExecutionTasks, isTaskAssignedPendingCadApproval } from "@/lib/taskMerge";
+import { hasConstructionPermission } from "@/lib/constructionPermissions";
 import SurveySubmissionQueueCard from "@/Pages/Construction/Components/SurveySubmissionQueueCard";
 import AssignedTeamCard, { computeMemberAttendanceStats, MemberAttendanceBar, TeamMemberAvatar } from "@/Pages/Construction/Components/AssignedTeamCard";
 import ExpandableLocationMapCard from "@/Components/ExpandableLocationMapCard";
@@ -81,10 +82,7 @@ export default function ProjectShow({
     const isRootSuperAdmin = isProjectOwner || isSuperAdmin;
     const userPermissions = Array.isArray(auth?.permissions) ? auth.permissions : [];
 
-    const hasPerm = (perm) => {
-        if (isProjectOwner || isSuperAdmin) return true;
-        return userPermissions.includes(perm);
-    };
+    const hasPerm = (perm) => hasConstructionPermission(userPermissions, perm, isProjectOwner || isSuperAdmin);
 
     const canManageChecklist = hasPerm("execution.create") || hasPerm("execution.edit");
     const isAdminActor = !isRestrictedRole && (
@@ -259,7 +257,14 @@ export default function ProjectShow({
         : 0;
 
     // Execution Tasks pagination (10 per batch, 2 per row) + GSAP choreography
-    const allAdminTasks = useMemo(() => mergeProjectExecutionTasks(project), [project]);
+    const allAdminTasks = useMemo(() => {
+        const merged = mergeProjectExecutionTasks(project);
+        return [...merged].sort((a, b) => {
+            const aPending = isTaskAssignedPendingCadApproval(a, project, projectPendingCadApprovals, auth).isAssignedToCurrentUser ? 1 : 0;
+            const bPending = isTaskAssignedPendingCadApproval(b, project, projectPendingCadApprovals, auth).isAssignedToCurrentUser ? 1 : 0;
+            return bPending - aPending;
+        });
+    }, [project, projectPendingCadApprovals, auth]);
     const [visibleTaskCount, setVisibleTaskCount] = useState(TASKS_PER_PAGE);
     const [isLoadingMoreTasks, setIsLoadingMoreTasks] = useState(false);
     const [isExecutionInView, setIsExecutionInView] = useState(false);
@@ -489,74 +494,20 @@ export default function ProjectShow({
                         />
                         <div className="grid gap-3 md:grid-cols-2">
                             {visibleAdminTasks.map((task, taskIndex) => {
-                                const draftingJobs = Array.isArray(project.drafting_jobs) ? project.drafting_jobs : [];
-                                const drawingApprovals = Array.isArray(project.drawing_approvals) ? project.drawing_approvals : [];
-                                const matchedJob = (() => {
-                                    if (!draftingJobs.length) return null;
-                                    if (task.drafting_job_id) {
-                                        const byId = draftingJobs.find((j) => Number(j.id) === Number(task.drafting_job_id));
-                                        if (byId) return byId;
-                                    }
-                                    const subIds = new Set(
-                                        [
-                                            task.survey_submission_id,
-                                            ...((task.survey_visits || []).map((v) => v.submission?.id || v.survey_submission_id)),
-                                        ]
-                                            .filter(Boolean)
-                                            .map(Number)
-                                    );
-                                    if (subIds.size) {
-                                        const bySub = draftingJobs.find((j) => subIds.has(Number(j.survey_submission_id)));
-                                        if (bySub) return bySub;
-                                    }
-                                    const assigneeIds = new Set(
-                                        [
-                                            task.assigned_to_member_id,
-                                            task.assigned_member_id,
-                                            ...((task.assignees || []).map((a) => a.member_id || a.member?.id)),
-                                            ...((task.assignments || []).map((a) => a.assignee_id || a.member_id || a.assignee?.id)),
-                                        ]
-                                            .filter(Boolean)
-                                            .map(Number)
-                                    );
-                                    if (assigneeIds.size) {
-                                        const byMember = draftingJobs.find((j) => assigneeIds.has(Number(j.assigned_to_member_id)));
-                                        if (byMember) return byMember;
-                                    }
-                                    if (task.task_code) {
-                                        const codeLower = String(task.task_code).toLowerCase();
-                                        const byDrawingNo = draftingJobs.find((j) =>
-                                            (j.drawing_revisions || []).some((r) =>
-                                                String(r.drawing_no || "").toLowerCase().includes(codeLower)
-                                            )
-                                        );
-                                        if (byDrawingNo) return byDrawingNo;
-                                    }
-                                    return draftingJobs.length === 1 ? draftingJobs[0] : null;
-                                })();
-                                const revisions = [...(matchedJob?.drawing_revisions || [])].sort(
-                                    (a, b) => (Number(b.revision_no || 0) - Number(a.revision_no || 0)) || (Number(b.id || 0) - Number(a.id || 0))
-                                );
-                                const latestRevision = revisions[0] || null;
-                                const allJobApprovals = [
-                                    ...revisions.flatMap((r) => r.approvals || []),
-                                    ...drawingApprovals.filter((a) =>
-                                        revisions.some((r) => Number(r.id) === Number(a.drawing_revision_id))
-                                    ),
-                                ];
-                                const pendingApproval = allJobApprovals.find((a) => String(a?.decision || "").toLowerCase() === "pending")
-                                    || (allJobApprovals.length ? allJobApprovals[0] : null);
-                                const isAssignedToCurrentUser = Boolean(
-                                    pendingApproval &&
-                                    String(pendingApproval.decision || "").toLowerCase() === "pending" &&
-                                    (
-                                        projectPendingCadApprovals.some((p) => Number(p.approval_id) === Number(pendingApproval.id)) ||
-                                        (pendingApproval.assigned_to_id && auth?.user && (
-                                            (String(auth?.guard || "").toLowerCase() === "superadmin" && String(pendingApproval.assigned_to_type || "").includes("SuperAdmin") && Number(pendingApproval.assigned_to_id) === Number(auth.user.id)) ||
-                                            (String(auth?.guard || "").toLowerCase() !== "superadmin" && String(pendingApproval.assigned_to_type || "").includes("Member") && Number(pendingApproval.assigned_to_id) === Number(auth.user.id))
-                                        ))
-                                    )
-                                );
+                                const {
+                                    matchedJob,
+                                    latestRevision,
+                                    pendingApproval,
+                                    isAssignedToCurrentUser,
+                                } = isTaskAssignedPendingCadApproval(task, project, projectPendingCadApprovals, auth);
+                                const taskChecklists = Array.isArray(task.checklists) ? task.checklists : [];
+                                const completedChecklists = taskChecklists.filter((c) => Boolean(c.is_completed)).length;
+                                const progress = task.progress_percent !== "" && task.progress_percent != null
+                                    ? Math.min(100, Math.max(0, Number(task.progress_percent)))
+                                    : (taskChecklists.length > 0
+                                        ? Math.round((completedChecklists / taskChecklists.length) * 100)
+                                        : (String(task.status || "").toLowerCase() === "completed" ? 100 : 0));
+                                const draftPersonName = matchedJob?.assigned_to?.name || matchedJob?.assignedTo?.name || null;
                                 return (
                                 <div
                                     key={task._sourceKey || task.id}
@@ -571,7 +522,7 @@ export default function ProjectShow({
                                 >
                                     <div className="flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-1.5">
+                                            <div className="flex flex-wrap items-center gap-1.5">
                                                 <span className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                                                     {task.task_code}
                                                 </span>
@@ -587,13 +538,39 @@ export default function ProjectShow({
                                             <p className="et-task-title mt-1 truncate text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                                                 {task.title}
                                             </p>
-                                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                                Surveyor: <span className="font-semibold text-slate-700 dark:text-slate-200">{task.supervisor?.name || "Unassigned"}</span>
+                                            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-slate-500 dark:text-slate-400">
+                                                <span>
+                                                    Surveyor: <span className="font-semibold text-slate-700 dark:text-slate-200">{task.supervisor?.name || "Unassigned"}</span>
+                                                </span>
+                                                {draftPersonName && (
+                                                    <span className="inline-flex items-center gap-1">
+                                                        Draft Person: <span className="font-semibold text-slate-700 dark:text-slate-200">{draftPersonName}</span>
+                                                        <span className="rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">CAD</span>
+                                                    </span>
+                                                )}
                                             </p>
                                             {pendingApproval?.assigned_to?.name && String(pendingApproval?.decision || "").toLowerCase() === "pending" && (
                                                 <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
                                                     Approval Assigned to: {pendingApproval.assigned_to.name}
                                                 </p>
+                                            )}
+                                            {(taskChecklists.length > 0 || progress > 0) && (
+                                                <div className="mt-2 flex items-center gap-3 text-[10px] text-slate-500 dark:text-slate-400">
+                                                    {taskChecklists.length > 0 && (
+                                                        <span className="font-semibold text-slate-600 dark:text-slate-300">
+                                                            Checklists: {completedChecklists}/{taskChecklists.length}
+                                                        </span>
+                                                    )}
+                                                    <div className="flex flex-1 items-center gap-1.5">
+                                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200/90 dark:bg-slate-800">
+                                                            <div
+                                                                className="et-task-progress-fill h-full rounded-full bg-emerald-500"
+                                                                style={{ width: `${progress}%` }}
+                                                            />
+                                                        </div>
+                                                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">{progress}%</span>
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
                                         <div className="flex shrink-0 flex-wrap items-center gap-1.5">

@@ -8,10 +8,16 @@ import StatCard from "@/Pages/Construction/Components/StatCard";
 import StatusBadge from "@/Pages/Construction/Components/StatusBadge";
 import PendingCadApprovalAlertBanner from "@/Pages/Construction/Components/PendingCadApprovalAlertBanner";
 import { READY_FOR_SUBMISSION_LABEL } from "@/lib/constructionStatus";
+import { resolvePermissionState } from "@/lib/constructionPermissions";
 
 export default function Dashboard({ stats, projects }) {
     const { props } = usePage();
-    const auth = props?.auth;
+    const { hasPerm } = resolvePermissionState(props, { variant: "admin" });
+    const canViewProjects = hasPerm(["project.view", "project.manage"]);
+    const canViewSurvey = hasPerm(["survey.view", "survey.manage", "survey_plan.manage", "survey_submission.review"]);
+    const canViewDrafting = hasPerm(["drafting.view", "drafting.manage", "drawing_approval.view", "drawing_approval.manage", "drawing_approval.approve"]);
+    const canViewExecution = hasPerm(["execution.view", "execution.manage", "execution_task.manage", "execution.task.view", "dpr.view", "dpr.manage"]);
+    const canViewAttendance = hasPerm(["attendance.view", "attendance.review", "attendance.details", "attendance.manage", "attendance.mark"]);
     const pendingCadApprovals = Array.isArray(props?.pending_assigned_cad_approvals)
         ? props.pending_assigned_cad_approvals
         : [];
@@ -26,63 +32,86 @@ export default function Dashboard({ stats, projects }) {
             variant="admin"
         >
             <div ref={pageRootRef} className="space-y-6">
-            <PendingCadApprovalAlertBanner
-                approvals={pendingCadApprovals}
-                className="cad-action-blink-border"
-            />
+            {canViewDrafting && (
+                <PendingCadApprovalAlertBanner
+                    approvals={pendingCadApprovals}
+                    className="cad-action-blink-border"
+                />
+            )}
             <div className="erp-stagger-item grid grid-cols-1 items-stretch gap-3.5 md:grid-cols-2 xl:grid-cols-4">
-                <StatCard label="Assigned Projects" value={stats.assignedProjects} color="emerald" />
-                <StatCard label="Survey Workflow" value={stats.surveyPlans} color="teal" />
-                <StatCard label="Survey Upload Review" value={stats.surveyApprovalsPending} color="amber" />
-                <StatCard label="Drawing Approval Queue" value={stats.draftingQueue} color="sky" />
-                <StatCard label={READY_FOR_SUBMISSION_LABEL} value={stats.readyForConstruction} color="emerald" />
-                <StatCard label="Execution Tasks" value={stats.executionTasks} color="teal" />
-                <StatCard label="DPR Review" value={stats.dprPending} color="amber" />
-                <StatCard label="Attendance Review" value={stats.attendancePending} color="emerald" />
+                {canViewProjects && (
+                    <StatCard label="Assigned Projects" value={stats.assignedProjects} color="emerald" />
+                )}
+                {canViewSurvey && (
+                    <>
+                        <StatCard label="Survey Workflow" value={stats.surveyPlans} color="teal" />
+                        <StatCard label="Survey Upload Review" value={stats.surveyApprovalsPending} color="amber" />
+                    </>
+                )}
+                {canViewDrafting && (
+                    <>
+                        <StatCard label="Drawing Approval Queue" value={stats.draftingQueue} color="sky" />
+                        <StatCard label={READY_FOR_SUBMISSION_LABEL} value={stats.readyForConstruction} color="emerald" />
+                    </>
+                )}
+                {canViewExecution && (
+                    <>
+                        <StatCard label="Execution Tasks" value={stats.executionTasks} color="teal" />
+                        <StatCard label="DPR Review" value={stats.dprPending} color="amber" />
+                    </>
+                )}
+                {canViewAttendance && (
+                    <StatCard label="Attendance Review" value={stats.attendancePending} color="emerald" />
+                )}
             </div>
 
             <div className="erp-stagger-item grid gap-6 xl:grid-cols-[1fr,1.2fr]">
-                <SectionCard
-                    title="Assigned Flow"
-                    description="Only project-linked actions relevant to admin execution are kept here."
-                    actions={
-                        <Link
-                            href={route("admin.construction.projects.index")}
-                            className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
-                        >
-                            Open Assigned Projects
-                        </Link>
-                    }
-                >
-                    <div className="space-y-4">
-                        <Row
-                            label="Project Creation to Budget Approval"
-                            value={stats.assignedProjects}
-                            note="Projects already assigned to you for downstream work."
-                            badge="active"
-                        />
-                        <Row
-                            label="Survey Planning to Survey Upload"
-                            value={stats.surveyApprovalsPending}
-                            note="Pending survey review and upload decisions."
-                            badge="submitted"
-                        />
-                        <Row
-                            label="Drafting to Drawing Approval"
-                            value={stats.draftingQueue}
-                            note="Drawing work and approvals still in flight."
-                            badge="drafting_in_progress"
-                        />
-                        {/* <Row
-                            label="Construction Execution to Daily Progress"
-                            value={stats.dprPending}
-                            note="Execution reports needing follow-up."
-                            badge="in_progress"
-                        /> */}
-                    </div>
-                </SectionCard>
+                {(canViewProjects || canViewSurvey || canViewDrafting) && (
+                    <SectionCard
+                        title="Assigned Flow"
+                        description="Only project-linked actions relevant to admin execution are kept here."
+                        actions={
+                            canViewProjects ? (
+                                <Link
+                                    href={route("admin.construction.projects.index")}
+                                    className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
+                                >
+                                    Open Assigned Projects
+                                </Link>
+                            ) : null
+                        }
+                    >
+                        <div className="space-y-4">
+                            {canViewProjects && (
+                                <Row
+                                    label="Project Creation to Budget Approval"
+                                    value={stats.assignedProjects}
+                                    note="Projects already assigned to you for downstream work."
+                                    badge="active"
+                                />
+                            )}
+                            {canViewSurvey && (
+                                <Row
+                                    label="Survey Planning to Survey Upload"
+                                    value={stats.surveyApprovalsPending}
+                                    note="Pending survey review and upload decisions."
+                                    badge="submitted"
+                                />
+                            )}
+                            {canViewDrafting && (
+                                <Row
+                                    label="Drafting to Drawing Approval"
+                                    value={stats.draftingQueue}
+                                    note="Drawing work and approvals still in flight."
+                                    badge="drafting_in_progress"
+                                />
+                            )}
+                        </div>
+                    </SectionCard>
+                )}
 
-                <SectionCard title="Assigned Projects" description="Direct access to the projects currently under your supervision.">
+                {canViewProjects && (
+                    <SectionCard title="Assigned Projects" description="Direct access to the projects currently under your supervision.">
                     {projects.length ? (
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-2">
                             {projects.map((project) => {
@@ -130,6 +159,7 @@ export default function Dashboard({ stats, projects }) {
                         />
                     )}
                 </SectionCard>
+                )}
             </div>
             </div>
         </ConstructionShell>

@@ -66,15 +66,33 @@ Route::prefix('super')->name('super.')->group(function () {
         });
 
         // Super Admin & Admin Account Management Routes
-        Route::get('/super-admins', [SuperAdminManageController::class, 'index'])->name('super_admins.index');
-        Route::post('/super-admins/store', [SuperAdminManageController::class, 'storeSuperAdmin'])->name('super_admins.store_superadmin');
-        Route::post('/admins/store', [SuperAdminManageController::class, 'storeAdmin'])->name('super_admins.store_admin');
-        Route::post('/super-admins/{superAdmin}/status', [SuperAdminManageController::class, 'toggleStatusSuperAdmin'])->name('super_admins.status_superadmin');
-        Route::post('/admins/{member}/status', [SuperAdminManageController::class, 'toggleStatusAdmin'])->name('super_admins.status_admin');
-        Route::post('/super-admins/{superAdmin}/password', [SuperAdminManageController::class, 'updatePasswordSuperAdmin'])->name('super_admins.password_superadmin');
-        Route::post('/admins/{member}/password', [SuperAdminManageController::class, 'updatePasswordAdmin'])->name('super_admins.password_admin');
-        Route::post('/super-admins/{superAdmin}/role', [SuperAdminManageController::class, 'updateRoleSuperAdmin'])->name('super_admins.role_superadmin');
-        Route::post('/admins/{member}/role', [SuperAdminManageController::class, 'updateRoleAdmin'])->name('super_admins.role_admin');
+        Route::get('/super-admins', [SuperAdminManageController::class, 'index'])
+            ->middleware('construction.permission:super_admin.view,super_admin.manage')
+            ->name('super_admins.index');
+        Route::post('/super-admins/store', [SuperAdminManageController::class, 'storeSuperAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.store_superadmin');
+        Route::post('/admins/store', [SuperAdminManageController::class, 'storeAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.store_admin');
+        Route::post('/super-admins/{superAdmin}/status', [SuperAdminManageController::class, 'toggleStatusSuperAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.status_superadmin');
+        Route::post('/admins/{member}/status', [SuperAdminManageController::class, 'toggleStatusAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.status_admin');
+        Route::post('/super-admins/{superAdmin}/password', [SuperAdminManageController::class, 'updatePasswordSuperAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.password_superadmin');
+        Route::post('/admins/{member}/password', [SuperAdminManageController::class, 'updatePasswordAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.password_admin');
+        Route::post('/super-admins/{superAdmin}/role', [SuperAdminManageController::class, 'updateRoleSuperAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.role_superadmin');
+        Route::post('/admins/{member}/role', [SuperAdminManageController::class, 'updateRoleAdmin'])
+            ->middleware('construction.permission:super_admin.manage')
+            ->name('super_admins.role_admin');
 
         Route::prefix('hod-department')->name('hod_department.')->group(function () {
             Route::get('/', [HodDepartmentController::class, 'index'])->name('index');
@@ -88,7 +106,9 @@ Route::prefix('super')->name('super.')->group(function () {
         Route::post('/approval-requests/request-delete', [ApprovalRequestController::class, 'submitDeleteRequest'])->name('approval_requests.submit_delete');
 
         // Central System & Project Audit Logs
-        Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('audit_logs.index');
+        Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])
+            ->middleware('construction.permission:audit_log.view,audit_log.manage,activity_log.view')
+            ->name('audit_logs.index');
 
         // SuperAdmin & Project Dynamic Notification Controls
         Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
@@ -135,14 +155,30 @@ Route::prefix('super')->name('super.')->group(function () {
 
         // Employee Routes
         Route::group(['prefix' => 'employees', 'as' => 'employees.'], function () {
-            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'index'])->name('list');
-            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'store'])->name('store');
-            Route::put('/update/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'update'])->name('update');
-            Route::post('/assign-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'assignRole'])->name('assign_role');
-            Route::post('/remove-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'removeRole'])->name('remove_role');
-            Route::post('/password/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updatePassword'])->name('password');
-            Route::post('/update-status/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updateStatus'])->name('status');
-            Route::delete('/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'destroy'])->name('destroy');
+            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'index'])
+                ->middleware('construction.permission:employee.view,employee.manage')
+                ->name('list');
+            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'store'])
+                ->middleware('construction.permission:employee.create,employee.manage')
+                ->name('store');
+            Route::put('/update/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'update'])
+                ->middleware('construction.permission:employee.edit,employee.manage')
+                ->name('update');
+            Route::post('/assign-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'assignRole'])
+                ->middleware('construction.permission:employee.edit,employee.manage')
+                ->name('assign_role');
+            Route::post('/remove-role/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'removeRole'])
+                ->middleware('construction.permission:employee.edit,employee.manage')
+                ->name('remove_role');
+            Route::post('/password/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updatePassword'])
+                ->middleware('construction.permission:employee.edit,employee.manage')
+                ->name('password');
+            Route::post('/update-status/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'updateStatus'])
+                ->middleware('construction.permission:employee.edit,employee.manage')
+                ->name('status');
+            Route::delete('/{uuid}', [\App\Http\Controllers\SuperAdmin\EmployeeController::class, 'destroy'])
+                ->middleware('construction.permission:employee.delete,employee.manage')
+                ->name('destroy');
         });
 
 
@@ -212,31 +248,65 @@ Route::prefix('super')->name('super.')->group(function () {
 
         // Vehicle Management Routes
         Route::group(['prefix' => 'vehicles', 'as' => 'vehicles.'], function () {
-            Route::get('/list', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'index'])->name('list');
-            Route::post('/store', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'store'])->name('store');
-            Route::put('/update/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'update'])->name('update');
-            Route::get('/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'show'])->name('show');
-            Route::delete('/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'destroy'])->name('destroy');
+            Route::get('/list', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'index'])
+                ->middleware('construction.permission:vehicle.view,vehicle.manage')
+                ->name('list');
+            Route::post('/store', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'store'])
+                ->middleware('construction.permission:vehicle.create,vehicle.manage')
+                ->name('store');
+            Route::put('/update/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'update'])
+                ->middleware('construction.permission:vehicle.edit,vehicle.manage')
+                ->name('update');
+            Route::get('/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'show'])
+                ->middleware('construction.permission:vehicle.view,vehicle.manage')
+                ->name('show');
+            Route::delete('/{uuid}', [\App\Http\Controllers\SuperAdmin\VehicleController::class, 'destroy'])
+                ->middleware('construction.permission:vehicle.delete,vehicle.manage')
+                ->name('destroy');
         });
 
         // Equipment Category Routes
         Route::group(['prefix' => 'equipment-categories', 'as' => 'equipment.categories.'], function () {
-            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'index'])->name('list');
-            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'store'])->name('store');
-            Route::put('/update/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'update'])->name('update');
-            Route::get('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'show'])->name('show');
-            Route::delete('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'destroy'])->name('destroy');
+            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'index'])
+                ->middleware('construction.permission:equipment_category.view,equipment_category.manage')
+                ->name('list');
+            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'store'])
+                ->middleware('construction.permission:equipment_category.manage')
+                ->name('store');
+            Route::put('/update/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'update'])
+                ->middleware('construction.permission:equipment_category.manage')
+                ->name('update');
+            Route::get('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'show'])
+                ->middleware('construction.permission:equipment_category.view,equipment_category.manage')
+                ->name('show');
+            Route::delete('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentCategoryController::class, 'destroy'])
+                ->middleware('construction.permission:equipment_category.manage')
+                ->name('destroy');
         });
 
         // Equipment Master Routes
         Route::group(['prefix' => 'equipment', 'as' => 'equipment.'], function () {
-            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'index'])->name('list');
-            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'store'])->name('store');
-            Route::put('/update/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'update'])->name('update');
-            Route::get('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'show'])->name('show');
-            Route::delete('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'destroy'])->name('destroy');
-            Route::post('/{id}/assign', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'assign'])->name('assign');
-            Route::post('/{id}/unassign', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'unassign'])->name('unassign');
+            Route::get('/list', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'index'])
+                ->middleware('construction.permission:equipment.view,equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('list');
+            Route::post('/store', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'store'])
+                ->middleware('construction.permission:equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('store');
+            Route::put('/update/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'update'])
+                ->middleware('construction.permission:equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('update');
+            Route::get('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'show'])
+                ->middleware('construction.permission:equipment.view,equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('show');
+            Route::delete('/{id}', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'destroy'])
+                ->middleware('construction.permission:equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('destroy');
+            Route::post('/{id}/assign', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'assign'])
+                ->middleware('construction.permission:equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('assign');
+            Route::post('/{id}/unassign', [\App\Http\Controllers\SuperAdmin\EquipmentMasterController::class, 'unassign'])
+                ->middleware('construction.permission:equipment.manage,equipment_allocation.manage,equipment_usage.manage')
+                ->name('unassign');
         });
 
         Route::group(['prefix' => 'contact-messages', 'as' => 'contact.messages.'], function () {
@@ -270,7 +340,9 @@ Route::prefix('admin')->middleware(['admin'])->group(function () {
     Route::redirect('/dashboard', '/admin/construction/dashboard')->name('admin.dashboard');
     Route::redirect('/tasks/dashboard', '/admin/construction/dashboard')->name('admin.task.dashboard');
     Route::redirect('/tasks/tasklist', '/admin/construction/dashboard')->name('admin.task.tasklist');
-    Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])->name('admin.audit_logs.index');
+    Route::get('/audit-logs', [App\Http\Controllers\SuperAdmin\AuditLogController::class, 'index'])
+        ->middleware('construction.permission:audit_log.view,audit_log.manage,activity_log.view')
+        ->name('admin.audit_logs.index');
     Route::get('/notification-controls', [App\Http\Controllers\SuperAdmin\NotificationControlController::class, 'index'])
         ->middleware('construction.permission:notification.view,notification.manage')
         ->name('admin.notifications.settings.index');
@@ -686,10 +758,10 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->name('equipment.usage.store');
 
         Route::get('/billing', [App\Http\Controllers\SuperAdmin\Construction\BillingController::class, 'index'])
-            ->middleware('construction.permission:billing_invoice.manage,billing_payment.manage')
+            ->middleware('construction.permission:billing.view,billing.manage,billing_invoice.manage,billing_payment.manage')
             ->name('billing.index');
         Route::get('/billing/export-csv', [App\Http\Controllers\SuperAdmin\Construction\BillingController::class, 'exportCsv'])
-            ->middleware('construction.permission:billing_invoice.manage,billing_payment.manage')
+            ->middleware('construction.permission:billing.view,billing.manage,billing_invoice.manage,billing_payment.manage')
             ->name('billing.export-csv');
         Route::post('/billing/invoices', [App\Http\Controllers\SuperAdmin\Construction\BillingController::class, 'storeInvoice'])
             ->middleware('construction.permission:billing_invoice.manage')
@@ -968,10 +1040,10 @@ Route::delete('/survey/plans/{surveyPlan}/documents/{document}', [App\Http\Contr
             ->name('equipment.usage.store');
 
         Route::get('/billing', [App\Http\Controllers\Admin\Construction\BillingController::class, 'index'])
-            ->middleware('construction.permission:billing_invoice.manage,billing_payment.manage')
+            ->middleware('construction.permission:billing.view,billing.manage,billing_invoice.manage,billing_payment.manage')
             ->name('billing.index');
         Route::get('/billing/export-csv', [App\Http\Controllers\Admin\Construction\BillingController::class, 'exportCsv'])
-            ->middleware('construction.permission:billing_invoice.manage,billing_payment.manage')
+            ->middleware('construction.permission:billing.view,billing.manage,billing_invoice.manage,billing_payment.manage')
             ->name('billing.export-csv');
         Route::post('/billing/invoices', [App\Http\Controllers\Admin\Construction\BillingController::class, 'storeInvoice'])
             ->middleware('construction.permission:billing_invoice.manage')

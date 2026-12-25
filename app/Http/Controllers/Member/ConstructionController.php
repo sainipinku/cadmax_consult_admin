@@ -1653,14 +1653,78 @@ class ConstructionController extends Controller
             ->pluck('execution_task_id');
     }
 
+    private function pendingCadApprovalLinkedTaskIds(Member $member, string $column): array
+    {
+        if (!Schema::hasTable('construction_drawing_approvals') || !Schema::hasTable('construction_drawing_revisions') || !Schema::hasTable('construction_drafting_jobs')) {
+            return [];
+        }
+
+        $subIds = DrawingApproval::query()
+            ->where('decision', 'pending')
+            ->where('assigned_to_type', Member::class)
+            ->where('assigned_to_id', $member->getKey())
+            ->with('drawingRevision.draftingJob:id,survey_submission_id')
+            ->get()
+            ->map(fn (DrawingApproval $a) => $a->drawingRevision?->draftingJob?->survey_submission_id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($subIds->isEmpty()) {
+            return [];
+        }
+
+        $ids = collect();
+        $submissions = SurveySubmission::whereIn('id', $subIds)->get(['id', 'survey_visit_id', 'task_id', 'execution_task_id']);
+        foreach ($submissions as $sub) {
+            if ($column === 'execution_task_id' && !empty($sub->execution_task_id)) {
+                $ids->push((int) $sub->execution_task_id);
+            }
+            if ($column === 'task_id' && !empty($sub->task_id)) {
+                $ids->push((int) $sub->task_id);
+            }
+        }
+
+        $visitIds = $submissions->pluck('survey_visit_id')->filter()->unique()->values();
+        if ($visitIds->isNotEmpty() && Schema::hasColumn('construction_survey_visits', $column)) {
+            $visitTaskIds = SurveyVisit::whereIn('id', $visitIds)
+                ->whereNotNull($column)
+                ->pluck($column)
+                ->map(fn ($id) => (int) $id);
+            $ids = $ids->merge($visitTaskIds);
+        }
+
+        return $ids->unique()->values()->all();
+    }
+
     private function scopeExecutionTasksForRole($query, Member $member, string $roleSlug)
     {
+        if (in_array(strtolower(trim($roleSlug)), [
+            'admin',
+            'project_admin',
+            'project-admin',
+            'senior_survey_men',
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'super_admin',
+            'superadmin',
+        ], true)) {
+            return $query;
+        }
+
         $assignments = fn ($assignmentQuery) => $assignmentQuery
             ->where('member_id', $member->getKey())
             ->where('status', 'active');
+        $approvalLinkedExecIds = $this->pendingCadApprovalLinkedTaskIds($member, 'execution_task_id');
 
         if (in_array($roleSlug, ['surveyor', 'survey_man', 'survey-man', 'survey', 'survey_person', 'surveyman'], true)) {
-            return $query->whereHas('assignees', $assignments);
+            return $query->where(function ($q) use ($assignments, $approvalLinkedExecIds) {
+                $q->whereHas('assignees', $assignments);
+                if (!empty($approvalLinkedExecIds)) {
+                    $q->orWhereIn('id', $approvalLinkedExecIds);
+                }
+            });
         }
 
         if (in_array($roleSlug, ['draft_person', 'draftsman', 'drafter', 'draft_man', 'draftperson'], true)) {
@@ -1677,43 +1741,71 @@ class ConstructionController extends Controller
                     ->whereNotNull('execution_task_id')
                     ->pluck('execution_task_id')
                 : collect();
+            $allLinkedExecIds = array_values(array_unique(array_merge($linkedExecIds->map(fn ($id) => (int) $id)->all(), $approvalLinkedExecIds)));
 
-            return $query->where(function ($q) use ($assignments, $linkedExecIds) {
+            return $query->where(function ($q) use ($assignments, $allLinkedExecIds) {
                 $q->whereHas('assignees', fn ($assignmentQuery) => $assignments($assignmentQuery)
                     ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
 
-                if ($linkedExecIds->isNotEmpty()) {
-                    $q->orWhereIn('id', $linkedExecIds);
+                if (!empty($allLinkedExecIds)) {
+                    $q->orWhereIn('id', $allLinkedExecIds);
                 }
             });
         }
 
         if (in_array($roleSlug, ['driver', 'vehicle_driver', 'car_driver', 'truck_driver'], true)) {
-            return $query
-                ->whereHas('assignees', $assignments)
-                ->whereDoesntHave('assignees', fn ($assignmentQuery) => $assignmentQuery
-                    ->where('status', 'active')
-                    ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+            return $query->where(function ($q) use ($assignments, $approvalLinkedExecIds) {
+                $q->where(function ($inner) use ($assignments) {
+                    $inner->whereHas('assignees', $assignments)
+                        ->whereDoesntHave('assignees', fn ($assignmentQuery) => $assignmentQuery
+                            ->where('status', 'active')
+                            ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+                });
+                if (!empty($approvalLinkedExecIds)) {
+                    $q->orWhereIn('id', $approvalLinkedExecIds);
+                }
+            });
         }
 
-        // For all other roles: strictly require active assignment or supervision. Unassigned tasks are never shown.
-        return $query->where(function ($q) use ($assignments, $member) {
+        // For all other roles: strictly require active assignment, supervision, or pending CAD approval assignment.
+        return $query->where(function ($q) use ($assignments, $member, $approvalLinkedExecIds) {
             $q->whereHas('assignees', $assignments)
                 ->orWhere('supervisor_member_id', $member->getKey());
+            if (!empty($approvalLinkedExecIds)) {
+                $q->orWhereIn('id', $approvalLinkedExecIds);
+            }
         });
     }
 
     private function scopeUnifiedTasksForRole($query, Member $member, string $roleSlug)
     {
+        if (in_array(strtolower(trim($roleSlug)), [
+            'admin',
+            'project_admin',
+            'project-admin',
+            'senior_survey_men',
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'super_admin',
+            'superadmin',
+        ], true)) {
+            return $query;
+        }
+
         $assignments = fn ($assignmentQuery) => $assignmentQuery
             ->where('assigned_to', $member->getKey())
             ->where('status', 'active')
             ->whereNull('deleted_at');
+        $approvalLinkedTaskIds = $this->pendingCadApprovalLinkedTaskIds($member, 'task_id');
 
         if (in_array($roleSlug, ['surveyor', 'survey_man', 'survey-man', 'survey', 'survey_person', 'surveyman'], true)) {
-            return $query->where(function ($q) use ($assignments, $member) {
+            return $query->where(function ($q) use ($assignments, $member, $approvalLinkedTaskIds) {
                 $q->whereHas('activeAssignments', $assignments)
                     ->orWhere('assigned_supervisor_member_id', $member->getKey());
+                if (!empty($approvalLinkedTaskIds)) {
+                    $q->orWhereIn('id', $approvalLinkedTaskIds);
+                }
             });
         }
 
@@ -1731,28 +1823,38 @@ class ConstructionController extends Controller
                     ->whereNotNull('task_id')
                     ->pluck('task_id')
                 : collect();
+            $allLinkedTaskIds = array_values(array_unique(array_merge($linkedTaskIds->map(fn ($id) => (int) $id)->all(), $approvalLinkedTaskIds)));
 
-            return $query->where(function ($q) use ($assignments, $linkedTaskIds) {
+            return $query->where(function ($q) use ($assignments, $allLinkedTaskIds) {
                 $q->whereHas('activeAssignments', fn ($assignmentQuery) => $assignments($assignmentQuery)
                     ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
 
-                if ($linkedTaskIds->isNotEmpty()) {
-                    $q->orWhereIn('id', $linkedTaskIds);
+                if (!empty($allLinkedTaskIds)) {
+                    $q->orWhereIn('id', $allLinkedTaskIds);
                 }
             });
         }
 
         if (in_array($roleSlug, ['driver', 'vehicle_driver', 'car_driver', 'truck_driver'], true)) {
-            return $query
-                ->whereHas('activeAssignments', $assignments)
-                ->whereDoesntHave('activeAssignments', fn ($assignmentQuery) => $assignmentQuery
-                    ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+            return $query->where(function ($q) use ($assignments, $approvalLinkedTaskIds) {
+                $q->where(function ($inner) use ($assignments) {
+                    $inner->whereHas('activeAssignments', $assignments)
+                        ->whereDoesntHave('activeAssignments', fn ($assignmentQuery) => $assignmentQuery
+                            ->whereIn('assignment_role', ['draft_person', 'draftsman', 'drafter', 'draft_man']));
+                });
+                if (!empty($approvalLinkedTaskIds)) {
+                    $q->orWhereIn('id', $approvalLinkedTaskIds);
+                }
+            });
         }
 
-        return $query->where(function ($q) use ($assignments, $member) {
+        return $query->where(function ($q) use ($assignments, $member, $approvalLinkedTaskIds) {
             $q->whereHas('activeAssignments', $assignments)
                 ->orWhere('assigned_supervisor_member_id', $member->getKey())
                 ->orWhere('member_id', $member->getKey());
+            if (!empty($approvalLinkedTaskIds)) {
+                $q->orWhereIn('id', $approvalLinkedTaskIds);
+            }
         });
     }
 

@@ -317,43 +317,57 @@ class ConstructionAuthorizationService
             }
         }
 
-        $roleIds = [];
-        $roleSlugs = [];
-
-        // If an active role is set in session or request query, ensure it is considered
-        if ($projectId === null) {
-            $activeRoleSlug = session('active_role') ?? request()?->query('role');
-            if ($activeRoleSlug) {
-                $roleSlugs[] = strtolower(trim($activeRoleSlug));
-            }
+        $activeRoleSlug = strtolower(trim((string) (session('active_role') ?? request()?->query('role') ?? '')));
+        if ($activeRoleSlug !== '') {
+            $activeRoleSlug = $this->normalizeRoleSlugForPermissions($activeRoleSlug);
         }
 
+        $heldSlugs = [];
+        $hasActiveAssignments = false;
+
         if ($actor instanceof Member) {
-            $assignmentRoleIds = DB::table('construction_member_role_assignments')
-                ->where('member_id', $actor->getKey())
-                ->where('status', 1)
+            $assignmentRows = DB::table('construction_member_role_assignments')
+                ->join('construction_roles', 'construction_roles.id', '=', 'construction_member_role_assignments.role_id')
+                ->where('construction_member_role_assignments.member_id', $actor->getKey())
+                ->where('construction_member_role_assignments.status', 1)
+                ->where('construction_roles.status', 'active')
+                ->whereNull('construction_roles.deleted_at')
                 ->when($projectId !== null, function ($q) use ($projectId) {
                     $q->where(function ($pq) use ($projectId) {
-                        $pq->where('project_id', $projectId)
-                           ->orWhereNull('project_id');
+                        $pq->where('construction_member_role_assignments.project_id', $projectId)
+                           ->orWhereNull('construction_member_role_assignments.project_id');
                     });
                 })
-                ->pluck('role_id')
-                ->toArray();
-            $roleIds = array_merge($roleIds, $assignmentRoleIds);
+                ->get(['construction_roles.id', 'construction_roles.slug']);
 
-            // Also check if assigned to drafting jobs
-            $hasDraftingJob = DB::table('construction_drafting_jobs')
-                ->where('assigned_to_member_id', $actor->getKey())
-                ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
-                ->exists();
-            if ($hasDraftingJob) {
-                $roleSlugs[] = 'draft_person';
+            if ($assignmentRows->isNotEmpty()) {
+                $hasActiveAssignments = true;
+                foreach ($assignmentRows as $row) {
+                    if (!empty($row->slug)) {
+                        $heldSlugs[] = $this->normalizeRoleSlugForPermissions((string) $row->slug);
+                    }
+                }
             }
 
-            if ($projectId === null || empty($assignmentRoleIds)) {
+            // Only include draft_person from drafting job assignments when acting without a different active role
+            if ($activeRoleSlug === '' || $activeRoleSlug === 'draft_person') {
+                $hasDraftingJob = DB::table('construction_drafting_jobs')
+                    ->where('assigned_to_member_id', $actor->getKey())
+                    ->when($projectId !== null, fn ($q) => $q->where('project_id', $projectId))
+                    ->exists();
+                if ($hasDraftingJob) {
+                    $heldSlugs[] = 'draft_person';
+                }
+            }
+
+            // Fall back to assigned_roles / legacy members.roles JSON ONLY when no active DB assignments exist
+            if (!$hasActiveAssignments) {
                 if (!empty($actor->assigned_roles)) {
-                    $roleSlugs = array_merge($roleSlugs, (array) $actor->assigned_roles);
+                    foreach ((array) $actor->assigned_roles as $r) {
+                        if (is_string($r) && trim($r) !== '') {
+                            $heldSlugs[] = $this->normalizeRoleSlugForPermissions($r);
+                        }
+                    }
                 }
 
                 if (!empty($actor->roles) && is_array($actor->roles)) {
@@ -362,81 +376,41 @@ class ConstructionAuthorizationService
                         if (is_numeric($r)) {
                             $legacySlug = $sysRolesById[(int) $r]['slug'] ?? null;
                             if ($legacySlug) {
-                                $roleSlugs[] = $legacySlug;
+                                $heldSlugs[] = $this->normalizeRoleSlugForPermissions($legacySlug);
                             }
-                        } elseif (is_string($r)) {
-                            $roleSlugs[] = $r;
+                        } elseif (is_string($r) && trim($r) !== '') {
+                            $heldSlugs[] = $this->normalizeRoleSlugForPermissions($r);
                         }
                     }
                 }
             }
+        } elseif ($activeRoleSlug !== '') {
+            $heldSlugs[] = $activeRoleSlug;
         }
 
-        if (!empty($roleSlugs)) {
-            $roleIdsFromSlugs = [];
-            if ($companyId) {
-                $roleIdsFromSlugs = ConstructionRole::where('company_id', $companyId)
-                    ->where(fn($q) => $q->whereIn('slug', $roleSlugs)->orWhereIn('name', $roleSlugs))
-                    ->pluck('id')
-                    ->toArray();
-            }
-            if (empty($roleIdsFromSlugs)) {
-                $roleIdsFromSlugs = ConstructionRole::whereNull('company_id')
-                    ->where(fn($q) => $q->whereIn('slug', $roleSlugs)->orWhereIn('name', $roleSlugs))
-                    ->pluck('id')
-                    ->toArray();
-            }
-            if (empty($roleIdsFromSlugs)) {
-                $roleIdsFromSlugs = ConstructionRole::whereIn('slug', $roleSlugs)
-                    ->orWhereIn('name', $roleSlugs)
-                    ->pluck('id')
-                    ->toArray();
-            }
-            $roleIds = array_merge($roleIds, $roleIdsFromSlugs);
+        $heldSlugs = array_values(array_unique(array_filter($heldSlugs)));
+
+        // Active-role isolation: when acting under a specific held role, evaluate ONLY that role's permissions
+        if ($activeRoleSlug !== '' && in_array($activeRoleSlug, $heldSlugs, true)) {
+            $effectiveSlugs = [$activeRoleSlug];
+        } else {
+            $effectiveSlugs = $heldSlugs;
         }
 
-        $allRoleIds = array_values(array_unique(array_filter($roleIds)));
+        $allRoleIds = $this->resolveScopedRoleIdsBySlugs($effectiveSlugs, $companyId);
 
-        if (!empty($allRoleIds)) {
-            $allRoleIds = ConstructionRole::whereIn('id', $allRoleIds)
-                ->where('status', 'active')
-                ->pluck('id')
-                ->toArray();
-        }
-
-        if (empty($allRoleIds)) {
+        // Keep legacy empty-role fallback ONLY when no held role slugs exist at all
+        // (never override a real resolved role that intentionally has 0 permissions).
+        if (empty($effectiveSlugs) && empty($allRoleIds)) {
             if ($actor instanceof Member && $actor->hasRole('senior_survey_men')) {
-                $seniorRole = null;
-                if ($companyId) {
-                    $seniorRole = ConstructionRole::where('company_id', $companyId)
-                        ->where('slug', 'senior_survey_men')
-                        ->first();
-                }
-                if (!$seniorRole) {
-                    $seniorRole = ConstructionRole::whereNull('company_id')
-                        ->where('slug', 'senior_survey_men')
-                        ->first();
-                }
-                if ($seniorRole) {
-                    $allRoleIds = [$seniorRole->id];
+                $seniorIds = $this->resolveScopedRoleIdsBySlugs(['senior_survey_men'], $companyId);
+                if (!empty($seniorIds)) {
+                    $allRoleIds = $seniorIds;
                 }
             } elseif ($actor instanceof Member && ($actor->slug === 'admin' || $actor->slug === 'super-admin' || $actor->isAdmin())) {
-                $adminRole = null;
-                if ($companyId) {
-                    $adminRole = ConstructionRole::where('company_id', $companyId)
-                        ->whereIn('slug', ['project_admin', 'admin', 'super_admin'])
-                        ->first();
-                }
-                if (!$adminRole) {
-                    $adminRole = ConstructionRole::whereNull('company_id')
-                        ->whereIn('slug', ['project_admin', 'admin', 'super_admin'])
-                        ->first();
-                }
-                if (!$adminRole) {
-                    $adminRole = ConstructionRole::whereIn('slug', ['admin', 'project_admin', 'super_admin'])->first();
-                }
-                if ($adminRole) {
-                    $allRoleIds = [$adminRole->id];
+                $adminIds = $this->resolveScopedRoleIdsBySlugs(['project_admin', 'admin', 'super_admin'], $companyId);
+                if (!empty($adminIds)) {
+                    $allRoleIds = [reset($adminIds)];
                 }
             }
         }
@@ -452,6 +426,101 @@ class ConstructionAuthorizationService
                 ->all();
         }
         return $permissions;
+    }
+
+    private function normalizeRoleSlugForPermissions(string $slug): string
+    {
+        $normalized = strtolower(trim($slug));
+
+        return match ($normalized) {
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'senior survey men',
+            'senior survey man' => 'senior_survey_men',
+            'project-admin' => 'project_admin',
+            'survey_man',
+            'survey-man',
+            'survey_person',
+            'surveyman' => 'surveyor',
+            'draft_man',
+            'draftsman',
+            'drafter',
+            'draftperson' => 'draft_person',
+            'driver',
+            'car_driver',
+            'truck_driver' => 'vehicle_driver',
+            default => $normalized,
+        };
+    }
+
+    /**
+     * Resolve alias slugs for a canonical role slug.
+     *
+     * @return array<int, string>
+     */
+    private function roleSlugAliases(string $canonicalSlug): array
+    {
+        return match ($canonicalSlug) {
+            'senior_survey_men' => ['senior_survey_men', 'senior-survey-men', 'senior_survey_man', 'senior-survey-man'],
+            'project_admin' => ['project_admin', 'project-admin'],
+            'surveyor' => ['surveyor', 'survey_man', 'survey-man', 'survey_person', 'surveyman'],
+            'draft_person' => ['draft_person', 'draft_man', 'draftsman', 'drafter', 'draftperson'],
+            'vehicle_driver' => ['vehicle_driver', 'driver', 'car_driver', 'truck_driver'],
+            default => [$canonicalSlug],
+        };
+    }
+
+    /**
+     * Resolve one active ConstructionRole ID per slug, strictly preferring company-scoped
+     * overrides over global templates (never unioning both for the same slug).
+     *
+     * @param  array<int, string>  $slugs
+     * @return array<int, int>
+     */
+    private function resolveScopedRoleIdsBySlugs(array $slugs, ?int $companyId): array
+    {
+        $resolved = [];
+        $uniqueSlugs = array_values(array_unique(array_filter(array_map(
+            fn ($s) => $this->normalizeRoleSlugForPermissions((string) $s),
+            $slugs
+        ))));
+
+        foreach ($uniqueSlugs as $canonicalSlug) {
+            $aliases = $this->roleSlugAliases($canonicalSlug);
+            $matchedId = null;
+
+            if ($companyId !== null) {
+                $matchedId = ConstructionRole::where('company_id', $companyId)
+                    ->where('status', 'active')
+                    ->whereIn('slug', $aliases)
+                    ->orderBy('id')
+                    ->value('id');
+            }
+
+            if ($matchedId === null) {
+                $matchedId = ConstructionRole::whereNull('company_id')
+                    ->where('status', 'active')
+                    ->whereIn('slug', $aliases)
+                    ->orderBy('id')
+                    ->value('id');
+            }
+
+            if ($matchedId === null) {
+                $matchedId = ConstructionRole::where('status', 'active')
+                    ->where(function ($q) use ($aliases, $canonicalSlug) {
+                        $q->whereIn('slug', $aliases)->orWhere('name', $canonicalSlug);
+                    })
+                    ->orderBy('id')
+                    ->value('id');
+            }
+
+            if ($matchedId !== null) {
+                $resolved[] = (int) $matchedId;
+            }
+        }
+
+        return array_values(array_unique($resolved));
     }
 
     /**
@@ -863,14 +932,30 @@ class ConstructionAuthorizationService
         ConstructionRole $role,
         ?int $projectId = null
     ): array {
-        if ($this->isProjectOwnerOrSuperAdminEmulating($member)) {
-            return Permission::query()
-                ->orderBy('slug')
-                ->pluck('slug')
-                ->all();
+        $canonicalSlug = $this->normalizeRoleSlugForPermissions((string) $role->slug);
+        $aliases = $this->roleSlugAliases($canonicalSlug);
+        $companyId = $this->resolveCompanyId($member);
+
+        // Verify the member holds an active assignment for this role (or company/global counterpart of the same slug)
+        $hasAssignmentQuery = DB::table('construction_member_role_assignments')
+            ->join('construction_roles', 'construction_roles.id', '=', 'construction_member_role_assignments.role_id')
+            ->where('construction_member_role_assignments.member_id', $member->getKey())
+            ->where('construction_member_role_assignments.status', 1)
+            ->where('construction_roles.status', 'active')
+            ->whereNull('construction_roles.deleted_at')
+            ->whereIn('construction_roles.slug', $aliases);
+
+        $this->applyProjectScope($hasAssignmentQuery, $projectId);
+
+        if (!$hasAssignmentQuery->exists()) {
+            return [];
         }
 
-        $query = Permission::query()
+        // Always evaluate permissions from the company-scoped override if one exists
+        $scopedRoleIds = $this->resolveScopedRoleIdsBySlugs([$canonicalSlug], $companyId);
+        $effectiveRoleId = $scopedRoleIds[0] ?? $role->getKey();
+
+        return Permission::query()
             ->select('construction_permissions.slug')
             ->join(
                 'construction_role_permissions',
@@ -884,34 +969,10 @@ class ConstructionAuthorizationService
                 '=',
                 'construction_role_permissions.role_id'
             )
-            ->join(
-                'construction_member_role_assignments',
-                'construction_member_role_assignments.role_id',
-                '=',
-                'construction_roles.id'
-            )
-            ->where(
-                'construction_member_role_assignments.member_id',
-                $member->getKey()
-            )
-            ->where(
-                'construction_member_role_assignments.role_id',
-                $role->getKey()
-            )
-            ->where(
-                'construction_member_role_assignments.status',
-                1
-            )
-            ->where(
-                'construction_roles.status',
-                'active'
-            )
+            ->where('construction_role_permissions.role_id', $effectiveRoleId)
+            ->where('construction_roles.status', 'active')
             ->whereNull('construction_roles.deleted_at')
-            ->distinct();
-
-        $this->applyProjectScope($query, $projectId);
-
-        return $query
+            ->distinct()
             ->orderBy('construction_permissions.slug')
             ->pluck('construction_permissions.slug')
             ->all();
@@ -943,7 +1004,7 @@ class ConstructionAuthorizationService
      * and global company role assignments (project_id IS NULL).
      */
     private function applyProjectScope(
-        Builder $query,
+        Builder|\Illuminate\Database\Query\Builder $query,
         ?int $projectId
     ): void {
         if ($projectId === null) {

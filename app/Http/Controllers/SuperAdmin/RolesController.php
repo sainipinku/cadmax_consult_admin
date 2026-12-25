@@ -129,8 +129,9 @@ class RolesController extends Controller
         }
 
         // Map assigned permission IDs & slugs to each role
-        $roles->getCollection()->transform(function ($role) use ($cRolesBySlug, $permsByRoleId) {
+        $roles->getCollection()->transform(function ($role) use ($cRolesBySlug, $permsByRoleId, $currentUser) {
             $role->is_default = $role->isDefaultRole();
+            $role->can_edit_permissions = $this->canActorEditRolePermissions($currentUser, $role);
             $cRole = $cRolesBySlug[$role->slug] ?? null;
 
             if ($cRole) {
@@ -305,6 +306,10 @@ class RolesController extends Controller
             abort(403);
         }
 
+        if (!$this->canActorEditRolePermissions($actor, $role)) {
+            abort(403, 'You cannot modify permissions for your own role or higher-privilege system roles.');
+        }
+
         $hasExplicitCompanyTarget = false;
         if (!$companyId && $request->filled('company_id')) {
             $companyId = (int) $request->input('company_id');
@@ -337,6 +342,12 @@ class RolesController extends Controller
 
         $permissionIds = array_values(array_unique(array_map('intval', $request->input('permission_ids', []))));
         $this->syncConstructionRolePermissions($cRole->id, $permissionIds);
+
+        // Migrate any existing company member assignments referencing the global template role
+        // to this company-scoped role so updated permissions apply immediately.
+        if ($companyId && $cRole->company_id !== null) {
+            $this->migrateCompanyGlobalRoleAssignments((int) $companyId, $role->slug, (int) $cRole->id);
+        }
 
         // When Product Owner updates a global admin/project_admin/super_admin template role,
         // propagate tenant-safe permissions down to all company-scoped counterparts.
@@ -530,6 +541,182 @@ class RolesController extends Controller
         DB::table('construction_role_permissions')->insert($rowsToInsert);
         \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
         \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+    }
+
+    /**
+     * Determine whether the actor is permitted to modify permissions on the target role.
+     * Prevents non-SuperAdmin members from editing their own role or higher-privilege system roles.
+     */
+    protected function canActorEditRolePermissions(mixed $actor, Role $targetRole): bool
+    {
+        if (!$actor) {
+            return false;
+        }
+
+        $targetSlug = $this->normalizeRoleSlugForGuard((string) $targetRole->slug);
+
+        if ($actor instanceof \App\Models\SuperAdmin) {
+            $isProductOwner = (int) $actor->id === 1
+                || (string) $actor->id === '1'
+                || (int) ($actor->is_project_owner ?? 0) === 1;
+
+            if ($isProductOwner) {
+                return true;
+            }
+
+            if ($actor->company_id !== null) {
+                return !in_array($targetSlug, ['super_admin', 'superadmin'], true);
+            }
+
+            return false;
+        }
+
+        if ($actor instanceof \App\Models\Member) {
+            $authSvc = app(\App\Services\Construction\ConstructionAuthorizationService::class);
+            if (!$authSvc->hasAnyPermission($actor, ['role.assign_permissions', 'role.manage'])) {
+                return false;
+            }
+
+            if (in_array($targetSlug, ['super_admin', 'superadmin', 'admin', 'project_admin'], true)) {
+                return false;
+            }
+
+            $actorSlugs = [];
+            $assignedRoles = $actor->assigned_roles ?? [];
+            if (is_array($assignedRoles)) {
+                foreach ($assignedRoles as $r) {
+                    if (is_string($r) && trim($r) !== '') {
+                        $actorSlugs[] = $this->normalizeRoleSlugForGuard($r);
+                    }
+                }
+            }
+
+            $activeSessionRole = session('active_role');
+            if (is_string($activeSessionRole) && trim($activeSessionRole) !== '') {
+                $actorSlugs[] = $this->normalizeRoleSlugForGuard($activeSessionRole);
+            }
+
+            if (!empty($actor->roles) && is_array($actor->roles)) {
+                $sysRolesById = \App\Services\Performance\ReferenceCatalogCache::instance()->systemRoles()['by_id'] ?? [];
+                foreach ($actor->roles as $r) {
+                    if (is_numeric($r)) {
+                        $legacySlug = $sysRolesById[(int) $r]['slug'] ?? null;
+                        if (is_string($legacySlug) && trim($legacySlug) !== '') {
+                            $actorSlugs[] = $this->normalizeRoleSlugForGuard($legacySlug);
+                        }
+                    } elseif (is_string($r) && trim($r) !== '') {
+                        $actorSlugs[] = $this->normalizeRoleSlugForGuard($r);
+                    }
+                }
+            }
+
+            $actorSlugs = array_values(array_unique(array_filter($actorSlugs)));
+            if (in_array($targetSlug, $actorSlugs, true)) {
+                return false;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function normalizeRoleSlugForGuard(string $slug): string
+    {
+        $normalized = strtolower(trim($slug));
+
+        return match ($normalized) {
+            'senior-survey-men',
+            'senior_survey_man',
+            'senior-survey-man',
+            'senior survey men',
+            'senior survey man' => 'senior_survey_men',
+            'project-admin' => 'project_admin',
+            default => $normalized,
+        };
+    }
+
+    /**
+     * Re-point any company member role assignments that still reference a global template role
+     * to the company-scoped ConstructionRole so per-company edits immediately take effect.
+     */
+    protected function migrateCompanyGlobalRoleAssignments(int $companyId, string $roleSlug, int $companyRoleId): void
+    {
+        $globalRole = ConstructionRole::whereNull('company_id')
+            ->where('slug', $roleSlug)
+            ->first();
+
+        if (!$globalRole || (int) $globalRole->id === $companyRoleId) {
+            return;
+        }
+
+        $companySuperAdminIds = \App\Models\SuperAdmin::where('company_id', $companyId)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $memberQuery = \App\Models\Member::query();
+        $hasCompanyIdCol = \Illuminate\Support\Facades\Schema::hasColumn('members', 'company_id');
+
+        $memberQuery->where(function ($q) use ($companyId, $companySuperAdminIds, $hasCompanyIdCol) {
+            $hasCondition = false;
+            if ($hasCompanyIdCol) {
+                $q->where('company_id', $companyId);
+                $hasCondition = true;
+            }
+            if (!empty($companySuperAdminIds)) {
+                if ($hasCondition) {
+                    $q->orWhereIn('created_by', $companySuperAdminIds);
+                } else {
+                    $q->whereIn('created_by', $companySuperAdminIds);
+                }
+                $hasCondition = true;
+            }
+            if (!$hasCondition) {
+                $q->whereRaw('1 = 0');
+            }
+        });
+
+        $companyMemberIds = $memberQuery->pluck('id')->map(fn ($id) => (int) $id)->all();
+        if (empty($companyMemberIds)) {
+            return;
+        }
+
+        $globalAssignments = DB::table('construction_member_role_assignments')
+            ->where('role_id', $globalRole->id)
+            ->whereIn('member_id', $companyMemberIds)
+            ->get(['id', 'member_id', 'project_id']);
+
+        $migrated = false;
+        foreach ($globalAssignments as $assignment) {
+            $duplicateExists = DB::table('construction_member_role_assignments')
+                ->where('member_id', $assignment->member_id)
+                ->where('role_id', $companyRoleId)
+                ->where(function ($q) use ($assignment) {
+                    if ($assignment->project_id === null) {
+                        $q->whereNull('project_id');
+                    } else {
+                        $q->where('project_id', $assignment->project_id);
+                    }
+                })
+                ->exists();
+
+            if ($duplicateExists) {
+                DB::table('construction_member_role_assignments')
+                    ->where('id', $assignment->id)
+                    ->delete();
+            } else {
+                DB::table('construction_member_role_assignments')
+                    ->where('id', $assignment->id)
+                    ->update(['role_id' => $companyRoleId]);
+            }
+            $migrated = true;
+        }
+
+        if ($migrated) {
+            \App\Services\Performance\ReferenceCatalogCache::forgetConstructionRoles();
+            \App\Services\Construction\ConstructionAuthorizationService::clearInMemoryCaches();
+        }
     }
 
     /**
