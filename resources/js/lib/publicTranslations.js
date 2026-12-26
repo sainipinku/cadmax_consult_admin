@@ -43,6 +43,10 @@ export const PUBLIC_COPY = {
         loginDropdown: {
             signIn: 'Sign In',
             selectPortal: 'Choose Your Portal',
+            portalCount: '7 Portals',
+            managementGroup: 'Office & Admin',
+            operationsGroup: 'Field & Specialist Teams',
+            footerNote: 'Secure role-based access for every team member',
             roles: [
                 { key: 'superadmin', name: 'Super Admin Login', desc: 'Owner Panel' },
                 { key: 'admin', name: 'Admin Login', desc: 'Manager Panel' },
@@ -117,6 +121,88 @@ export const PUBLIC_COPY = {
                 stripText: 'Dashboard, Role Access, GPS Attendance, Maps, Vehicles, Tools, CAD & Billing.',
                 inspectBtn: 'View',
                 scrollLabel: 'Scroll',
+                roleChips: ['Field Surveyors', 'Drivers & Fleet', 'CAD Draftsmen', 'Office Admins'],
+                commandCenter: {
+                    sampleTag: 'Sample Preview',
+                    tabs: {
+                        map: 'Live Map',
+                        field: 'Field Ops',
+                        cad: 'CAD & Billing',
+                    },
+                    mapHint: 'Click a pin to inspect sample telemetry',
+                    mapPins: [
+                        {
+                            id: 'corridor',
+                            shortLabel: 'Team A',
+                            title: 'Highway Corridor Survey Team',
+                            role: 'Surveyor on site',
+                            coords: '28.6139° N • 77.2090° E',
+                            status: 'On Site',
+                            detail: 'GPS check-in active • Daily site photos synced',
+                        },
+                        {
+                            id: 'boundary',
+                            shortLabel: 'Team B',
+                            title: 'Boundary Plot Survey Team',
+                            role: 'Field team active',
+                            coords: '28.6280° N • 77.2412° E',
+                            status: 'Working',
+                            detail: 'Total Station kit assigned • Route tracking on',
+                        },
+                        {
+                            id: 'fleet',
+                            shortLabel: 'Unit 04',
+                            title: 'Survey Support Vehicle',
+                            role: 'Driver en route',
+                            coords: '28.5985° N • 77.2248° E',
+                            status: 'En Route',
+                            detail: 'Fuel log submitted • Heading to North Sector',
+                        },
+                    ],
+                    fieldItems: [
+                        {
+                            title: 'GPS Attendance Check-In',
+                            meta: 'Location-tagged start & end times logged from site',
+                            badge: 'Verified',
+                        },
+                        {
+                            title: 'Geotagged Site Photos',
+                            meta: 'Daily field images grouped cleanly by project folder',
+                            badge: 'Synced',
+                        },
+                        {
+                            title: 'Fleet & Survey Kit Status',
+                            meta: 'Vehicles, fuel bills, and instruments linked to teams',
+                            badge: 'Assigned',
+                        },
+                    ],
+                    cadSteps: [
+                        {
+                            title: 'Field Data Uploaded',
+                            meta: 'Survey points, notes, and site photos sent from field',
+                            state: 'done',
+                        },
+                        {
+                            title: 'Draftsman CAD Review',
+                            meta: 'Drawing prepared and checked for client specifications',
+                            state: 'active',
+                        },
+                        {
+                            title: 'Admin Approved & Billing Ready',
+                            meta: 'Final sign-off unlocks project closure and invoice prep',
+                            state: 'next',
+                        },
+                    ],
+                    cadSummary: 'Project closure workflow — site upload to approved CAD',
+                    floatingCheckIn: {
+                        label: 'GPS Attendance',
+                        value: 'Verified on Site',
+                    },
+                    floatingCad: {
+                        label: 'CAD Workflow',
+                        value: 'Ready for Sign-Off',
+                    },
+                },
             },
             problems: {
                 badge: 'PROBLEMS WE FIX',
@@ -124,51 +210,100 @@ export const PUBLIC_COPY = {
                 intro: 'Most survey firms handle many sites, teams, and vehicles every day. When updates stay trapped in WhatsApp, calls, and spreadsheets, work slows down fast.',
                 subIntro: 'Track My Survey fixes these daily headaches:',
                 pill: 'One simple app. Clear visibility. Calm daily work.',
+                modeBefore: 'Daily Friction (Old Way)',
+                modeAfter: 'Solved with Track My Survey',
+                toggleHint: 'Switch view or hover/click any card to preview the fix',
+                fixLabel: 'Track My Survey Fix',
+                painTag: 'Daily Bottleneck',
+                solvedTag: 'Resolved',
+                ctaFeatures: 'Explore All 9 Modules',
+                chaosChips: ['Endless Phone Calls', 'WhatsApp Photo Chaos', 'Scattered Excel Sheets'],
+                clarityLabel: 'One Connected Workspace',
+                claritySub: 'Live GPS • Geotagged Photos • Automated Logs',
+                categories: {
+                    all: 'All 9 Challenges',
+                    field: 'Field & GPS',
+                    fleet: 'Fleet & Media',
+                    office: 'Office & Reports',
+                },
                 items: [
                     {
+                        category: 'office',
                         title: 'Scattered Project Records',
                         description: 'Hard to track many active survey sites and team tasks at once.',
+                        fix: 'Every site, Khasra detail, budget & team lives in one structured dashboard.',
                     },
                     {
+                        category: 'field',
                         title: 'No Live Site Visibility',
                         description: 'Office managers cannot easily see where each survey team is working.',
+                        fix: 'See every active field team live on one shared Google Maps view.',
                     },
                     {
+                        category: 'field',
                         title: 'Too Many Phone Calls',
                         description: 'Hours wasted calling surveyors just to ask for basic status updates.',
+                        fix: 'Real-time status & GPS check-ins replace repetitive follow-up calls.',
                     },
                     {
+                        category: 'fleet',
                         title: 'Vehicle & Driver Confusion',
                         description: 'Difficult to match drivers, cars, and fuel logs with the right site.',
+                        fix: 'Vehicles, drivers, routes & fuel logs stay tied to each assigned site.',
                     },
                     {
+                        category: 'field',
                         title: 'Missing Daily Work Logs',
                         description: 'Daily field progress gets skipped or written down in loose notebooks.',
+                        fix: 'Structured mobile daily logs capture field progress before teams leave site.',
                     },
                     {
+                        category: 'fleet',
                         title: 'Lost Site Photos',
                         description: 'Important site photos get buried in WhatsApp chats and personal phones.',
+                        fix: 'Geotagged site photos upload directly into the right project folder.',
                     },
                     {
+                        category: 'fleet',
                         title: 'Multi-Day Survey Gaps',
                         description: 'Hard to keep Day 1, Day 2, and follow-up work linked to one project.',
+                        fix: 'Multi-day visits stay linked sequentially under one continuous project timeline.',
                     },
                     {
+                        category: 'office',
                         title: 'Slow Office Reporting',
                         description: 'Supervisors spend late hours chasing field updates and building reports.',
+                        fix: 'Office supervisors view ready-to-use logs and approvals without manual chasing.',
                     },
                     {
+                        category: 'office',
                         title: 'Unclear Work Tracking',
                         description: 'Tough to verify team movement, tool use, and real daily output.',
+                        fix: 'Verify GPS routes, survey kit assignments, and daily team output clearly.',
                     },
                 ],
             },
             features: {
                 badge: 'MAIN FEATURES',
                 heading: 'Simple Tools Built for Real Survey Work',
+                intro: 'Explore every core module built for survey teams — click any module card to preview how it connects site and office.',
+                modulePrefix: 'Module',
+                liveTag: 'Live GPS',
+                spotlightLabel: 'Interactive Module Preview (Sample)',
+                activeBadge: 'Selected',
+                inspectHint: 'Click to preview',
+                demoCta: 'Book a Demo for This Module',
+                suites: {
+                    all: 'All 9 Modules',
+                    projects: 'Projects & Control',
+                    maps: 'Maps & Site Proof',
+                    ops: 'Teams, Fleet & Logs',
+                },
                 items: [
                     {
                         number: '1',
+                        category: 'projects',
+                        tag: 'Khasra & Scope',
                         title: 'All Projects in One Place',
                         subtitle: 'Run every survey project from one clean dashboard.',
                         bullets: [
@@ -181,6 +316,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '2',
+                        category: 'maps',
+                        tag: 'Live Map Pins',
                         title: 'Live Team View on Google Maps',
                         subtitle: 'See where your survey teams are working right now.',
                         bullets: [
@@ -192,6 +329,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '3',
+                        category: 'maps',
+                        tag: 'Route Timeline',
                         title: 'Daily Route & Travel History',
                         subtitle: 'See how teams moved during the workday.',
                         bullets: [
@@ -204,6 +343,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '4',
+                        category: 'ops',
+                        tag: 'Role Access',
                         title: 'Survey Team Management',
                         subtitle: 'Organize surveyors, staff, and site duties easily.',
                         bullets: [
@@ -215,6 +356,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '5',
+                        category: 'ops',
+                        tag: 'Fleet & Fuel',
                         title: 'Driver & Vehicle Management',
                         subtitle: 'Track cars, drivers, trips, and fuel logs together.',
                         bullets: [
@@ -226,6 +369,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '6',
+                        category: 'ops',
+                        tag: 'Day-by-Day Logs',
                         title: 'Daily Work & Progress Logs',
                         subtitle: 'Save Day 1, Day 2, and ongoing site updates cleanly.',
                         bullets: [
@@ -237,6 +382,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '7',
+                        category: 'maps',
+                        tag: 'Geotagged Proof',
                         title: 'Site Photos & Documents',
                         subtitle: 'Keep every field photo linked to the right job.',
                         bullets: [
@@ -248,6 +395,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '8',
+                        category: 'projects',
+                        tag: 'CAD & Billing',
                         title: 'Admin & Supervisor Dashboard',
                         subtitle: 'Keep office control and site work in sync.',
                         bullets: [
@@ -259,6 +408,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '9',
+                        category: 'projects',
+                        tag: 'Multi-Location',
                         title: 'Multi-City Site Control',
                         subtitle: 'Manage survey work spread across many locations.',
                         bullets: [
@@ -273,42 +424,64 @@ export const PUBLIC_COPY = {
             workflow: {
                 badge: 'HOW IT WORKS',
                 heading: 'From New Project to Final Handover in 6 Easy Steps',
+                intro: 'Follow how one survey project moves smoothly from office creation to field execution, live tracking, and final CAD handover.',
+                playTour: 'Play Walkthrough',
+                pauseTour: 'Pause Tour',
+                ownerLabel: 'Owner',
+                outputLabel: 'Outcome',
+                readyLine: 'See all 6 steps live with your own survey workflow.',
+                demoCta: 'Book a Free Demo',
                 steps: [
                     {
                         step: 'STEP 01',
                         title: 'Create the Project',
                         description: 'The admin adds the site, client, scope, and budget details.',
+                        owner: 'Office Admin',
+                        output: 'Project & Budget Ready',
                     },
                     {
                         step: 'STEP 02',
                         title: 'Assign Team & Vehicle',
                         description: 'Pick surveyors, field staff, drivers, vehicles, and survey tools.',
+                        owner: 'Operations Manager',
+                        output: 'Crew & Kit Dispatched',
                     },
                     {
                         step: 'STEP 03',
                         title: 'Start Site Work',
                         description: 'The team marks GPS attendance and begins work at the site.',
+                        owner: 'Field Team',
+                        output: 'GPS Attendance Marked',
                     },
                     {
                         step: 'STEP 04',
                         title: 'Track on Google Maps',
                         description: 'Managers see live team locations and daily travel routes when tracking is on.',
+                        owner: 'Office Supervisor',
+                        output: 'Live Route Visible',
                     },
                     {
                         step: 'STEP 05',
                         title: 'Save Daily Updates',
                         description: 'Surveyors upload photos, notes, checklists, and Day 1 / Day 2 logs.',
+                        owner: 'Field Surveyor',
+                        output: 'Photos & Logs Synced',
                     },
                     {
                         step: 'STEP 06',
                         title: 'Approve CAD & Close',
                         description: 'Draft persons upload drawings, admins approve them, and billing closes cleanly.',
+                        owner: 'Draftsman & Admin',
+                        output: 'CAD Approved & Billed',
                     },
                 ],
             },
             industries: {
                 badge: 'WHO USES IT',
                 heading: 'Built for Every Type of Surveying Team',
+                intro: 'Select your surveying specialty to see how Track My Survey supports your daily field and office flow.',
+                fitLabel: 'Workflow Fit',
+                selectedTag: 'Selected',
                 list: [
                     'Land Surveying Companies',
                     'Topographical Survey Firms',
@@ -320,10 +493,50 @@ export const PUBLIC_COPY = {
                     'Construction Survey Teams',
                     'Urban Planning Consultants',
                 ],
+                details: [
+                    {
+                        focus: 'Manage Khasra and boundary records, geotagged site photos, and client billing in one organized workspace.',
+                        modules: ['Khasra & Scope', 'Site Photos', 'Client Billing'],
+                    },
+                    {
+                        focus: 'Keep multi-day Day 1 / Day 2 topo logs, assigned survey kits, and CAD drawing reviews seamlessly linked.',
+                        modules: ['Multi-Day Logs', 'Equipment Kits', 'CAD Review'],
+                    },
+                    {
+                        focus: 'Coordinate multiple active infrastructure sites with live Google Maps visibility and vehicle trip records.',
+                        modules: ['Multi-Site Control', 'Live Maps', 'Fleet Logs'],
+                    },
+                    {
+                        focus: 'Follow long-corridor daily routes alongside driver assignments, fuel logs, and structured checklists.',
+                        modules: ['Route History', 'Driver & Fuel', 'Checklists'],
+                    },
+                    {
+                        focus: 'Run disciplined shift operations with role-based access, GPS attendance, and supervisor approval queues.',
+                        modules: ['Role Access', 'GPS Attendance', 'Sign-Offs'],
+                    },
+                    {
+                        focus: 'Connect field location pins, structured site notes, and uploaded files directly to project folders.',
+                        modules: ['Live Pins', 'Field Notes', 'Project Folders'],
+                    },
+                    {
+                        focus: 'Tie client-linked projects, DWG/DXF/PDF CAD approvals, and final invoicing into one repeatable process.',
+                        modules: ['Client Folders', 'CAD Queue', 'Invoicing'],
+                    },
+                    {
+                        focus: 'Capture daily site progress logs, photo verification, and vehicle or tool allocations from field to office.',
+                        modules: ['Daily Progress', 'Photo Proof', 'Tool Tracking'],
+                    },
+                    {
+                        focus: 'Oversee multi-city planning sites with clear team rosters and audit-ready activity timelines.',
+                        modules: ['Multi-City Map', 'Team Rosters', 'Activity Logs'],
+                    },
+                ],
             },
             why: {
                 badge: 'WHY TRACK MY SURVEY',
                 heading: 'Made Around How Survey Teams Actually Work',
+                ctaLabel: 'Book a Free Demo',
+                subTag: 'Site & Office Connected',
                 list: [
                     'One simple platform for office and site work.',
                     'Clear live view of every active field team.',
@@ -339,25 +552,52 @@ export const PUBLIC_COPY = {
                 badge: 'QUICK ANSWERS',
                 heading: 'Common Questions About Track My Survey',
                 intro: 'Simple, clear answers about features, field tracking, and user roles.',
+                supportBadge: 'Need a Walkthrough?',
+                supportTitle: 'See Track My Survey with Your Own Workflow',
+                supportText: 'Have a specific question about teams, roles, CAD approvals, or setup? Book a quick walkthrough with our team.',
+                supportCta: 'Book a Free Demo',
+                exploreLabel: 'Explore More on Track My Survey',
                 items: [
                     {
+                        topic: 'Platform Overview',
+                        highlights: ['7 Role Portals', 'DWG/DXF/PDF CAD', 'Mobile API'],
                         q: 'What is Track My Survey?',
                         a: 'Track My Survey is a simple business and field operations software built for land surveying companies, infrastructure teams, GIS firms, and engineering consultants. It brings project details, Khasra numbers, checklists, Day 1 and Day 2 survey logs, site photos, GPS attendance, Google Maps route tracking, vehicle and fuel logs, CAD (DWG/DXF and PDF) drawing approvals, and client billing together inside seven role-based portals and a mobile API.',
                     },
                     {
+                        topic: 'Field-to-Office Sync',
+                        highlights: ['GPS Attendance', 'Google Maps Routes', 'CAD Review Queue'],
                         q: 'How does it connect field teams and the office?',
                         a: 'Admins set up projects, assign surveyors, drivers, vehicles, and tools, and set permissions in the Admin Panel. Field staff mark GPS attendance, log daily work, upload site photos and fuel entries, and share routes on Google Maps when tracking is enabled. Draft persons upload DWG, DXF, or PDF drawings into an Admin review queue so managers can approve work and finish billing smoothly.',
                     },
                     {
+                        topic: 'Roles & Survey Types',
+                        highlights: ['Custom Permissions', 'Vehicles & Tools', 'Public Job Board'],
                         q: 'Which roles and survey jobs are supported?',
                         a: 'Track My Survey includes seven dedicated login portals: Super Admin, Admin, Field Member, Survey Man (Surveyor), Driver, Draft Man, and Calling Team — plus custom company roles with checkbox permissions. It supports land, topographical, highway, metro, railway, GIS, and construction surveys, along with equipment logs, invoices, and public surveying job listings.',
                     },
                 ],
                 links: [
-                    { label: 'About Our Platform', path: '/about' },
-                    { label: 'Browse Survey Jobs', path: '/jobs' },
-                    { label: 'Hiring Companies', path: '/companies' },
-                    { label: 'Contact Support', path: '/contact' },
+                    {
+                        label: 'About Our Platform',
+                        path: '/about',
+                        desc: 'Learn our mission and platform architecture.',
+                    },
+                    {
+                        label: 'Browse Survey Jobs',
+                        path: '/jobs',
+                        desc: 'View live surveying openings across India.',
+                    },
+                    {
+                        label: 'Hiring Companies',
+                        path: '/companies',
+                        desc: 'Explore surveying firms actively hiring.',
+                    },
+                    {
+                        label: 'Contact Support',
+                        path: '/contact',
+                        desc: 'Reach our team for setup or demo help.',
+                    },
                 ],
             },
             finalCta: {
@@ -382,6 +622,10 @@ export const PUBLIC_COPY = {
             intro: 'Owners, managers, and supervisors control every project, team, map view, drawing approval, vehicle, fuel log, tool, and bill from one clean screen.',
             signInBtn: 'Open Admin Login',
             demoBtn: 'Free Demo',
+            consoleStatus: 'Live Admin Workspace (Preview)',
+            modulesSuffix: 'Modules',
+            activeTag: 'Active',
+            clickToView: 'Switch view',
             pillars: [
                 {
                     id: 'overview',
@@ -747,6 +991,10 @@ export const PUBLIC_COPY = {
         loginDropdown: {
             signIn: 'लॉगिन',
             selectPortal: 'अपना पोर्टल चुनें',
+            portalCount: '7 पोर्टल',
+            managementGroup: 'ऑफिस और एडमिन',
+            operationsGroup: 'फील्ड और टीम पोर्टल',
+            footerNote: 'हर टीम सदस्य के लिए सुरक्षित रोल-बेस्ड एक्सेस',
             roles: [
                 { key: 'superadmin', name: 'सुपर एडमिन लॉगिन', desc: 'ओनर पैनल' },
                 { key: 'admin', name: 'एडमिन लॉगिन', desc: 'मैनेजर पैनल' },
@@ -821,6 +1069,88 @@ export const PUBLIC_COPY = {
                 stripText: 'डैशबोर्ड, रोल परमिशन, GPS हाजिरी, मैप्स, गाड़ी, टूल्स, CAD और बिलिंग।',
                 inspectBtn: 'देखें',
                 scrollLabel: 'नीचे देखें',
+                roleChips: ['फील्ड सर्वेयर', 'ड्राइवर व गाड़ी', 'CAD ड्राफ्ट्समैन', 'ऑफिस एडमिन'],
+                commandCenter: {
+                    sampleTag: 'उदाहरण प्रीव्यू',
+                    tabs: {
+                        map: 'लाइव मैप',
+                        field: 'फील्ड काम',
+                        cad: 'CAD और बिलिंग',
+                    },
+                    mapHint: 'सैंपल जानकारी देखने के लिए पिन पर क्लिक करें',
+                    mapPins: [
+                        {
+                            id: 'corridor',
+                            shortLabel: 'टीम A',
+                            title: 'हाईवे कॉरिडोर सर्वे टीम',
+                            role: 'सर्वेयर साइट पर',
+                            coords: '28.6139° N • 77.2090° E',
+                            status: 'साइट पर',
+                            detail: 'GPS हाजिरी सक्रिय • रोज़ की साइट फोटो सिंक',
+                        },
+                        {
+                            id: 'boundary',
+                            shortLabel: 'टीम B',
+                            title: 'बाउंड्री प्लॉट सर्वे टीम',
+                            role: 'फील्ड टीम सक्रिय',
+                            coords: '28.6280° N • 77.2412° E',
+                            status: 'काम जारी',
+                            detail: 'टोटल स्टेशन किट असाइन • रूट ट्रैकिंग चालू',
+                        },
+                        {
+                            id: 'fleet',
+                            shortLabel: 'गाड़ी 04',
+                            title: 'सर्वे सपोर्ट गाड़ी',
+                            role: 'ड्राइवर रास्ते में',
+                            coords: '28.5985° N • 77.2248° E',
+                            status: 'रास्ते में',
+                            detail: 'फ्यूल एंट्री दर्ज • नॉर्थ सेक्टर की ओर रवाना',
+                        },
+                    ],
+                    fieldItems: [
+                        {
+                            title: 'GPS हाजिरी चेक-इन',
+                            meta: 'साइट से लोकेशन के साथ काम शुरू और खत्म का समय दर्ज',
+                            badge: 'सत्यापित',
+                        },
+                        {
+                            title: 'जियोटैग साइट फोटो',
+                            meta: 'रोज़ की साइट तस्वीरें अपने प्रोजेक्ट फ़ोल्डर में साफ सेव',
+                            badge: 'सिंक हुआ',
+                        },
+                        {
+                            title: 'गाड़ी और सर्वे किट स्थिति',
+                            meta: 'गाड़ी, फ्यूल बिल और टूल्स सीधे टीम से जुड़े हुए',
+                            badge: 'असाइन',
+                        },
+                    ],
+                    cadSteps: [
+                        {
+                            title: 'फील्ड डेटा अपलोड',
+                            meta: 'साइट से सर्वे पॉइंट, नोट्स और फोटो ऑफिस को भेजे गए',
+                            state: 'done',
+                        },
+                        {
+                            title: 'ड्राफ्ट्समैन CAD रिव्यू',
+                            meta: 'क्लाइंट की जरूरत के अनुसार ड्राइंग तैयार और चेक हुई',
+                            state: 'active',
+                        },
+                        {
+                            title: 'एडमिन अप्रूवल और बिलिंग तैयार',
+                            meta: 'अंतिम मंजूरी से प्रोजेक्ट क्लोज़र और बिलिंग शुरू',
+                            state: 'next',
+                        },
+                    ],
+                    cadSummary: 'प्रोजेक्ट क्लोज़र फ्लो — साइट अपलोड से अप्रूव्ड CAD तक',
+                    floatingCheckIn: {
+                        label: 'GPS हाजिरी',
+                        value: 'साइट पर सत्यापित',
+                    },
+                    floatingCad: {
+                        label: 'CAD वर्कफ़्लो',
+                        value: 'मंजूरी के लिए तैयार',
+                    },
+                },
             },
             problems: {
                 badge: 'हम कौन सी समस्या हल करते हैं',
@@ -828,51 +1158,100 @@ export const PUBLIC_COPY = {
                 intro: 'सर्वे कंपनियों को रोज़ कई साइट, टीम और गाड़ियां संभालनी होती हैं। जब जानकारी WhatsApp, कॉल और Excel में बिखरी रहती है, तो काम धीमा हो जाता है।',
                 subIntro: 'Track My Survey इन रोज़ाना की दिक्कतों को आसान बनाता है:',
                 pill: 'एक आसान ऐप. साफ जानकारी. आसान रोज़ाना का काम।',
+                modeBefore: 'रोज़ की दिक्कत (पुराना तरीका)',
+                modeAfter: 'Track My Survey से समाधान',
+                toggleHint: 'समाधान देखने के लिए व्यू बदलें या कार्ड पर क्लिक/होवर करें',
+                fixLabel: 'Track My Survey समाधान',
+                painTag: 'रोज़ की रुकावट',
+                solvedTag: 'समाधान तैयार',
+                ctaFeatures: 'सभी 9 मॉड्यूल देखें',
+                chaosChips: ['बार-बार फोन कॉल', 'WhatsApp फोटो की उलझन', 'बिखरी हुई Excel शीट'],
+                clarityLabel: 'एक जुड़ा हुआ वर्कस्पेस',
+                claritySub: 'लाइव GPS • जियोटैग फोटो • ऑटो लॉग्स',
+                categories: {
+                    all: 'सभी 9 समस्याएं',
+                    field: 'फील्ड और GPS',
+                    fleet: 'गाड़ी और फोटो',
+                    office: 'ऑफिस और रिपोर्ट',
+                },
                 items: [
                     {
+                        category: 'office',
                         title: 'बिखरा हुआ प्रोजेक्ट रिकॉर्ड',
                         description: 'कई सक्रिय सर्वे साइट और टीम के काम को एक साथ संभालना मुश्किल होता है।',
+                        fix: 'हर साइट, खसरा डिटेल, बजट और टीम एक ही साफ डैशबोर्ड में सुरक्षित।',
                     },
                     {
+                        category: 'field',
                         title: 'लाइव लोकेशन की कमी',
                         description: 'ऑफिस में बैठे मैनेजर को नहीं पता चलता कि कौन सी टीम कहां काम कर रही है।',
+                        fix: 'सभी सक्रिय फील्ड टीमों को एक ही Google Maps स्क्रीन पर लाइव देखें।',
                     },
                     {
+                        category: 'field',
                         title: 'बार-बार फोन कॉल',
                         description: 'काम का अपडेट पूछने के लिए सर्वेयर को बार-बार कॉल करने में समय खराब होता है।',
+                        fix: 'रियल-टाइम स्टेटस और GPS चेक-इन से बार-बार कॉल करने की जरूरत खत्म।',
                     },
                     {
+                        category: 'fleet',
                         title: 'गाड़ी और ड्राइवर की उलझन',
                         description: 'ड्राइवर, गाड़ी और फ्यूल लॉग को सही साइट से जोड़ना कठिन होता है।',
+                        fix: 'गाड़ियां, ड्राइवर, रूट और फ्यूल लॉग सीधे अपनी असाइन साइट से जुड़े रहते हैं।',
                     },
                     {
+                        category: 'field',
                         title: 'रोज़ के काम का रिकॉर्ड नहीं',
                         description: 'फील्ड का रोज़ाना काम डायरी या कागज़ों में छूट जाता है।',
+                        fix: 'साइट छोड़ने से पहले मोबाइल लॉग में रोज़ की फील्ड प्रोग्रेस व्यवस्थित दर्ज।',
                     },
                     {
+                        category: 'fleet',
                         title: 'साइट फोटो खो जाना',
                         description: 'जरूरी साइट फोटो WhatsApp चैट और निजी फोन में गुम हो जाती हैं।',
+                        fix: 'जियोटैग साइट फोटो सीधे सही प्रोजेक्ट फ़ोल्डर में ऑटोमैटिक अपलोड।',
                     },
                     {
+                        category: 'fleet',
                         title: 'मल्टी-डे सर्वे में गैप',
                         description: 'Day 1, Day 2 और आगे के दिनों का काम एक प्रोजेक्ट में जोड़ना कठिन होता है।',
+                        fix: 'कई दिनों की सभी साइट विज़िट एक ही प्रोजेक्ट टाइमलाइन में जुड़ी रहती हैं।',
                     },
                     {
+                        category: 'office',
                         title: 'रिपोर्टिंग में देरी',
                         description: 'सुपरवाइजर का बहुत समय फील्ड अपडेट इकट्ठा करने में निकल जाता है।',
+                        fix: 'बिना मैन्युअल पीछा किए ऑफिस को तैयार लॉग्स और अप्रूवल तुरंत मिलते हैं।',
                     },
                     {
+                        category: 'office',
                         title: 'काम की साफ ट्रैकिंग नहीं',
                         description: 'टीम के मूवमेंट, टूल्स और असली आउटपुट की जांच करना मुश्किल होता है।',
+                        fix: 'GPS रूट, सर्वे किट असाइनमेंट और रोज़ाना टीम आउटपुट साफ वेरिफाई करें।',
                     },
                 ],
             },
             features: {
                 badge: 'मुख्य फीचर्स',
                 heading: 'असली सर्वे काम के लिए बने आसान टूल्स',
+                intro: 'सर्वे टीम के लिए बने हर मुख्य मॉड्यूल को जानें — किसी भी कार्ड पर क्लिक करके देखें कि यह साइट और ऑफिस को कैसे जोड़ता है।',
+                modulePrefix: 'मॉड्यूल',
+                liveTag: 'लाइव GPS',
+                spotlightLabel: 'इंटरैक्टिव मॉड्यूल प्रीव्यू (उदाहरण)',
+                activeBadge: 'चयनित',
+                inspectHint: 'प्रीव्यू देखें',
+                demoCta: 'इस मॉड्यूल का डेमो बुक करें',
+                suites: {
+                    all: 'सभी 9 मॉड्यूल',
+                    projects: 'प्रोजेक्ट और कंट्रोल',
+                    maps: 'मैप्स और साइट प्रूफ',
+                    ops: 'टीम, गाड़ी और लॉग्स',
+                },
                 items: [
                     {
                         number: '1',
+                        category: 'projects',
+                        tag: 'खसरा और स्कोप',
                         title: 'सभी प्रोजेक्ट एक जगह',
                         subtitle: 'हर सर्वे प्रोजेक्ट को एक ही डैशबोर्ड से संभालें।',
                         bullets: [
@@ -885,6 +1264,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '2',
+                        category: 'maps',
+                        tag: 'लाइव मैप पिन',
                         title: 'Google Maps पर लाइव टीम लोकेशन',
                         subtitle: 'जानें आपकी सर्वे टीम अभी कहां काम कर रही है।',
                         bullets: [
@@ -896,6 +1277,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '3',
+                        category: 'maps',
+                        tag: 'रूट टाइमलाइन',
                         title: 'रोज़ का रूट और ट्रैवल हिस्ट्री',
                         subtitle: 'देखें पूरे दिन फील्ड टीम कहां-कहां गई।',
                         bullets: [
@@ -908,6 +1291,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '4',
+                        category: 'ops',
+                        tag: 'रोल परमिशन',
                         title: 'सर्वे टीम मैनेजमेंट',
                         subtitle: 'सर्वेयर, स्टाफ और साइट ड्यूटी आसानी से संभालें।',
                         bullets: [
@@ -919,6 +1304,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '5',
+                        category: 'ops',
+                        tag: 'गाड़ी और फ्यूल',
                         title: 'ड्राइवर और गाड़ी मैनेजमेंट',
                         subtitle: 'गाड़ियां, ड्राइवर, ट्रिप और फ्यूल लॉग एक जगह।',
                         bullets: [
@@ -930,6 +1317,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '6',
+                        category: 'ops',
+                        tag: 'रोज़ के लॉग्स',
                         title: 'रोज़ का काम और प्रोग्रेस लॉग',
                         subtitle: 'Day 1, Day 2 और आगे के अपडेट व्यवस्थित रखें।',
                         bullets: [
@@ -941,6 +1330,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '7',
+                        category: 'maps',
+                        tag: 'जियोटैग प्रूफ',
                         title: 'साइट फोटो और दस्तावेज़',
                         subtitle: 'हर फील्ड फोटो सही प्रोजेक्ट से जोड़कर रखें।',
                         bullets: [
@@ -952,6 +1343,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '8',
+                        category: 'projects',
+                        tag: 'CAD और बिलिंग',
                         title: 'एडमिन और सुपरवाइजर डैशबोर्ड',
                         subtitle: 'ऑफिस कंट्रोल और फील्ड काम को साथ जोड़ें।',
                         bullets: [
@@ -963,6 +1356,8 @@ export const PUBLIC_COPY = {
                     },
                     {
                         number: '9',
+                        category: 'projects',
+                        tag: 'मल्टी-लोकेशन',
                         title: 'कई शहरों की साइट का कंट्रोल',
                         subtitle: 'अलग-अलग लोकेशन के प्रोजेक्ट एक जगह मैनेज करें।',
                         bullets: [
@@ -977,42 +1372,64 @@ export const PUBLIC_COPY = {
             workflow: {
                 badge: 'यह कैसे काम करता है',
                 heading: 'नए प्रोजेक्ट से फाइनल हैंडओवर तक 6 आसान स्टेप',
+                intro: 'देखें एक सर्वे प्रोजेक्ट ऑफिस में बनने से लेकर फील्ड काम, लाइव ट्रैकिंग और फाइनल CAD हैंडओवर तक कैसे आसानी से आगे बढ़ता है।',
+                playTour: 'स्टेप टूर चलाएं',
+                pauseTour: 'टूर रोकें',
+                ownerLabel: 'जिम्मेदारी',
+                outputLabel: 'परिणाम',
+                readyLine: 'अपने सर्वे काम के लिए ये सभी 6 स्टेप लाइव डेमो में देखें।',
+                demoCta: 'फ्री डेमो बुक करें',
                 steps: [
                     {
                         step: 'STEP 01',
                         title: 'प्रोजेक्ट बनाएं',
                         description: 'एडमिन साइट, क्लाइंट, काम का दायरा और बजट की जानकारी डालता है।',
+                        owner: 'ऑफिस एडमिन',
+                        output: 'प्रोजेक्ट और बजट तैयार',
                     },
                     {
                         step: 'STEP 02',
                         title: 'टीम और गाड़ी असाइन करें',
                         description: 'सर्वेयर, फील्ड स्टाफ, ड्राइवर, गाड़ी और जरूरी टूल्स चुनें।',
+                        owner: 'ऑपरेशंस मैनेजर',
+                        output: 'टीम और किट असाइन',
                     },
                     {
                         step: 'STEP 03',
                         title: 'साइट काम शुरू करें',
                         description: 'टीम GPS हाजिरी लगाकर साइट पर काम शुरू करती है।',
+                        owner: 'फील्ड टीम',
+                        output: 'GPS हाजिरी दर्ज',
                     },
                     {
                         step: 'STEP 04',
                         title: 'Google Maps पर ट्रैक करें',
                         description: 'ट्रैकिंग चालू होने पर मैनेजर लाइव लोकेशन और रोज़ का रूट देखता है।',
+                        owner: 'ऑफिस सुपरवाइजर',
+                        output: 'लाइव रूट उपलब्ध',
                     },
                     {
                         step: 'STEP 05',
                         title: 'रोज़ के अपडेट सेव करें',
                         description: 'सर्वेयर फोटो, नोट्स, चेकलिस्ट और Day 1 / Day 2 लॉग अपलोड करता है।',
+                        owner: 'फील्ड सर्वेयर',
+                        output: 'फोटो और लॉग सिंक',
                     },
                     {
                         step: 'STEP 06',
                         title: 'CAD अप्रूव और क्लोज़ करें',
                         description: 'ड्राफ्ट मैन ड्राइंग अपलोड करता है, एडमिन अप्रूव करता है और बिलिंग पूरी होती है।',
+                        owner: 'ड्राफ्ट्समैन व एडमिन',
+                        output: 'CAD अप्रूव और बिलिंग',
                     },
                 ],
             },
             industries: {
                 badge: 'किसके लिए बनाया गया है',
                 heading: 'हर तरह की सर्वे टीम के लिए उपयोगी',
+                intro: 'अपनी सर्वे विशेषज्ञता चुनकर देखें कि Track My Survey आपके रोज़ाना के फील्ड और ऑफिस काम को कैसे आसान बनाता है।',
+                fitLabel: 'वर्कफ़्लो उपयोग',
+                selectedTag: 'चयनित',
                 list: [
                     'लैंड सर्वेइंग कंपनियां',
                     'टोपोग्राफिकल सर्वे फर्म',
@@ -1024,10 +1441,50 @@ export const PUBLIC_COPY = {
                     'कंस्ट्रक्शन सर्वे टीमें',
                     'अर्बन प्लानिंग कंसल्टेंट्स',
                 ],
+                details: [
+                    {
+                        focus: 'खसरा और बाउंड्री रिकॉर्ड, जियोटैग साइट फोटो और क्लाइंट बिलिंग को एक व्यवस्थित वर्कस्पेस में संभालें।',
+                        modules: ['खसरा और स्कोप', 'साइट फोटो', 'क्लाइंट बिलिंग'],
+                    },
+                    {
+                        focus: 'कई दिनों के Day 1 / Day 2 टोपो लॉग, सर्वे किट असाइनमेंट और CAD ड्राइंग रिव्यू को एक साथ जोड़े रखें।',
+                        modules: ['मल्टी-डे लॉग', 'सर्वे किट', 'CAD रिव्यू'],
+                    },
+                    {
+                        focus: 'लाइव Google Maps व्यू और गाड़ी ट्रिप रिकॉर्ड के साथ कई सक्रिय इंफ्रास्ट्रक्चर साइट का समन्वय करें।',
+                        modules: ['मल्टी-साइट कंट्रोल', 'लाइव मैप', 'गाड़ी लॉग्स'],
+                    },
+                    {
+                        focus: 'लंबे हाईवे रूट हिस्ट्री के साथ ड्राइवर असाइनमेंट, फ्यूल लॉग और आसान चेकलिस्ट ट्रैक करें।',
+                        modules: ['रूट हिस्ट्री', 'ड्राइवर व फ्यूल', 'चेकलिस्ट'],
+                    },
+                    {
+                        focus: 'रोल परमिशन, GPS हाजिरी और सुपरवाइजर अप्रूवल के साथ व्यवस्थित शिफ्ट संचालन करें।',
+                        modules: ['रोल परमिशन', 'GPS हाजिरी', 'अप्रूवल'],
+                    },
+                    {
+                        focus: 'फील्ड लोकेशन पिन, व्यवस्थित साइट नोट्स और फाइलों को सीधे प्रोजेक्ट फ़ोल्डर से जोड़ें।',
+                        modules: ['लाइव पिन', 'फील्ड नोट्स', 'प्रोजेक्ट फ़ोल्डर'],
+                    },
+                    {
+                        focus: 'क्लाइंट प्रोजेक्ट, DWG/DXF/PDF CAD अप्रूवल और फाइनल बिलिंग को एक साफ प्रक्रिया में जोड़ें।',
+                        modules: ['क्लाइंट फ़ोल्डर', 'CAD क्यू', 'इनवॉइसिंग'],
+                    },
+                    {
+                        focus: 'फील्ड से ऑफिस तक रोज़ की साइट प्रोग्रेस, फोटो वेरिफिकेशन और गाड़ी/टूल उपयोग दर्ज करें।',
+                        modules: ['रोज़ की प्रोग्रेस', 'फोटो प्रूफ', 'टूल ट्रैकिंग'],
+                    },
+                    {
+                        focus: 'साफ टीम रोस्टर और एक्टिविटी टाइमलाइन के साथ कई शहरों के प्लानिंग प्रोजेक्ट संभालें।',
+                        modules: ['मल्टी-सिटी मैप', 'टीम रोस्टर', 'एक्टिविटी लॉग'],
+                    },
+                ],
             },
             why: {
                 badge: 'Track My Survey क्यों चुनें',
                 heading: 'सर्वे टीमों के असली काम के हिसाब से बनाया गया',
+                ctaLabel: 'फ्री डेमो बुक करें',
+                subTag: 'साइट और ऑफिस जुड़े हुए',
                 list: [
                     'ऑफिस और साइट काम के लिए एक आसान प्लेटफॉर्म।',
                     'सभी सक्रिय फील्ड टीमों का साफ लाइव व्यू।',
@@ -1043,25 +1500,52 @@ export const PUBLIC_COPY = {
                 badge: 'आसान जवाब',
                 heading: 'Track My Survey से जुड़े आम सवाल',
                 intro: 'फीचर्स, फील्ड ट्रैकिंग और यूज़र रोल के बारे में सीधे और सरल जवाब।',
+                supportBadge: 'लाइव जानकारी चाहिए?',
+                supportTitle: 'अपने सर्वे काम के लिए लाइव डेमो देखें',
+                supportText: 'टीम, रोल, CAD अप्रूवल या सेटअप से जुड़ा कोई सवाल है? हमारी टीम के साथ एक आसान डेमो बुक करें।',
+                supportCta: 'फ्री डेमो बुक करें',
+                exploreLabel: 'Track My Survey के और पेज देखें',
                 items: [
                     {
+                        topic: 'प्लेटफॉर्म परिचय',
+                        highlights: ['7 रोल पोर्टल', 'DWG/DXF/PDF CAD', 'मोबाइल API'],
                         q: 'Track My Survey क्या है?',
                         a: 'Track My Survey लैंड सर्वेइंग कंपनियों, इंफ्रास्ट्रक्चर टीमों, GIS फर्मों और इंजीनियरिंग कंसल्टेंट्स के लिए बना एक आसान सॉफ्टवेयर है। इसमें प्रोजेक्ट डिटेल, खसरा नंबर, चेकलिस्ट, Day 1 और Day 2 सर्वे लॉग, साइट फोटो, GPS हाजिरी, Google Maps रूट ट्रैकिंग, गाड़ी और फ्यूल लॉग, CAD (DWG/DXF और PDF) ड्राइंग अप्रूवल और क्लाइंट बिलिंग सात रोल-बेस्ड पोर्टल और मोबाइल API के साथ एक जगह मिलते हैं।',
                     },
                     {
+                        topic: 'फील्ड से ऑफिस सिंक',
+                        highlights: ['GPS हाजिरी', 'Google Maps रूट', 'CAD रिव्यू क्यू'],
                         q: 'यह फील्ड टीम और ऑफिस को कैसे जोड़ता है?',
                         a: 'एडमिन प्रोजेक्ट बनाकर सर्वेयर, ड्राइवर, गाड़ी और टूल्स असाइन करता है और रोल परमिशन सेट करता है। फील्ड टीम GPS हाजिरी लगाती है, रोज़ का काम, साइट फोटो और फ्यूल एंट्री अपलोड करती है और ट्रैकिंग चालू होने पर Google Maps पर रूट दिखता है। फिर ड्राफ्ट मैन DWG, DXF या PDF ड्राइंग अपलोड करता है, जिसे एडमिन रिव्यू और अप्रूव करके बिलिंग पूरी करता है।',
                     },
                     {
+                        topic: 'रोल और सर्वे प्रकार',
+                        highlights: ['कस्टम परमिशन', 'गाड़ी व टूल्स', 'पब्लिक जॉब बोर्ड'],
                         q: 'इसमें कौन-कौन से रोल और सर्वे काम सपोर्ट होते हैं?',
                         a: 'इसमें सात अलग लॉगिन पोर्टल हैं: सुपर एडमिन, एडमिन, फील्ड मेंबर, सर्वे मैन (सर्वेयर), ड्राइवर, ड्राफ्ट मैन और कॉलिंग टीम — साथ ही कस्टम कंपनी रोल और चेकबॉक्स परमिशन भी। यह लैंड, टोपोग्राफिकल, हाईवे, मेट्रो, रेलवे, GIS और कंस्ट्रक्शन सर्वे, टूल्स लॉग, इनवॉइस और पब्लिक सर्वे जॉब लिस्टिंग को सपोर्ट करता है।',
                     },
                 ],
                 links: [
-                    { label: 'प्लेटफॉर्म के बारे में जानें', path: '/about' },
-                    { label: 'सर्वे जॉब्स देखें', path: '/jobs' },
-                    { label: 'हायरिंग कंपनियां देखें', path: '/companies' },
-                    { label: 'सपोर्ट से संपर्क करें', path: '/contact' },
+                    {
+                        label: 'प्लेटफॉर्म के बारे में जानें',
+                        path: '/about',
+                        desc: 'प्लेटफॉर्म और हमारी टीम के बारे में जानें।',
+                    },
+                    {
+                        label: 'सर्वे जॉब्स देखें',
+                        path: '/jobs',
+                        desc: 'भारत भर में सर्वेइंग की नौकरियां देखें।',
+                    },
+                    {
+                        label: 'हायरिंग कंपनियां देखें',
+                        path: '/companies',
+                        desc: 'हायरिंग करने वाली सर्वे कंपनियां देखें।',
+                    },
+                    {
+                        label: 'सपोर्ट से संपर्क करें',
+                        path: '/contact',
+                        desc: 'सेटअप या डेमो मदद के लिए संपर्क करें।',
+                    },
                 ],
             },
             finalCta: {
@@ -1086,6 +1570,10 @@ export const PUBLIC_COPY = {
             intro: 'कंपनी ओनर, मैनेजर और सुपरवाइजर एक ही साफ स्क्रीन से हर प्रोजेक्ट, टीम, लाइव मैप, ड्राइंग अप्रूवल, गाड़ी, फ्यूल, टूल्स और बिलिंग संभाल सकते हैं।',
             signInBtn: 'एडमिन लॉगिन खोलें',
             demoBtn: 'फ्री डेमो',
+            consoleStatus: 'लाइव एडमिन वर्कस्पेस (प्रीव्यू)',
+            modulesSuffix: 'मॉड्यूल',
+            activeTag: 'सक्रिय',
+            clickToView: 'व्यू बदलें',
             pillars: [
                 {
                     id: 'overview',

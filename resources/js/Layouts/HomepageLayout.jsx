@@ -4,7 +4,6 @@ import { useTheme } from '@/Contexts/ThemeContext';
 import { useLanguage } from '@/Contexts/LanguageContext';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    Briefcase,
     CalendarCheck,
     Compass,
     Globe,
@@ -24,6 +23,7 @@ import PublicBrandMark from '@/Components/PublicBrandMark';
 import BookDemoModal from '@/Components/Homepage/BookDemoModal';
 import LanguageSelectorModal from '@/Components/Homepage/LanguageSelectorModal';
 import Footer from '@/Components/Homepage/Footer';
+import SnowDriftLayer from '@/Components/Homepage/SnowDriftLayer';
 import { RollButtonContent, ScrollProgressCircle } from '@/Components/PublicMotion';
 import { useLenisGsap } from '@/lib/useLenisGsap';
 
@@ -60,8 +60,10 @@ export default function HomepageLayout({ children, showFooter = true }) {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [demoModalOpen, setDemoModalOpen] = useState(false);
     const progressBarRef = useRef(null);
-    const { auth } = usePage().props;
+    const { url, props } = usePage();
+    const { auth } = props;
     const isAuthenticated = !!auth?.user;
+    const currentPath = (url || '/').split('#')[0].split('?')[0].replace(/\/+$/, '') || '/';
 
     useLenisGsap({ disabled: demoModalOpen || mobileMenuOpen || showLanguagePrompt });
 
@@ -124,7 +126,6 @@ export default function HomepageLayout({ children, showFooter = true }) {
         { name: t.features, href: `${homePath}#features`, icon: Layers, isRoute: false },
         { name: t.adminPanel, href: `${homePath}#admin-panel`, icon: ShieldCheck, isRoute: false },
         { name: t.howItWorks, href: `${homePath}#workflow`, icon: Workflow, isRoute: false },
-        { name: t.jobs, href: localizedPath('/jobs'), icon: Briefcase, isRoute: true },
         { name: t.about, href: localizedPath('/about'), icon: Compass, isRoute: true },
         { name: t.contact, href: localizedPath('/contact'), icon: Mail, isRoute: true },
     ];
@@ -178,10 +179,10 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                 : 'border-b border-slate-200/70 bg-white/85 backdrop-blur-md'
                     }`}
                 >
-                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                        <div className="flex h-20 items-center justify-between gap-4">
+                    <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+                        <div className="flex h-[76px] items-center justify-between gap-3">
                             {/* Brand */}
-                            <Link href={homePath} className="inline-flex items-center shrink-0">
+                            <Link href={homePath} className="inline-flex shrink-0 items-center">
                                 <PublicBrandMark
                                     isDark={isDark}
                                     subtitle={t.brandSubtitle}
@@ -189,41 +190,54 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                 />
                             </Link>
 
-                            {/* Desktop Navigation */}
-                            <div className="hidden items-center gap-1 xl:flex">
+                            {/* Desktop Navigation — Sleek Center Pill Track */}
+                            <div
+                                className={`hidden items-center gap-0.5 rounded-full border p-1 xl:flex 2xl:gap-1 ${
+                                    isDark
+                                        ? 'border-emerald-500/20 bg-white/[0.04]'
+                                        : 'border-emerald-200/75 bg-emerald-50/45'
+                                }`}
+                            >
                                 {navLinks.map((link) => {
-                                    const linkClasses = `group/nav relative rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                                        isDark
-                                            ? 'text-slate-200 hover:bg-emerald-500/10 hover:text-emerald-300'
-                                            : 'text-slate-700 hover:bg-emerald-50 hover:text-[#3A8400]'
+                                    const linkPath = link.isRoute
+                                        ? link.href.split('#')[0].split('?')[0].replace(/\/+$/, '') || '/'
+                                        : null;
+                                    const isActiveRoute =
+                                        link.isRoute &&
+                                        (linkPath === currentPath ||
+                                            (linkPath === homePath && currentPath === '/'));
+                                    const linkClasses = `relative shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold transition-all duration-200 2xl:px-3.5 2xl:text-sm ${
+                                        isActiveRoute
+                                            ? isDark
+                                                ? 'bg-emerald-500/20 text-emerald-300 shadow-sm'
+                                                : 'bg-white text-[#3A8400] shadow-sm'
+                                            : isDark
+                                                ? 'text-slate-200 hover:bg-emerald-500/15 hover:text-emerald-300'
+                                                : 'text-slate-700 hover:bg-white/80 hover:text-[#3A8400]'
                                     }`;
-                                    const content = (
-                                        <>
-                                            <span>{link.name}</span>
-                                            <span
-                                                aria-hidden="true"
-                                                className="pointer-events-none absolute bottom-1 left-3 right-3 h-[2px] origin-left scale-x-0 rounded-full bg-gradient-to-r from-[#50B000] to-emerald-400 transition-transform duration-300 group-hover/nav:scale-x-100"
-                                            />
-                                        </>
-                                    );
                                     return link.isRoute ? (
-                                        <Link key={link.name} href={link.href} className={linkClasses}>
-                                            {content}
+                                        <Link
+                                            key={link.name}
+                                            href={link.href}
+                                            aria-current={isActiveRoute ? 'page' : undefined}
+                                            className={linkClasses}
+                                        >
+                                            {link.name}
                                         </Link>
                                     ) : (
                                         <a key={link.name} href={link.href} className={linkClasses}>
-                                            {content}
+                                            {link.name}
                                         </a>
                                     );
                                 })}
                             </div>
 
                             {/* Action Controls */}
-                            <div className="flex items-center gap-2 sm:gap-2.5">
+                            <div className="flex shrink-0 items-center gap-2">
                                 <div
                                     role="group"
                                     aria-label={t.langSwitchLabel}
-                                    className={`hidden sm:inline-flex items-center rounded-full border p-0.5 text-xs font-bold ${
+                                    className={`hidden sm:inline-flex shrink-0 items-center rounded-full border p-0.5 text-[11px] font-bold ${
                                         isDark
                                             ? 'border-emerald-500/30 bg-white/5 text-slate-300'
                                             : 'border-emerald-200 bg-emerald-50/70 text-slate-700'
@@ -233,7 +247,7 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                         type="button"
                                         onClick={() => switchLocale('en')}
                                         aria-pressed={locale === 'en'}
-                                        className={`rounded-full px-2.5 py-1 transition ${
+                                        className={`whitespace-nowrap rounded-full px-2.5 py-1 transition ${
                                             locale === 'en'
                                                 ? 'bg-[#50B000] text-white shadow-sm'
                                                 : 'hover:text-[#50B000] dark:hover:text-emerald-300'
@@ -245,7 +259,7 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                         type="button"
                                         onClick={() => switchLocale('hi')}
                                         aria-pressed={locale === 'hi'}
-                                        className={`rounded-full px-2.5 py-1 transition ${
+                                        className={`whitespace-nowrap rounded-full px-2.5 py-1 transition ${
                                             locale === 'hi'
                                                 ? 'bg-[#50B000] text-white shadow-sm'
                                                 : 'hover:text-[#50B000] dark:hover:text-emerald-300'
@@ -258,31 +272,38 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                 <button
                                     type="button"
                                     onClick={toggleTheme}
-                                    className={`flex h-10 w-10 items-center justify-center rounded-full transition-all duration-300 ${
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all duration-300 ${
                                         isDark
                                             ? 'bg-white/10 text-amber-300 hover:bg-white/20'
                                             : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
                                     }`}
                                     aria-label={t.toggleTheme}
                                 >
-                                    {isDark ? <Sun size={18} /> : <Moon size={18} />}
+                                    {isDark ? <Sun size={17} /> : <Moon size={17} />}
                                 </button>
+
+                                <span
+                                    aria-hidden="true"
+                                    className={`hidden h-5 w-px sm:block ${
+                                        isDark ? 'bg-emerald-500/20' : 'bg-slate-200/90'
+                                    }`}
+                                />
 
                                 {dashboardRouteName ? (
                                     <Link
                                         href={route(dashboardRouteName)}
-                                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
+                                        className="inline-flex shrink-0 whitespace-nowrap items-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-md shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500 2xl:text-sm"
                                     >
-                                        <LayoutDashboard size={16} />
+                                        <LayoutDashboard size={15} />
                                         {t.dashboard}
                                     </Link>
                                 ) : (
-                                    <div className="flex items-center gap-2.5">
+                                    <div className="flex shrink-0 items-center gap-1.5">
                                         <LoginDropdown isDark={isDark} />
                                         <button
                                             type="button"
                                             onClick={openDemo}
-                                            className="group sr-cta-sheen hidden sm:inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
+                                            className="group sr-cta-sheen hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-4 py-2 text-[13px] font-bold text-white shadow-md shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500 2xl:text-sm"
                                         >
                                             <RollButtonContent>
                                                 <CalendarCheck size={15} />
@@ -296,12 +317,12 @@ export default function HomepageLayout({ children, showFooter = true }) {
                                 <button
                                     type="button"
                                     onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                                    className={`flex h-10 w-10 items-center justify-center rounded-xl xl:hidden ${
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl xl:hidden ${
                                         isDark ? 'bg-white/10 text-white hover:bg-white/15' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                                     }`}
                                     aria-label={t.toggleMenu}
                                 >
-                                    {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+                                    {mobileMenuOpen ? <X size={19} /> : <Menu size={19} />}
                                 </button>
                             </div>
                         </div>
@@ -442,6 +463,9 @@ export default function HomepageLayout({ children, showFooter = true }) {
 
                 {/* Floating Scroll Progress Ring */}
                 <ScrollProgressCircle />
+
+                {/* Seasonal Snow & Santa Overlay (Dec 15 - Jan 2 or ?festive=1) */}
+                <SnowDriftLayer isDark={isDark} />
             </div>
         </BookDemoContext.Provider>
     );

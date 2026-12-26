@@ -1,119 +1,319 @@
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-    ShieldCheck,
-    UserCheck,
-    Users,
+    ArrowRight,
+    ChevronDown,
     Compass,
-    Truck,
+    Lock,
+    LogIn,
     PenTool,
     PhoneCall,
-    ChevronDown,
-    LogIn,
+    ShieldCheck,
+    Truck,
+    UserCheck,
+    Users,
 } from 'lucide-react';
-
 import { useLanguage } from '@/Contexts/LanguageContext';
 
+const ROLE_META = {
+    superadmin: {
+        routeName: 'login',
+        icon: ShieldCheck,
+        color: 'from-amber-500 to-orange-600',
+        group: 'management',
+    },
+    admin: {
+        routeName: 'admin.login',
+        icon: UserCheck,
+        color: 'from-indigo-500 to-violet-600',
+        group: 'management',
+    },
+    member: {
+        routeName: 'doer.login',
+        icon: Users,
+        color: 'from-emerald-500 to-teal-600',
+        group: 'operations',
+    },
+    surveyor: {
+        routeName: 'surveyor.login',
+        icon: Compass,
+        color: 'from-sky-500 to-blue-600',
+        group: 'operations',
+    },
+    driver: {
+        routeName: 'driver.login',
+        icon: Truck,
+        color: 'from-orange-500 to-amber-600',
+        group: 'operations',
+    },
+    draftman: {
+        routeName: 'draftman.login',
+        icon: PenTool,
+        color: 'from-purple-500 to-pink-600',
+        group: 'operations',
+    },
+    callingteam: {
+        routeName: 'callingteam.login',
+        icon: PhoneCall,
+        color: 'from-rose-500 to-red-600',
+        group: 'operations',
+    },
+};
+
+/**
+ * Compact, zero-scrollbar 2-column animated portal launcher dropdown.
+ * Supports hover-intent, click-to-toggle, outside-click dismissal, and Escape key.
+ */
 export default function LoginDropdown({ isDark = true }) {
     const [isOpen, setIsOpen] = useState(false);
+    const containerRef = useRef(null);
+    const closeTimerRef = useRef(null);
     const { copy } = useLanguage();
     const t = copy.loginDropdown;
 
-    const roleMeta = {
-        superadmin: { href: route('login'), icon: ShieldCheck, color: 'from-amber-500 to-orange-600' },
-        admin: { href: route('admin.login'), icon: UserCheck, color: 'from-indigo-500 to-violet-600' },
-        member: { href: route('doer.login'), icon: Users, color: 'from-emerald-500 to-teal-600' },
-        surveyor: { href: route('surveyor.login'), icon: Compass, color: 'from-sky-500 to-blue-600' },
-        driver: { href: route('driver.login'), icon: Truck, color: 'from-orange-500 to-amber-600' },
-        draftman: { href: route('draftman.login'), icon: PenTool, color: 'from-purple-500 to-pink-600' },
-        callingteam: { href: route('callingteam.login'), icon: PhoneCall, color: 'from-rose-500 to-red-600' },
+    const loginRoles = t.roles.map((r) => {
+        const meta = ROLE_META[r.key] || ROLE_META.member;
+        return {
+            ...r,
+            ...meta,
+            href: route(meta.routeName),
+        };
+    });
+
+    const managementRoles = loginRoles.filter((r) => r.group === 'management');
+    const operationRoles = loginRoles.filter((r) => r.group === 'operations');
+
+    const clearCloseTimer = () => {
+        if (closeTimerRef.current !== null) {
+            window.clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
     };
 
-    const loginRoles = t.roles.map((r) => ({
-        ...r,
-        ...(roleMeta[r.key] || roleMeta.member),
-    }));
+    const handleMouseEnter = () => {
+        clearCloseTimer();
+        setIsOpen(true);
+    };
+
+    const handleMouseLeave = () => {
+        clearCloseTimer();
+        closeTimerRef.current = window.setTimeout(() => {
+            setIsOpen(false);
+        }, 140);
+    };
+
+    useEffect(() => clearCloseTimer, []);
+
+    useEffect(() => {
+        if (!isOpen) return undefined;
+
+        const handlePointerDown = (event) => {
+            if (containerRef.current && !containerRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+        };
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener('pointerdown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [isOpen]);
+
+    const renderPortalCard = (role, idx, spanFull = false) => {
+        const IconComponent = role.icon;
+        return (
+            <motion.div
+                key={role.key}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                    duration: 0.2,
+                    delay: idx * 0.025,
+                    ease: [0.22, 1, 0.36, 1],
+                }}
+                className={spanFull ? 'sm:col-span-2' : ''}
+            >
+                <Link
+                    href={role.href}
+                    role="menuitem"
+                    onClick={() => setIsOpen(false)}
+                    className={`group/item flex h-full items-center gap-3 rounded-xl border p-2.5 transition-all duration-200 hover:-translate-y-0.5 ${
+                        isDark
+                            ? 'border-emerald-500/15 bg-white/[0.03] text-slate-200 hover:border-emerald-400/45 hover:bg-emerald-500/12 hover:text-white'
+                            : 'border-slate-200/80 bg-[#F8FAF9] text-slate-700 hover:border-[#50B000]/45 hover:bg-emerald-50/75 hover:text-[#06281E] hover:shadow-sm'
+                    }`}
+                >
+                    <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${role.color} text-white shadow-md transition-transform duration-200 group-hover/item:scale-110 group-hover/item:-rotate-3`}
+                    >
+                        <IconComponent className="h-4 w-4" />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                        <div className="truncate text-xs font-bold leading-tight">
+                            {role.name}
+                        </div>
+                        <p
+                            className={`mt-0.5 truncate text-[10px] font-medium ${
+                                isDark ? 'text-slate-400' : 'text-slate-500'
+                            }`}
+                        >
+                            {role.desc}
+                        </p>
+                    </div>
+
+                    <ArrowRight
+                        size={13}
+                        className="shrink-0 text-[#50B000] opacity-0 -translate-x-1 transition-all duration-200 group-hover/item:translate-x-0 group-hover/item:opacity-100 dark:text-emerald-300"
+                    />
+                </Link>
+            </motion.div>
+        );
+    };
 
     return (
         <div
-            className="relative group inline-block"
-            onMouseEnter={() => setIsOpen(true)}
-            onMouseLeave={() => setIsOpen(false)}
+            ref={containerRef}
+            className="relative inline-block"
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
         >
             {/* Trigger Button */}
             <button
                 type="button"
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl transition-all duration-200 ${
-                    isDark
-                        ? 'text-slate-200 hover:text-white hover:bg-emerald-500/10'
-                        : 'text-slate-700 hover:text-[#3A8400] hover:bg-emerald-50'
+                aria-expanded={isOpen}
+                aria-haspopup="menu"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className={`inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-xl border px-3 py-2 text-[13px] font-semibold transition-all duration-200 2xl:text-sm ${
+                    isOpen
+                        ? isDark
+                            ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
+                            : 'border-[#50B000]/45 bg-emerald-50 text-[#3A8400]'
+                        : isDark
+                            ? 'border-transparent text-slate-200 hover:border-emerald-500/25 hover:bg-emerald-500/10 hover:text-white'
+                            : 'border-transparent text-slate-700 hover:border-emerald-200/80 hover:bg-emerald-50 hover:text-[#3A8400]'
                 }`}
             >
-                <LogIn className="w-4 h-4 text-[#50B000] dark:text-emerald-400" />
+                <LogIn className="h-4 w-4 shrink-0 text-[#50B000] dark:text-emerald-400" />
                 <span>{t.signIn}</span>
-                <ChevronDown className="w-3.5 h-3.5 opacity-70 transition-transform duration-200 group-hover:rotate-180" />
+                <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 opacity-75 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                    }`}
+                />
             </button>
 
-            {/* Dropdown Menu */}
+            {/* 2-Column Zero-Scrollbar Portal Launcher */}
             <AnimatePresence>
                 {isOpen && (
                     <motion.div
-                        initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                        role="menu"
+                        aria-label={t.selectPortal}
+                        initial={{ opacity: 0, y: -10, scale: 0.96 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -6, scale: 0.97 }}
-                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                        className="absolute right-0 top-full pt-2 w-72 z-[9999] origin-top-right"
+                        exit={{ opacity: 0, y: -8, scale: 0.97 }}
+                        transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                        className="absolute right-0 top-full z-[9999] w-[min(92vw,520px)] origin-top-right pt-2.5"
                     >
                         <div
-                            className={`rounded-2xl p-2.5 shadow-2xl backdrop-blur-xl border font-sans ${
+                            className={`relative overflow-hidden rounded-2xl border font-sans backdrop-blur-xl ${
                                 isDark
-                                    ? 'bg-[#071A13]/95 border-emerald-500/30 text-white shadow-emerald-950/50'
-                                    : 'bg-white/95 border-emerald-200 text-slate-900 shadow-slate-300/50'
+                                    ? 'border-emerald-500/30 bg-[#071A13]/95 text-white shadow-2xl shadow-black/60'
+                                    : 'border-emerald-200/90 bg-white/95 text-slate-900 shadow-2xl shadow-emerald-950/15'
                             }`}
                         >
-                            <div className={`px-3 py-2 border-b mb-1 ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'}`}>
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-[#50B000] dark:text-emerald-400">
+                            {/* Top Animated Emerald Hairline */}
+                            <span
+                                aria-hidden="true"
+                                className="admin-progress-sweep block h-[2.5px] w-full"
+                            />
+
+                            {/* Header Strip */}
+                            <div
+                                className={`flex items-center justify-between gap-2 border-b px-4 py-3 ${
+                                    isDark ? 'border-emerald-500/15' : 'border-emerald-100'
+                                }`}
+                            >
+                                <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#3A8400] dark:text-emerald-300">
+                                    <span
+                                        aria-hidden="true"
+                                        className="h-2 w-2 rounded-full bg-[#50B000] animate-pulse"
+                                    />
                                     {t.selectPortal}
-                                </p>
+                                </span>
+                                {t.portalCount && (
+                                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#3A8400] dark:text-emerald-300">
+                                        {t.portalCount}
+                                    </span>
+                                )}
                             </div>
 
-                            <div className="space-y-1 max-h-[380px] overflow-y-auto custom-scrollbar">
-                                {loginRoles.map((role, idx) => {
-                                    const IconComponent = role.icon;
-                                    return (
-                                        <motion.div
-                                            key={role.name}
-                                            initial={{ opacity: 0, x: -6 }}
-                                            animate={{ opacity: 1, x: 0 }}
-                                            transition={{ duration: 0.18, delay: idx * 0.025 }}
+                            {/* Grouped Portal Grid */}
+                            <div className="space-y-3.5 p-3.5">
+                                {/* Group 1: Office & Admin */}
+                                <div>
+                                    {t.managementGroup && (
+                                        <p
+                                            className={`mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] ${
+                                                isDark ? 'text-slate-400' : 'text-slate-500'
+                                            }`}
                                         >
-                                            <Link
-                                                href={role.href}
-                                                className={`flex items-center gap-3 p-2.5 rounded-xl transition-all group/item ${
-                                                    isDark
-                                                        ? 'hover:bg-white/10 text-slate-200 hover:text-white'
-                                                        : 'hover:bg-slate-100 text-slate-700 hover:text-slate-900'
-                                                }`}
-                                            >
-                                                <div
-                                                    className={`w-8 h-8 rounded-lg bg-gradient-to-br ${role.color} flex items-center justify-center text-white shadow-md transition-transform duration-200 group-hover/item:scale-110 group-hover/item:rotate-3`}
-                                                >
-                                                    <IconComponent className="w-4 h-4" />
-                                                </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="text-xs font-bold leading-tight flex items-center justify-between">
-                                                        <span>{role.name}</span>
-                                                    </div>
-                                                    <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                                                        {role.desc}
-                                                    </p>
-                                                </div>
-                                            </Link>
-                                        </motion.div>
-                                    );
-                                })}
+                                            {t.managementGroup}
+                                        </p>
+                                    )}
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {managementRoles.map((role, idx) =>
+                                            renderPortalCard(role, idx, false)
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Group 2: Field & Specialist Teams */}
+                                <div>
+                                    {t.operationsGroup && (
+                                        <p
+                                            className={`mb-2 px-1 text-[10px] font-bold uppercase tracking-[0.16em] ${
+                                                isDark ? 'text-slate-400' : 'text-slate-500'
+                                            }`}
+                                        >
+                                            {t.operationsGroup}
+                                        </p>
+                                    )}
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                        {operationRoles.map((role, idx) =>
+                                            renderPortalCard(
+                                                role,
+                                                managementRoles.length + idx,
+                                                operationRoles.length % 2 === 1 &&
+                                                    idx === operationRoles.length - 1
+                                            )
+                                        )}
+                                    </div>
+                                </div>
                             </div>
+
+                            {/* Reassuring Footer Strip */}
+                            {t.footerNote && (
+                                <div
+                                    className={`flex items-center justify-center gap-1.5 border-t px-4 py-2.5 text-[10px] font-semibold ${
+                                        isDark
+                                            ? 'border-emerald-500/15 bg-black/20 text-emerald-200/80'
+                                            : 'border-emerald-100 bg-emerald-50/55 text-[#3A5A4B]'
+                                    }`}
+                                >
+                                    <Lock size={11} className="shrink-0 text-[#50B000]" />
+                                    <span>{t.footerNote}</span>
+                                </div>
+                            )}
                         </div>
                     </motion.div>
                 )}
