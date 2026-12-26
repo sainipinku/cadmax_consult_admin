@@ -400,5 +400,9 @@ class DynamicRolePermissionFlowTest extends TestCase
 
         $perms = app(ConstructionAuthorizationService::class)->getPermissionsForRole($member, $companyRole);
         $this->assertSame(['project.view'], $perms);
+
+        // Ensure project-scoped branch of applyProjectScope() accepts Query\Builder without TypeError
+        $projectScopedPerms = app(ConstructionAuthorizationService::class)->getPermissionsForRole($member, $companyRole, 13);
+        $this->assertSame(['project.view'], $projectScopedPerms);
     }
 }

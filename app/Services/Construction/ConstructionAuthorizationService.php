@@ -1011,7 +1011,7 @@ class ConstructionAuthorizationService
             return;
         }
 
-        $query->where(function (Builder $subQuery) use ($projectId) {
+        $query->where(function (Builder|\Illuminate\Database\Query\Builder $subQuery) use ($projectId) {
             $subQuery->where('construction_member_role_assignments.project_id', $projectId)
                      ->orWhereNull('construction_member_role_assignments.project_id');
         });
