@@ -25,6 +25,7 @@ use App\Models\ConstructionVehicle;
 use App\Models\VehicleLocationPing;
 use App\Models\Member;
 use App\Services\Performance\ReferenceCatalogCache;
+use App\Support\Construction\ProjectPortfolioClassifier;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -88,26 +89,11 @@ class DashboardController extends Controller
         ): array {
             $allProjects = Project::whereIn('id', $accessibleProjectIds)->get(['id', 'status', 'current_stage']);
 
-            $runningStages = [
-                'budget_approved',
-                'team_assigned',
-                'survey_planned',
-                'survey_in_progress',
-                'drafting_in_progress',
-                'drawing_approval_pending',
-                'ready_for_construction',
-                'planning',
-                'survey',
-                'finishing',
-                'handover',
-            ];
-            $pendingStages = ['budget_pending', 'draft'];
-            $completedStages = ['completed', 'closed'];
-
-            $totalProjects = $allProjects->count();
-            $runningProjects = $allProjects->whereIn('current_stage', $runningStages)->count();
-            $completedProjects = $allProjects->whereIn('current_stage', $completedStages)->count();
-            $pendingProjects = $allProjects->whereIn('current_stage', $pendingStages)->count();
+            $projectBuckets = ProjectPortfolioClassifier::summarize($allProjects);
+            $totalProjects = $projectBuckets['total'];
+            $runningProjects = $projectBuckets['running'];
+            $completedProjects = $projectBuckets['completed'];
+            $pendingProjects = $projectBuckets['pending'];
 
             // 2. Employees scoping
             $membersQuery = Member::query();
@@ -324,6 +310,17 @@ class DashboardController extends Controller
                 'attendancePending' => $pendingAttendance,
             ];
         });
+
+        // Live project portfolio: always fresh so counts never lag behind workflow changes.
+        $livePortfolioProjects = Project::whereIn('id', $accessibleProjectIds)->get(['id', 'status', 'current_stage']);
+        $liveStageDistribution = ProjectPortfolioClassifier::stageDistribution($livePortfolioProjects);
+        $liveProjectBuckets = ProjectPortfolioClassifier::summarize($livePortfolioProjects);
+        $stats['projects'] = $liveProjectBuckets;
+        $stats['stageDistribution'] = $liveStageDistribution;
+        $stats['projectsLegacy'] = $liveProjectBuckets['total'];
+        $stats['budgetPending'] = (int) ($liveStageDistribution['budget_pending'] ?? 0);
+        $stats['teamAssigned'] = (int) ($liveStageDistribution['team_assigned'] ?? 0);
+        $stats['readyForConstruction'] = (int) ($liveStageDistribution['ready_for_construction'] ?? 0);
 
         // 10. Activity logs scoping
         $activityQuery = ConstructionActivityLog::with(['project'])->latest('created_at');

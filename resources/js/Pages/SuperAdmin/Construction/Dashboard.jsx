@@ -32,8 +32,9 @@ import {
     FaRulerCombined,
     FaHandshake,
     FaFlagCheckered,
+    FaSyncAlt,
 } from "react-icons/fa";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
 
 const projectStatusFlow = [
@@ -89,7 +90,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
     };
 
     const s = stats || {};
-    const projects = s.projects || { total: 0, running: 0, completed: 0, pending: 0 };
+    const projects = s.projects || { total: 0, running: 0, completed: 0, pending: 0, cancelled: 0 };
     const employees = s.employees || { total: 0, active: 0 };
     const vehicles = s.vehicles || { total: 0, active: 0 };
     const equipment = s.equipment || { total: 0, allocated: 0 };
@@ -126,6 +127,41 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
 
     const pageRootRef = useRef(null);
     useDashboardEntranceGsap(pageRootRef, [selected_company_id, recentProjects?.length]);
+
+    // Live data: refresh KPI props on demand, on tab focus and on a polite interval.
+    const [isRefreshing, setIsRefreshing] = useState(false);
+    const lastReloadRef = useRef(Date.now());
+    const refreshStats = useCallback((force = false) => {
+        if (typeof document === "undefined") return;
+        if (!force) {
+            if (document.hidden) return;
+            if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+            if (Date.now() - lastReloadRef.current < 10000) return;
+        }
+        lastReloadRef.current = Date.now();
+        router.reload({
+            only: ["stats", "recentProjects", "recentActivity"],
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setIsRefreshing(true),
+            onFinish: () => setIsRefreshing(false),
+        });
+    }, []);
+
+    useEffect(() => {
+        const onFocus = () => refreshStats(false);
+        const onVisible = () => {
+            if (!document.hidden) refreshStats(false);
+        };
+        const intervalId = window.setInterval(() => refreshStats(false), 30000);
+        window.addEventListener("focus", onFocus);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            window.clearInterval(intervalId);
+            window.removeEventListener("focus", onFocus);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    }, [refreshStats]);
 
     return (
         <ConstructionShell
@@ -164,6 +200,16 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                             ))}
                         </select>
                     )}
+                    <button
+                        type="button"
+                        onClick={() => refreshStats(true)}
+                        disabled={isRefreshing}
+                        title="Refresh live data"
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-70 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    >
+                        <FaSyncAlt size={12} className={isRefreshing ? "animate-spin" : ""} />
+                        {isRefreshing ? "Refreshing…" : "Refresh"}
+                    </button>
                     {hasPerm("client.manage") && (
                         <Link
                             href={route("super.construction.clients.index")}
@@ -196,10 +242,10 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                     <StatCard
                         label="Total Projects"
                         value={projects.total}
-                        hint="All-time registered projects"
+                        hint={projects.cancelled > 0 ? `All-time registered • ${projects.cancelled} cancelled` : "All-time registered projects"}
                         icon={FaProjectDiagram}
                         color="teal"
-                        onClick={() => (window.location.href = route("super.construction.projects.index"))}
+                        onClick={() => router.visit(route("super.construction.projects.index"))}
                     />
                     <StatCard
                         label="Running Projects"
@@ -207,6 +253,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                         hint="In-progress across active lifecycle stages"
                         icon={FaPlayCircle}
                         color="emerald"
+                        onClick={() => router.visit(route("super.construction.projects.index", { bucket: "running" }))}
                     />
                     <StatCard
                         label="Completed Projects"
@@ -214,6 +261,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                         hint="Handed over & closed projects"
                         icon={FaCheckCircle}
                         color="sky"
+                        onClick={() => router.visit(route("super.construction.projects.index", { bucket: "completed" }))}
                     />
                     <StatCard
                         label="Pending Projects"
@@ -221,6 +269,7 @@ export default function Dashboard({ stats, recentProjects, recentActivity, compa
                         hint="Draft or awaiting budget approval"
                         icon={FaHourglassHalf}
                         color="amber"
+                        onClick={() => router.visit(route("super.construction.projects.index", { bucket: "pending" }))}
                     />
                 </div>
 

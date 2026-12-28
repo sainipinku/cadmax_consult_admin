@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\SurveyVisit;
 use App\Models\Task;
 use App\Services\Auth\MemberRoleRedirectResolver;
+use App\Support\Construction\ProjectPortfolioClassifier;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -67,6 +68,14 @@ class MemberDashboardOverviewService
      * Classify a Project into running, completed, pending, or cancelled.
      */
     public function classifyProjectBucket(Project $project): string
+    {
+        return ProjectPortfolioClassifier::classify($project->current_stage, $project->status);
+    }
+
+    /**
+     * Legacy implementation retained for reference (unused).
+     */
+    private function legacyClassifyProjectBucket(Project $project): string
     {
         $stage = strtolower(trim((string) ($project->current_stage ?? '')));
         $status = strtolower(trim((string) ($project->status ?? '')));
