@@ -892,6 +892,18 @@ html.lenis body {
     animation: adminProgressSweep 3s linear infinite;
 }
 
+/* Hero scroll-step progress bars: instant 1:1 tracking while scrolling, smooth ease on click/auto-play */
+.hero-flow-master-bar,
+.hero-step-fill-bar {
+    will-change: transform;
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#top-hero[data-hero-scrubbing="true"] .hero-flow-master-bar,
+#top-hero[data-hero-scrubbing="true"] .hero-step-fill-bar {
+    transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cad-action-blink-border {
         animation: none;
@@ -914,7 +926,9 @@ html.lenis body {
 
     .sr-roll-wrap > span,
     .sr-cta-sheen::after,
-    .sr-spec-wipe {
+    .sr-spec-wipe,
+    .hero-flow-master-bar,
+    .hero-step-fill-bar {
         transition: none !important;
     }
 

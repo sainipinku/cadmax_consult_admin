@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Snowflake } from 'lucide-react';
-import { isFestiveSeason } from '@/lib/festiveSeason';
+import { isChristmasSeason } from '@/lib/festiveSeason';
 
 const STORAGE_KEY = 'tms_snow_drift_mode';
 
@@ -22,7 +22,7 @@ function readInitialEnabled() {
 
 /**
  * Festive Snow Drift & Santa Sleigh overlay powered by `@wojcieh/snow-drift`.
- * Dynamically imported client-side only during Dec 15 – Jan 2 (or `?festive=1`),
+ * Dynamically imported client-side only during Dec 15 – Dec 26 (or `?festive=christmas`),
  * with mobile tuning, dark/light sync, reduced-motion respect, and a session toggle.
  */
 export default function SnowDriftLayer({ isDark = false }) {
@@ -32,9 +32,9 @@ export default function SnowDriftLayer({ isDark = false }) {
     const [enabled, setEnabled] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
 
-    // Evaluate festive date gate and initial user preference strictly on the client
+    // Evaluate Christmas date gate and initial user preference strictly on the client
     useEffect(() => {
-        if (!isFestiveSeason()) {
+        if (!isChristmasSeason()) {
             setActiveSeason(false);
             return undefined;
         }

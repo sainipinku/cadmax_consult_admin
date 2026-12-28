@@ -6,12 +6,18 @@ import {
     CheckCircle2,
     Compass,
     FileCheck2,
+    FolderKanban,
     MapPin,
     Navigation,
     Truck,
+    Users,
+    Wrench,
 } from 'lucide-react';
 import PublicBrandMark from '@/Components/PublicBrandMark';
 import { ScrambleText, Tilt3DCard } from '@/Components/PublicMotion';
+import { prefersReducedMotion } from '@/lib/motionConfig';
+
+const STEP_IDS = ['project', 'map', 'field', 'cad'];
 
 const PIN_POSITIONS = [
     { left: '26%', top: '54%', icon: Compass },
@@ -19,41 +25,83 @@ const PIN_POSITIONS = [
     { left: '78%', top: '68%', icon: Truck },
 ];
 
+const PROJECT_ICONS = [Users, Truck, Wrench];
 const FIELD_ICONS = [MapPin, Camera, Truck];
 
 /**
- * Interactive Field & Office Command Center preview rendered in the Homepage Hero.
- * Displays clearly labelled sample telemetry across Live Map, Field Ops, and CAD & Billing modes.
+ * Interactive 4-Step Field & Office Command Center preview rendered in the Homepage Hero.
+ * Syncs with scroll-driven or click-driven hero flow steps:
+ *   0: Project Setup  ->  1: Live Map  ->  2: Field Ops & Fleet  ->  3: CAD & Billing
  */
-export default function HeroCommandCenter({ isDark = false, isHindi = false, heroCopy }) {
+export default function HeroCommandCenter({
+    isDark = false,
+    isHindi = false,
+    heroCopy,
+    activeStepIndex,
+    onSelectStep,
+    isScrollFlowActive = false,
+}) {
     const cmd = heroCopy.commandCenter || {};
+    const projectSetup = cmd.projectSetup || {};
+    const projectAssignments = projectSetup.assignments || [];
     const pins = cmd.mapPins || [];
     const fieldItems = cmd.fieldItems || [];
     const cadSteps = cmd.cadSteps || [];
+    const flowMeta = heroCopy.flow || {};
+    const flowSteps = flowMeta.steps || [];
 
-    const [activeTab, setActiveTab] = useState('map');
+    const [internalStepIndex, setInternalStepIndex] = useState(0);
     const [selectedPinId, setSelectedPinId] = useState(pins[0]?.id || 'corridor');
 
+    const isControlled = typeof activeStepIndex === 'number';
+    const currentStepIdx = Math.max(
+        0,
+        Math.min(STEP_IDS.length - 1, isControlled ? activeStepIndex : internalStepIndex)
+    );
+    const activeTab = STEP_IDS[currentStepIdx] || 'project';
+    const currentFlowStep = flowSteps[currentStepIdx];
+
+    const handleTabSelect = (idx) => {
+        if (onSelectStep) {
+            onSelectStep(idx);
+        } else {
+            setInternalStepIndex(idx);
+        }
+    };
+
     const tabs = [
-        { id: 'map', label: cmd.tabs?.map || 'Live Map', icon: MapPin },
-        { id: 'field', label: cmd.tabs?.field || 'Field Ops', icon: Compass },
-        { id: 'cad', label: cmd.tabs?.cad || 'CAD & Billing', icon: FileCheck2 },
+        { id: 'project', num: '01', label: cmd.tabs?.project || 'Project', icon: FolderKanban },
+        { id: 'map', num: '02', label: cmd.tabs?.map || 'Live Map', icon: MapPin },
+        { id: 'field', num: '03', label: cmd.tabs?.field || 'Field Ops', icon: Compass },
+        { id: 'cad', num: '04', label: cmd.tabs?.cad || 'CAD & Billing', icon: FileCheck2 },
     ];
 
     const activePin = pins.find((p) => p.id === selectedPinId) || pins[0];
+    const isGpsStageActive = currentStepIdx === 1 || currentStepIdx === 2;
+    const isCadStageActive = currentStepIdx === 3;
 
     return (
         <div className="relative sm:px-2 lg:px-0">
-            {/* Subtle Floating Micro-Badge: Top Right (Desktop only) */}
+            {/* Floating Micro-Badge: Top Right (Desktop only, illuminates on Live Map & Field steps) */}
             {cmd.floatingCheckIn && (
                 <div
-                    className={`pointer-events-none absolute -right-3 -top-5 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md xl:flex ${
-                        isDark
-                            ? 'border-emerald-400/30 bg-[#0A2219]/90 text-white shadow-black/40'
-                            : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
+                    className={`pointer-events-none absolute -right-3 -top-5 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${
+                        isGpsStageActive
+                            ? isDark
+                                ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
+                                : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
+                            : isDark
+                                ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
+                                : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
                     }`}
                 >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">
+                    <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
+                            isGpsStageActive
+                                ? 'bg-[#50B000] text-white'
+                                : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
+                        }`}
+                    >
                         <CheckCircle2 size={15} />
                     </span>
                     <div className="leading-tight">
@@ -67,16 +115,26 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                 </div>
             )}
 
-            {/* Subtle Floating Micro-Badge: Bottom Left (Desktop only) */}
+            {/* Floating Micro-Badge: Bottom Left (Desktop only, illuminates on CAD & Closure step) */}
             {cmd.floatingCad && (
                 <div
-                    className={`pointer-events-none absolute -bottom-4 -left-3 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md xl:flex ${
-                        isDark
-                            ? 'border-emerald-400/30 bg-[#0A2219]/90 text-white shadow-black/40'
-                            : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
+                    className={`pointer-events-none absolute -bottom-4 -left-3 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${
+                        isCadStageActive
+                            ? isDark
+                                ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
+                                : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
+                            : isDark
+                                ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
+                                : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
                     }`}
                 >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">
+                    <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
+                            isCadStageActive
+                                ? 'bg-[#50B000] text-white'
+                                : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
+                        }`}
+                    >
                         <FileCheck2 size={15} />
                     </span>
                     <div className="leading-tight">
@@ -91,8 +149,8 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
             )}
 
             <Tilt3DCard
-                maxTilt={3.5}
-                scaleOnHover={1.006}
+                maxTilt={3.2}
+                scaleOnHover={1.005}
                 glowColor={isDark ? 'rgba(128, 208, 0, 0.14)' : 'rgba(80, 176, 0, 0.12)'}
                 className={`rounded-[28px] border p-4 shadow-2xl backdrop-blur-xl sm:p-5 ${
                     isDark
@@ -102,13 +160,24 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
             >
                 {/* Window Header */}
                 <div
-                    className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3.5 ${
+                    className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${
                         isDark ? 'border-emerald-500/15' : 'border-emerald-100'
                     }`}
                 >
                     <PublicBrandMark isDark={isDark} size="sm" subtitle={heroCopy.cardSubtitle} />
                     <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-[#3A8400] dark:text-emerald-300">
+                        <span
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
+                                isDark
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : 'bg-emerald-100/80 text-[#3A8400]'
+                            }`}
+                        >
+                            <span>
+                                {flowMeta.stepLabel || 'Step'} {String(currentStepIdx + 1).padStart(2, '0')}/04
+                            </span>
+                        </span>
+                        <span className="hidden items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-[#3A8400] dark:text-emerald-300 sm:inline-flex">
                             <span className="h-2 w-2 rounded-full bg-[#50B000] animate-pulse" />
                             {isHindi ? (
                                 heroCopy.syncBadge
@@ -119,18 +188,19 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                     </div>
                 </div>
 
-                {/* Segmented 3-Tab Switcher */}
+                {/* Segmented 4-Step Flow Switcher */}
                 <div
                     role="tablist"
-                    aria-label={cmd.sampleTag || 'Sample preview modes'}
-                    className={`mt-3.5 grid grid-cols-3 gap-1 rounded-2xl border p-1 ${
+                    aria-label={flowMeta.kicker || cmd.sampleTag || 'Workflow preview stages'}
+                    className={`mt-3 grid grid-cols-2 gap-1 rounded-2xl border p-1 sm:grid-cols-4 ${
                         isDark
                             ? 'border-emerald-500/20 bg-[#05140E]'
                             : 'border-emerald-100 bg-[#F2F8F4]'
                     }`}
                 >
-                    {tabs.map((tab) => {
-                        const isActive = activeTab === tab.id;
+                    {tabs.map((tab, idx) => {
+                        const isActive = currentStepIdx === idx;
+                        const isCompleted = idx < currentStepIdx;
                         const Icon = tab.icon;
                         return (
                             <button
@@ -140,13 +210,17 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                 id={`hero-cmd-tab-${tab.id}`}
                                 aria-selected={isActive}
                                 aria-controls={`hero-cmd-panel-${tab.id}`}
-                                onClick={() => setActiveTab(tab.id)}
-                                className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold transition-colors sm:text-xs ${
+                                onClick={() => handleTabSelect(idx)}
+                                className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
                                     isActive
                                         ? 'text-white'
-                                        : isDark
-                                            ? 'text-slate-300 hover:text-emerald-200'
-                                            : 'text-[#314A3F] hover:text-[#3A8400]'
+                                        : isCompleted
+                                            ? isDark
+                                                ? 'text-emerald-300 hover:text-emerald-200'
+                                                : 'text-[#3A8400] hover:text-[#2F6E00]'
+                                            : isDark
+                                                ? 'text-slate-300 hover:text-emerald-200'
+                                                : 'text-[#314A3F] hover:text-[#3A8400]'
                                 }`}
                             >
                                 {isActive && (
@@ -156,31 +230,187 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                         className="absolute inset-0 -z-10 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 shadow-md shadow-emerald-600/25"
                                     />
                                 )}
-                                <Icon size={13} className="shrink-0" />
+                                <span
+                                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-extrabold ${
+                                        isActive
+                                            ? 'bg-white/20 text-white'
+                                            : isCompleted
+                                                ? 'bg-[#50B000] text-white'
+                                                : isDark
+                                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                                    : 'bg-emerald-100 text-[#3A8400]'
+                                    }`}
+                                >
+                                    {isCompleted ? <CheckCircle2 size={10} /> : idx + 1}
+                                </span>
+                                <Icon size={12} className="hidden shrink-0 xl:inline-block" />
                                 <span className="truncate">{tab.label}</span>
                             </button>
                         );
                     })}
                 </div>
 
-                {/* Fixed Min-Height Animated Content Area (prevents CLS on tab switch) */}
-                <div className="mt-3.5 min-h-[285px]">
+                {/* Fixed Min-Height Animated Content Area (prevents CLS on step switch) */}
+                <div className="mt-3 min-h-[296px]">
                     <AnimatePresence mode="wait">
+                        {/* STEP 01: PROJECT SETUP & TEAM ASSIGNMENT */}
+                        {activeTab === 'project' && (
+                            <motion.div
+                                key="project"
+                                id="hero-cmd-panel-project"
+                                role="tabpanel"
+                                aria-labelledby="hero-cmd-tab-project"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                                className="flex flex-col gap-2.5"
+                            >
+                                {/* Mini Site Blueprint & Budget Banner */}
+                                <div
+                                    className={`relative overflow-hidden rounded-2xl border p-3.5 ${
+                                        isDark
+                                            ? 'border-emerald-500/25 bg-[#04130D]'
+                                            : 'border-emerald-200/80 bg-[#F2F9F4]'
+                                    }`}
+                                >
+                                    {/* Subtle parcel grid SVG backdrop */}
+                                    <svg
+                                        viewBox="0 0 420 110"
+                                        fill="none"
+                                        aria-hidden="true"
+                                        preserveAspectRatio="xMidYMid slice"
+                                        className="pointer-events-none absolute inset-0 h-full w-full opacity-55"
+                                    >
+                                        <g
+                                            stroke={isDark ? 'rgba(16,185,129,0.14)' : 'rgba(80,176,0,0.14)'}
+                                            strokeWidth="1"
+                                        >
+                                            <path d="M0 30 H420 M0 60 H420 M0 90 H420" />
+                                            <path d="M70 0 V110 M140 0 V110 M210 0 V110 M280 0 V110 M350 0 V110" />
+                                        </g>
+                                        <motion.path
+                                            d="M272 20 L372 16 L396 72 L308 94 L264 62 Z"
+                                            fill={isDark ? 'rgba(80,176,0,0.12)' : 'rgba(80,176,0,0.10)'}
+                                            stroke="#50B000"
+                                            strokeWidth="1.6"
+                                            strokeDasharray="4 3"
+                                            initial={{ pathLength: 0, opacity: 0.3 }}
+                                            animate={{ pathLength: 1, opacity: 1 }}
+                                            transition={{ duration: 0.9, ease: 'easeOut' }}
+                                        />
+                                        <motion.circle
+                                            cx="326"
+                                            cy="54"
+                                            r="5"
+                                            fill="#50B000"
+                                            initial={{ scale: 0 }}
+                                            animate={{ scale: 1 }}
+                                            transition={{ delay: 0.3, type: 'spring', stiffness: 320, damping: 18 }}
+                                        />
+                                    </svg>
+
+                                    <div className="relative z-10 flex flex-wrap items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] ${
+                                                    isDark
+                                                        ? 'border-emerald-400/30 bg-[#061A13]/90 text-emerald-300'
+                                                        : 'border-emerald-200 bg-white/95 text-[#3A8400]'
+                                                }`}
+                                            >
+                                                <FolderKanban size={10} />
+                                                <span>{projectSetup.dispatchBadge || 'Step 01 • Dispatched'}</span>
+                                            </span>
+                                            <p className="mt-2 text-sm font-extrabold tracking-tight">
+                                                {projectSetup.projectName || 'Highway Corridor — Phase II'}
+                                            </p>
+                                            <p
+                                                className={`mt-0.5 font-mono text-[10px] font-semibold ${
+                                                    isDark ? 'text-emerald-300/90' : 'text-[#3A8400]'
+                                                }`}
+                                            >
+                                                {projectSetup.locationTag || 'Sector 14 • Khasra 118–124'}
+                                            </p>
+                                        </div>
+
+                                        <div
+                                            className={`rounded-xl border px-2.5 py-1.5 text-right backdrop-blur-sm ${
+                                                isDark
+                                                    ? 'border-emerald-400/25 bg-[#071D15]/90'
+                                                    : 'border-emerald-200 bg-white/95'
+                                            }`}
+                                        >
+                                            <p className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+                                                {projectSetup.budgetLabel || 'Site Scope & Budget'}
+                                            </p>
+                                            <p className="mt-0.5 text-[11px] font-extrabold text-[#50B000] dark:text-emerald-300">
+                                                {projectSetup.budgetValue || 'Approved & Ready'}
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Staggered Dispatch Assignments */}
+                                <div className="space-y-2">
+                                    {projectAssignments.map((item, idx) => {
+                                        const Icon = PROJECT_ICONS[idx] || Users;
+                                        return (
+                                            <motion.div
+                                                key={item.title}
+                                                initial={{ opacity: 0, x: -10 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                transition={{
+                                                    duration: 0.28,
+                                                    delay: 0.08 * idx,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                }}
+                                                className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${
+                                                    isDark
+                                                        ? 'border-emerald-500/20 bg-[#05150F]'
+                                                        : 'border-emerald-100 bg-[#F8FAF9]'
+                                                }`}
+                                            >
+                                                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">
+                                                    <Icon size={15} />
+                                                </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-xs font-bold">{item.title}</p>
+                                                    <p
+                                                        className={`truncate text-[11px] ${
+                                                            isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                        }`}
+                                                    >
+                                                        {item.meta}
+                                                    </p>
+                                                </div>
+                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#3A8400] dark:text-emerald-300">
+                                                    <CheckCircle2 size={10} />
+                                                    <span>{item.badge}</span>
+                                                </span>
+                                            </motion.div>
+                                        );
+                                    })}
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* STEP 02: LIVE MAP & GPS ROUTE TRACKING */}
                         {activeTab === 'map' && (
                             <motion.div
                                 key="map"
                                 id="hero-cmd-panel-map"
                                 role="tabpanel"
                                 aria-labelledby="hero-cmd-tab-map"
-                                initial={{ opacity: 0, y: 8 }}
+                                initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -6 }}
-                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex flex-col gap-3"
                             >
                                 {/* Interactive SVG Topographic Map Canvas */}
                                 <div
-                                    className={`relative h-[182px] overflow-hidden rounded-2xl border ${
+                                    className={`relative h-[184px] overflow-hidden rounded-2xl border ${
                                         isDark
                                             ? 'border-emerald-500/25 bg-[#04130D]'
                                             : 'border-emerald-200/80 bg-[#F2F9F4]'
@@ -224,13 +454,28 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                         />
 
                                         {/* Animated Live Survey Route */}
-                                        <path
+                                        <motion.path
+                                            id="hero-live-corridor-path"
                                             className="hero-mini-route"
                                             d="M36 168 C 95 140, 108 118, 125 108 C 185 78, 242 92, 298 68 C 334 52, 355 98, 374 136"
                                             stroke="#50B000"
                                             strokeWidth="3"
                                             strokeLinecap="round"
+                                            initial={{ pathLength: 0 }}
+                                            animate={{ pathLength: 1 }}
+                                            transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
                                         />
+
+                                        {/* Moving GPS Pulse Packet along the Survey Corridor */}
+                                        {!prefersReducedMotion() && (
+                                            <circle r="4.5" fill="#80D000" stroke="#ffffff" strokeWidth="1.5">
+                                                <animateMotion
+                                                    dur="3.6s"
+                                                    repeatCount="indefinite"
+                                                    path="M36 168 C 95 140, 108 118, 125 108 C 185 78, 242 92, 298 68 C 334 52, 355 98, 374 136"
+                                                />
+                                            </circle>
+                                        )}
                                     </svg>
 
                                     {/* Sample Label Badge */}
@@ -258,7 +503,7 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                                 style={{ left: pos.left, top: pos.top }}
                                                 aria-pressed={isSelected}
                                                 aria-label={`${pin.title} — ${pin.status}`}
-                                                className="group/pin absolute -translate-x-1/2 -translate-y-1/2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] rounded-full"
+                                                className="group/pin absolute -translate-x-1/2 -translate-y-1/2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000]"
                                             >
                                                 <span className="relative flex flex-col items-center">
                                                     {isSelected && (
@@ -270,7 +515,7 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                                     <span
                                                         className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 shadow-md transition-transform duration-200 group-hover/pin:scale-110 ${
                                                             isSelected
-                                                                ? 'border-white bg-[#50B000] text-white scale-110 shadow-emerald-600/40'
+                                                                ? 'scale-110 border-white bg-[#50B000] text-white shadow-emerald-600/40'
                                                                 : isDark
                                                                     ? 'border-emerald-400/50 bg-[#0A2219] text-emerald-300'
                                                                     : 'border-emerald-300 bg-white text-[#3A8400]'
@@ -342,23 +587,31 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                             </motion.div>
                         )}
 
+                        {/* STEP 03: FIELD OPS, SITE PHOTOS & FLEET/FUEL LOGS */}
                         {activeTab === 'field' && (
                             <motion.div
                                 key="field"
                                 id="hero-cmd-panel-field"
                                 role="tabpanel"
                                 aria-labelledby="hero-cmd-tab-field"
-                                initial={{ opacity: 0, y: 8 }}
+                                initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -6 }}
-                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex flex-col gap-2.5"
                             >
                                 {fieldItems.map((item, idx) => {
                                     const Icon = FIELD_ICONS[idx] || MapPin;
                                     return (
-                                        <div
+                                        <motion.div
                                             key={item.title}
+                                            initial={{ opacity: 0, x: -10 }}
+                                            animate={{ opacity: 1, x: 0 }}
+                                            transition={{
+                                                duration: 0.28,
+                                                delay: 0.08 * idx,
+                                                ease: [0.22, 1, 0.36, 1],
+                                            }}
                                             className={`flex items-start gap-3 rounded-2xl border p-3.5 transition-colors ${
                                                 isDark
                                                     ? 'border-emerald-500/20 bg-[#05150F] hover:border-emerald-400/35'
@@ -373,7 +626,8 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                                     <p className="truncate text-xs font-bold sm:text-[13px]">
                                                         {item.title}
                                                     </p>
-                                                    <span className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#3A8400] dark:text-emerald-300">
+                                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-[#3A8400] dark:text-emerald-300">
+                                                        <span className="h-1.5 w-1.5 rounded-full bg-[#50B000] animate-pulse" />
                                                         {item.badge}
                                                     </span>
                                                 </div>
@@ -385,7 +639,7 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                                     {item.meta}
                                                 </p>
                                             </div>
-                                        </div>
+                                        </motion.div>
                                     );
                                 })}
 
@@ -402,16 +656,17 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                             </motion.div>
                         )}
 
+                        {/* STEP 04: CAD REVIEW, ADMIN APPROVAL & PROJECT CLOSURE */}
                         {activeTab === 'cad' && (
                             <motion.div
                                 key="cad"
                                 id="hero-cmd-panel-cad"
                                 role="tabpanel"
                                 aria-labelledby="hero-cmd-tab-cad"
-                                initial={{ opacity: 0, y: 8 }}
+                                initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -6 }}
-                                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                                 className="flex flex-col justify-between gap-3"
                             >
                                 <div className="space-y-2.5">
@@ -419,8 +674,15 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                         const isDone = step.state === 'done';
                                         const isActive = step.state === 'active';
                                         return (
-                                            <div
+                                            <motion.div
                                                 key={step.title}
+                                                initial={{ opacity: 0, x: -10 }}
+                                                animate={{ opacity: 1, x: 0 }}
+                                                transition={{
+                                                    duration: 0.28,
+                                                    delay: 0.09 * idx,
+                                                    ease: [0.22, 1, 0.36, 1],
+                                                }}
                                                 className={`relative flex items-start gap-3 rounded-2xl border p-3 ${
                                                     isActive
                                                         ? isDark
@@ -461,12 +723,12 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                                         {step.meta}
                                                     </p>
                                                 </div>
-                                            </div>
+                                            </motion.div>
                                         );
                                     })}
                                 </div>
 
-                                {/* Workflow Closure Progress Bar */}
+                                {/* Animated Workflow Closure Progress Bar */}
                                 <div
                                     className={`rounded-2xl border p-3 ${
                                         isDark
@@ -475,9 +737,7 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                     }`}
                                 >
                                     <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
-                                        <span
-                                            className={isDark ? 'text-slate-300' : 'text-[#314A3F]'}
-                                        >
+                                        <span className={isDark ? 'text-slate-300' : 'text-[#314A3F]'}>
                                             {cmd.cadSummary}
                                         </span>
                                         <span className="shrink-0 uppercase tracking-wider text-[#50B000] dark:text-emerald-400">
@@ -488,7 +748,12 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                                         aria-hidden="true"
                                         className="mt-2 h-2 w-full overflow-hidden rounded-full bg-emerald-500/15"
                                     >
-                                        <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#50B000] to-emerald-400" />
+                                        <motion.div
+                                            initial={{ scaleX: 0 }}
+                                            animate={{ scaleX: 0.78 }}
+                                            transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+                                            className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#50B000] to-emerald-400"
+                                        />
                                     </div>
                                 </div>
                             </motion.div>
@@ -496,9 +761,9 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                     </AnimatePresence>
                 </div>
 
-                {/* Integrated Footer Strip */}
+                {/* Integrated Footer Strip: Live Active Flow Handoff + Admin Panel Quick View */}
                 <div
-                    className={`mt-3.5 rounded-2xl border p-3.5 ${
+                    className={`mt-3 rounded-2xl border p-3 ${
                         isDark
                             ? 'border-emerald-500/20 bg-emerald-950/40'
                             : 'border-emerald-200 bg-emerald-50/70'
@@ -506,20 +771,29 @@ export default function HeroCommandCenter({ isDark = false, isHindi = false, her
                 >
                     <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
-                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#3A8400] dark:text-emerald-400">
-                                {heroCopy.stripTitle}
+                            <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#3A8400] dark:text-emerald-400">
+                                <span>
+                                    {currentFlowStep
+                                        ? `${flowMeta.stepLabel || 'Step'} ${currentFlowStep.num} • ${currentFlowStep.badge}`
+                                        : heroCopy.stripTitle}
+                                </span>
+                                {isScrollFlowActive && (
+                                    <span className="hidden rounded-full bg-[#50B000]/15 px-1.5 py-0.5 text-[9px] font-extrabold lg:inline-block">
+                                        SCROLL
+                                    </span>
+                                )}
                             </p>
                             <p
-                                className={`mt-0.5 text-xs ${
-                                    isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                className={`mt-0.5 truncate text-xs font-medium ${
+                                    isDark ? 'text-slate-200' : 'text-[#314A3F]'
                                 }`}
                             >
-                                {heroCopy.stripText}
+                                {currentFlowStep ? currentFlowStep.title : heroCopy.stripText}
                             </p>
                         </div>
                         <a
                             href="#admin-panel"
-                            className="group shrink-0 whitespace-nowrap inline-flex items-center gap-1 rounded-xl bg-[#50B000] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#439600]"
+                            className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#50B000] px-3 py-2 text-xs font-bold text-white transition-colors hover:bg-[#439600]"
                         >
                             <span>{heroCopy.inspectBtn}</span>
                             <ArrowRight

@@ -23,6 +23,7 @@ import PublicBrandMark from '@/Components/PublicBrandMark';
 import BookDemoModal from '@/Components/Homepage/BookDemoModal';
 import LanguageSelectorModal from '@/Components/Homepage/LanguageSelectorModal';
 import Footer from '@/Components/Homepage/Footer';
+import NewYearCelebrationLayer from '@/Components/Homepage/NewYearCelebrationLayer';
 import SnowDriftLayer from '@/Components/Homepage/SnowDriftLayer';
 import { RollButtonContent, ScrollProgressCircle } from '@/Components/PublicMotion';
 import { useLenisGsap } from '@/lib/useLenisGsap';
@@ -464,8 +465,9 @@ export default function HomepageLayout({ children, showFooter = true }) {
                 {/* Floating Scroll Progress Ring */}
                 <ScrollProgressCircle />
 
-                {/* Seasonal Snow & Santa Overlay (Dec 15 - Jan 2 or ?festive=1) */}
+                {/* Seasonal Overlays: Christmas (Dec 15 - Dec 26) & New Year (Dec 27 - Jan 7) */}
                 <SnowDriftLayer isDark={isDark} />
+                <NewYearCelebrationLayer isDark={isDark} />
             </div>
         </BookDemoContext.Provider>
     );

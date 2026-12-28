@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { ThemeProvider, useTheme } from '@/Contexts/ThemeContext';
 import { LanguageProvider, useLanguage } from '@/Contexts/LanguageContext';
@@ -6,6 +6,7 @@ import HomepageLayout, { useBookDemo } from '@/Layouts/HomepageLayout';
 import AdminControlShowcase from '@/Components/Homepage/AdminControlShowcase';
 import FeaturesShowcase from '@/Components/Homepage/FeaturesShowcase';
 import HeroCommandCenter from '@/Components/Homepage/HeroCommandCenter';
+import HeroFlowStepper from '@/Components/Homepage/HeroFlowStepper';
 import IndustriesWhyShowcase from '@/Components/Homepage/IndustriesWhyShowcase';
 import PlatformFaqShowcase from '@/Components/Homepage/PlatformFaqShowcase';
 import ProblemsShowcase from '@/Components/Homepage/ProblemsShowcase';
@@ -55,6 +56,9 @@ import {
     Wrench,
 } from 'lucide-react';
 
+const HERO_FLOW_STEP_COUNT = 4;
+const HERO_STEP_SCROLL_STOPS = [0, 0.33, 0.59, 0.88];
+
 function HomepageContent() {
     const { isDark } = useTheme();
     const { openDemo } = useBookDemo();
@@ -70,6 +74,239 @@ function HomepageContent() {
     const ogLocale = seo?.og_locale || (locale === 'hi' ? 'hi_IN' : 'en_US');
     const ogLocaleAlt = seo?.og_locale_alternate || (locale === 'hi' ? 'en_US' : 'hi_IN');
     const rootRef = useRef(null);
+    const heroSectionRef = useRef(null);
+    const activeHeroStepRef = useRef(0);
+    const isAutoPlayingRef = useRef(false);
+    const isProgrammaticScrollRef = useRef(false);
+    const programmaticScrollTimerRef = useRef(null);
+
+    const [activeHeroStep, setActiveHeroStep] = useState(0);
+    const [scrollFlowEnabled, setScrollFlowEnabled] = useState(() => !prefersReducedMotion());
+    const [isHeroAutoPlaying, setIsHeroAutoPlaying] = useState(false);
+    const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+        typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    );
+
+    activeHeroStepRef.current = activeHeroStep;
+    isAutoPlayingRef.current = isHeroAutoPlaying;
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+            return undefined;
+        }
+        const mq = window.matchMedia('(min-width: 1024px)');
+        const handleChange = () => setIsDesktopViewport(mq.matches);
+        handleChange();
+        if (mq.addEventListener) {
+            mq.addEventListener('change', handleChange);
+            return () => mq.removeEventListener('change', handleChange);
+        }
+        mq.addListener(handleChange);
+        return () => mq.removeListener(handleChange);
+    }, []);
+
+    // Sync discrete CSS progress vars when click/auto-play/mobile drives the hero flow
+    useEffect(() => {
+        const heroEl = heroSectionRef.current;
+        if (!heroEl) return;
+
+        const isDesktopScrubbing =
+            scrollFlowEnabled && isDesktopViewport && !prefersReducedMotion() && !isHeroAutoPlaying;
+
+        if (!isDesktopScrubbing) {
+            heroEl.dataset.heroScrubbing = 'false';
+            heroEl.style.setProperty(
+                '--hero-flow-progress',
+                String((activeHeroStep + 1) / HERO_FLOW_STEP_COUNT)
+            );
+            for (let i = 0; i < HERO_FLOW_STEP_COUNT; i += 1) {
+                heroEl.style.setProperty(`--hero-step-${i}-fill`, i <= activeHeroStep ? '1' : '0');
+            }
+        }
+    }, [activeHeroStep, scrollFlowEnabled, isDesktopViewport, isHeroAutoPlaying]);
+
+    // Auto-play timer when user triggers Auto Play
+    useEffect(() => {
+        if (!isHeroAutoPlaying || prefersReducedMotion()) return undefined;
+        const timer = window.setInterval(() => {
+            setActiveHeroStep((prev) => (prev + 1) % HERO_FLOW_STEP_COUNT);
+        }, 3200);
+        return () => window.clearInterval(timer);
+    }, [isHeroAutoPlaying]);
+
+    // Desktop sticky scroll-scrubbed step animation via GSAP ScrollTrigger
+    useEffect(() => {
+        const heroEl = heroSectionRef.current;
+        if (!heroEl || typeof window === 'undefined') return undefined;
+
+        const refreshId = window.requestAnimationFrame(() => {
+            ScrollTrigger.refresh();
+        });
+
+        if (!scrollFlowEnabled || prefersReducedMotion()) {
+            return () => window.cancelAnimationFrame(refreshId);
+        }
+
+        registerPublicGsapPlugins();
+
+        const mm = gsap.matchMedia();
+        mm.add('(min-width: 1024px)', () => {
+            const applyScrubProgress = (progress) => {
+                const clamped = Math.max(0, Math.min(1, progress));
+                heroEl.dataset.heroScrubbing = 'true';
+                heroEl.style.setProperty('--hero-flow-progress', String(Math.max(0.08, clamped)));
+                for (let i = 0; i < HERO_FLOW_STEP_COUNT; i += 1) {
+                    const rawFill = clamped * HERO_FLOW_STEP_COUNT - i;
+                    const fill =
+                        i === 0
+                            ? Math.max(0.12, Math.min(1, rawFill))
+                            : Math.max(0, Math.min(1, rawFill));
+                    heroEl.style.setProperty(`--hero-step-${i}-fill`, String(fill));
+                }
+            };
+
+            const trigger = ScrollTrigger.create({
+                trigger: heroEl,
+                start: 'top top',
+                end: 'bottom bottom',
+                scrub: true,
+                invalidateOnRefresh: true,
+                onUpdate: (self) => {
+                    if (
+                        isAutoPlayingRef.current &&
+                        !isProgrammaticScrollRef.current &&
+                        Math.abs(self.getVelocity()) > 15
+                    ) {
+                        isAutoPlayingRef.current = false;
+                        setIsHeroAutoPlaying(false);
+                    }
+
+                    if (isAutoPlayingRef.current) return;
+
+                    applyScrubProgress(self.progress);
+
+                    const nextIdx = Math.min(
+                        HERO_FLOW_STEP_COUNT - 1,
+                        Math.floor(self.progress * HERO_FLOW_STEP_COUNT)
+                    );
+                    if (!isProgrammaticScrollRef.current && nextIdx !== activeHeroStepRef.current) {
+                        activeHeroStepRef.current = nextIdx;
+                        setActiveHeroStep(nextIdx);
+                    }
+                },
+            });
+
+            if (!isAutoPlayingRef.current) {
+                applyScrubProgress(trigger.progress);
+            }
+
+            return () => {
+                trigger.kill();
+            };
+        });
+
+        return () => {
+            window.cancelAnimationFrame(refreshId);
+            mm.revert();
+            window.requestAnimationFrame(() => {
+                ScrollTrigger.refresh();
+            });
+        };
+    }, [scrollFlowEnabled]);
+
+    useEffect(() => {
+        return () => {
+            if (programmaticScrollTimerRef.current) {
+                window.clearTimeout(programmaticScrollTimerRef.current);
+            }
+        };
+    }, []);
+
+    const handleSelectHeroStep = useCallback(
+        (idx) => {
+            const safeIdx = Math.max(0, Math.min(HERO_FLOW_STEP_COUNT - 1, idx));
+            setIsHeroAutoPlaying(false);
+            activeHeroStepRef.current = safeIdx;
+            setActiveHeroStep(safeIdx);
+
+            const heroEl = heroSectionRef.current;
+            if (
+                scrollFlowEnabled &&
+                isDesktopViewport &&
+                !prefersReducedMotion() &&
+                heroEl
+            ) {
+                const heroTop = heroEl.getBoundingClientRect().top + window.scrollY;
+                const runway = Math.max(0, heroEl.offsetHeight - window.innerHeight);
+                if (runway > 40) {
+                    const targetY =
+                        safeIdx === 0
+                            ? heroTop
+                            : heroTop + runway * (HERO_STEP_SCROLL_STOPS[safeIdx] ?? 0);
+
+                    isProgrammaticScrollRef.current = true;
+                    if (programmaticScrollTimerRef.current) {
+                        window.clearTimeout(programmaticScrollTimerRef.current);
+                    }
+                    programmaticScrollTimerRef.current = window.setTimeout(() => {
+                        isProgrammaticScrollRef.current = false;
+                    }, 820);
+
+                    if (window.__tmsLenis) {
+                        window.__tmsLenis.scrollTo(targetY, { duration: 0.72 });
+                    } else {
+                        window.scrollTo({ top: targetY, behavior: 'smooth' });
+                    }
+                }
+            }
+        },
+        [scrollFlowEnabled, isDesktopViewport]
+    );
+
+    const handleMoveHeroStep = useCallback(
+        (delta) => {
+            const nextIdx =
+                (activeHeroStepRef.current + delta + HERO_FLOW_STEP_COUNT) %
+                HERO_FLOW_STEP_COUNT;
+            handleSelectHeroStep(nextIdx);
+        },
+        [handleSelectHeroStep]
+    );
+
+    const handleToggleScrollFlow = useCallback(() => {
+        setIsHeroAutoPlaying(false);
+        setScrollFlowEnabled((prev) => {
+            const next = !prev;
+            // If disabling while scrolled inside the sticky hero runway, anchor back to hero top
+            if (!next && heroSectionRef.current) {
+                const rect = heroSectionRef.current.getBoundingClientRect();
+                if (window.scrollY > 0 && rect.bottom > window.innerHeight * 0.4) {
+                    if (window.__tmsLenis) {
+                        window.__tmsLenis.scrollTo(0, { immediate: true });
+                    } else {
+                        window.scrollTo({ top: 0, behavior: 'auto' });
+                    }
+                }
+            }
+            return next;
+        });
+    }, []);
+
+    const handleToggleHeroAutoPlay = useCallback(() => {
+        if (prefersReducedMotion()) return;
+        setIsHeroAutoPlaying((prev) => !prev);
+    }, []);
+
+    const handleSkipHero = useCallback(() => {
+        setIsHeroAutoPlaying(false);
+        const problemEl = document.querySelector('#problem');
+        if (!problemEl) return;
+        if (window.__tmsLenis) {
+            window.__tmsLenis.scrollTo(problemEl, { offset: -84, duration: 0.95 });
+        } else {
+            problemEl.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+        }
+    }, []);
 
     useEffect(() => {
         if (!rootRef.current || prefersReducedMotion()) return undefined;
@@ -109,23 +346,12 @@ function HomepageContent() {
             });
 
             gsap.to('.hero-float-card', {
-                y: -7,
+                y: -6,
                 duration: 3.1,
                 repeat: -1,
                 yoyo: true,
                 ease: 'sine.inOut',
             });
-
-            gsap.fromTo(
-                '.hero-mini-route',
-                { drawSVG: '0%' },
-                {
-                    drawSVG: '100%',
-                    duration: 1.8,
-                    delay: 0.55,
-                    ease: 'power2.inOut',
-                }
-            );
 
             // 2. Problem Cards Stagger + Resolution Pill
             gsap.from('.problem-card', {
@@ -368,6 +594,9 @@ function HomepageContent() {
         icon: roleChipIcons[idx] || Users,
     }));
 
+    const activeStepRoles = t.hero.flow?.steps?.[activeHeroStep]?.activeRoles || [];
+    const isDesktopScrollStage = scrollFlowEnabled && isDesktopViewport;
+
     return (
         <>
         <Head title={pageTitle}>
@@ -394,16 +623,27 @@ function HomepageContent() {
         </Head>
         <div ref={rootRef} className={isDark ? 'bg-[#04120D] text-white' : 'bg-[#F8FAF9] text-[#06281E]'}>
             {/* ============================================================== */}
-            {/* 1. HERO SECTION                                                */}
+            {/* 1. HERO SECTION (SCROLL-DRIVEN & INTERACTIVE 4-STEP FLOW)      */}
             {/* ============================================================== */}
             <section
                 id="top-hero"
-                className={`relative overflow-hidden pt-28 pb-16 lg:pt-32 lg:pb-20 ${
+                ref={heroSectionRef}
+                className={`relative overflow-x-clip ${
+                    scrollFlowEnabled ? 'lg:min-h-[295vh]' : ''
+                } ${
                     isDark
                         ? 'bg-gradient-to-br from-[#04120D] via-[#08241C] to-[#061A13]'
                         : 'bg-gradient-to-br from-[#F8FAF9] via-[#EEF7F1] to-white'
                 }`}
             >
+                {/* Sticky Viewport Frame on Desktop when Scroll Flow is Enabled */}
+                <div
+                    className={`relative ${
+                        scrollFlowEnabled
+                            ? 'pt-28 pb-12 lg:sticky lg:top-0 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-[86px] lg:pb-6'
+                            : 'pt-28 pb-16 lg:pt-32 lg:pb-20'
+                    }`}
+                >
                 {/* Survey grid, topographic contour glow & DrawSVG elevation lines */}
                 <div className="pointer-events-none absolute inset-0 overflow-hidden">
                     <div aria-hidden="true" className="hero-survey-grid absolute inset-0" />
@@ -506,22 +746,40 @@ function HomepageContent() {
                                 {t.hero.trustLine}
                             </p>
 
-                            {/* Connected Team Role Chips */}
+                            {/* Connected Team Role Chips (highlight dynamically with active flow step) */}
                             {heroRoleChips.length > 0 && (
                                 <div className="hero-stagger mt-4 flex flex-wrap gap-2">
-                                    {heroRoleChips.map((chip) => {
+                                    {heroRoleChips.map((chip, idx) => {
                                         const ChipIcon = chip.icon;
+                                        const isRoleActive = activeStepRoles.includes(idx);
                                         return (
                                             <span
                                                 key={chip.label}
-                                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-                                                    isDark
-                                                        ? 'border-emerald-500/20 bg-white/5 text-slate-200'
-                                                        : 'border-emerald-200/80 bg-white/85 text-[#223F33] shadow-sm'
+                                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-300 ${
+                                                    isRoleActive
+                                                        ? isDark
+                                                            ? 'border-emerald-400/75 bg-emerald-500/20 text-white ring-1 ring-[#50B000]/45 shadow-sm shadow-emerald-900/40'
+                                                            : 'border-[#50B000] bg-emerald-50 text-[#1F4E00] ring-1 ring-[#50B000]/25 shadow-sm'
+                                                        : isDark
+                                                            ? 'border-emerald-500/20 bg-white/5 text-slate-300 opacity-75'
+                                                            : 'border-emerald-200/80 bg-white/85 text-[#223F33] opacity-80 shadow-sm'
                                                 }`}
                                             >
-                                                <ChipIcon size={12} className="text-[#50B000] dark:text-emerald-400 shrink-0" />
+                                                <ChipIcon
+                                                    size={12}
+                                                    className={`shrink-0 transition-colors ${
+                                                        isRoleActive
+                                                            ? 'text-[#50B000] dark:text-emerald-300'
+                                                            : 'text-[#50B000]/75 dark:text-emerald-400/75'
+                                                    }`}
+                                                />
                                                 <span>{chip.label}</span>
+                                                {isRoleActive && (
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="h-1.5 w-1.5 rounded-full bg-[#50B000] animate-pulse"
+                                                    />
+                                                )}
                                             </span>
                                         );
                                     })}
@@ -555,66 +813,60 @@ function HomepageContent() {
                             </div>
                         </div>
 
-                        {/* Right Column: Interactive Field & Office Command Center */}
+                        {/* Right Column: Interactive 4-Step Field & Office Command Center */}
                         <div className="lg:col-span-6">
                             <div className="hero-float-card">
                                 <HeroCommandCenter
                                     isDark={isDark}
                                     isHindi={isHindi}
                                     heroCopy={t.hero}
+                                    activeStepIndex={activeHeroStep}
+                                    onSelectStep={handleSelectHeroStep}
+                                    isScrollFlowActive={isDesktopScrollStage}
                                 />
                             </div>
                         </div>
                     </div>
 
-                    {/* 4-Pillar Operational Anchor Bar */}
-                    <div className="mt-12 grid grid-cols-2 gap-3 lg:mt-14 lg:grid-cols-4">
-                        {heroTiles.map((stat) => {
-                            const StatIcon = stat.icon;
-                            return (
-                                <a
-                                    key={stat.label}
-                                    href={stat.href}
-                                    className={`hero-tile group flex items-center justify-between gap-3 rounded-2xl border p-4 backdrop-blur-md transition-all hover:-translate-y-0.5 ${
-                                        isDark
-                                            ? 'border-emerald-500/20 bg-[#081C15]/80 hover:border-emerald-400/45 hover:bg-[#0A2219]'
-                                            : 'border-emerald-200/80 bg-white/90 shadow-sm hover:border-[#50B000]/50 hover:shadow-md hover:shadow-emerald-950/5'
-                                    }`}
-                                >
-                                    <div className="flex min-w-0 items-center gap-3">
-                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-[#50B000] dark:bg-emerald-500/15 dark:text-emerald-300">
-                                            <StatIcon size={18} />
-                                        </span>
-                                        <div className="min-w-0">
-                                            <div className="truncate text-[10px] font-bold uppercase tracking-[0.16em] opacity-70">
-                                                {stat.label}
-                                            </div>
-                                            <div className="mt-0.5 truncate text-sm font-extrabold">
-                                                {stat.value}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <ArrowRight
-                                        size={15}
-                                        className="shrink-0 text-[#50B000] opacity-60 transition-all duration-200 group-hover:translate-x-0.5 group-hover:opacity-100 dark:text-emerald-400"
-                                    />
-                                </a>
-                            );
-                        })}
-                    </div>
+                    {/* Interactive 4-Step Flow Explainer & Scroll-Controlled Stepper Bar */}
+                    <HeroFlowStepper
+                        isDark={isDark}
+                        tiles={heroTiles}
+                        flowCopy={t.hero.flow}
+                        activeStep={activeHeroStep}
+                        scrollFlowEnabled={scrollFlowEnabled}
+                        isAutoPlaying={isHeroAutoPlaying}
+                        isDesktop={isDesktopViewport}
+                        onSelectStep={handleSelectHeroStep}
+                        onMoveStep={handleMoveHeroStep}
+                        onToggleScrollFlow={handleToggleScrollFlow}
+                        onToggleAutoPlay={handleToggleHeroAutoPlay}
+                        onSkipHero={handleSkipHero}
+                    />
 
                     {/* Subtle Scroll Cue Drop */}
-                    <div aria-hidden="true" className="mt-8 hidden sm:flex justify-center">
-                        <a
-                            href="#problem"
-                            className="flex flex-col items-center gap-2 text-[10px] font-bold uppercase tracking-[0.26em] opacity-60 transition-opacity hover:opacity-100"
+                    <div className="mt-5 hidden justify-center sm:flex">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (isDesktopScrollStage && activeHeroStep < HERO_FLOW_STEP_COUNT - 1) {
+                                    handleSelectHeroStep(activeHeroStep + 1);
+                                } else {
+                                    handleSkipHero();
+                                }
+                            }}
+                            className="flex flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.26em] opacity-65 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] rounded-lg px-2 py-1"
                         >
                             <span>{t.hero.scrollLabel}</span>
-                            <span className="relative h-8 w-[2px] overflow-hidden rounded-full bg-emerald-500/20">
+                            <span
+                                aria-hidden="true"
+                                className="relative h-6 w-[2px] overflow-hidden rounded-full bg-emerald-500/20"
+                            >
                                 <span className="sr-scroll-line-inner absolute inset-x-0 top-0 h-full bg-gradient-to-b from-transparent via-[#50B000] to-emerald-400" />
                             </span>
-                        </a>
+                        </button>
                     </div>
+                </div>
                 </div>
             </section>
 
