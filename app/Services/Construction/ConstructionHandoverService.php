@@ -5,6 +5,7 @@ namespace App\Services\Construction;
 use App\Models\Project;
 use App\Models\ProjectHandover;
 use App\Models\ProjectHandoverItem;
+use App\Services\Performance\ReferenceCatalogCache;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -163,6 +164,7 @@ class ConstructionHandoverService
             ])->save();
 
             $handover->project()->update(['current_stage' => 'client_handover_completed']);
+            ReferenceCatalogCache::bumpConstructionDashboardVersion();
 
             $this->activityService->log(
                 module: 'handover',
@@ -202,6 +204,7 @@ class ConstructionHandoverService
                 'current_stage' => 'project_closed',
                 'status' => 'closed',
             ]);
+            ReferenceCatalogCache::bumpConstructionDashboardVersion();
 
             $this->activityService->log(
                 module: 'project_closure',

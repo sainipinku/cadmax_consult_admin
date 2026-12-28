@@ -19,6 +19,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { useDashboardEntranceGsap } from "@/lib/useDashboardEntranceGsap";
+import { classifyProjectBucket, PROJECT_BUCKETS } from "@/lib/projectPortfolio";
 import {
     FaProjectDiagram,
     FaPlayCircle,
@@ -185,6 +186,11 @@ export default function ProjectsIndex({
     });
 
     const [stageFilter, setStageFilter] = useState("all");
+    const [bucketFilter, setBucketFilter] = useState(() => {
+        if (typeof window === "undefined") return "all";
+        const b = new URLSearchParams(window.location.search).get("bucket");
+        return PROJECT_BUCKETS.includes(b) ? b : "all";
+    });
     const [search, setSearch] = useState("");
     const [openDropdownId, setOpenDropdownId] = useState(null);
     const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
@@ -279,21 +285,20 @@ export default function ProjectsIndex({
     const projectList = useMemo(() => projects || [], [projects]);
 
     const counts = useMemo(() => {
-        const out = { total: 0, running: 0, completed: 0, pending: 0 };
+        const out = { total: 0, running: 0, completed: 0, pending: 0, cancelled: 0 };
         const c = {};
         projectStatusFlow.forEach((st) => (c[st.value] = 0));
         for (const p of projectList) {
             out.total += 1;
             if (projectStatusFlow.find((s) => s.value === p.current_stage)) c[p.current_stage] = (c[p.current_stage] || 0) + 1;
-            if (p.current_stage === "completed" || p.current_stage === "closed") out.completed += 1;
-            else if (p.current_stage === "budget_pending" || p.current_stage === "draft") out.pending += 1;
-            else out.running += 1;
+            out[classifyProjectBucket(p)] += 1;
         }
         return { ...out, stages: c };
     }, [projectList]);
 
     const filteredProjects = useMemo(() => {
         let list = projectList;
+        if (bucketFilter !== "all") list = list.filter((p) => classifyProjectBucket(p) === bucketFilter);
         if (stageFilter !== "all") list = list.filter((p) => p.current_stage === stageFilter);
         if (search.trim()) {
             const q = search.trim().toLowerCase();
@@ -306,7 +311,7 @@ export default function ProjectsIndex({
             );
         }
         return list;
-    }, [projectList, stageFilter, search]);
+    }, [projectList, stageFilter, bucketFilter, search]);
 
     const pageRootRef = useRef(null);
     useDashboardEntranceGsap(pageRootRef, [filteredProjects.length, stageFilter]);
@@ -332,6 +337,16 @@ export default function ProjectsIndex({
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {bucketFilter !== "all" && (
+                        <button
+                            type="button"
+                            onClick={() => setBucketFilter("all")}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold capitalize text-emerald-700 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        >
+                            {bucketFilter} projects
+                            <span aria-hidden="true">×</span>
+                        </button>
+                    )}
                     <div className="relative">
                         <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={13} />
                         <input
