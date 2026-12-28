@@ -723,14 +723,15 @@ class ScheduledNotificationEvaluator
                 continue;
             }
 
-            $team = $this->recipients->resolveProjectTeam($project);
-            if ($team->isEmpty()) {
+            $targets = $this->recipients->resolveProjectTeam($project)
+                ->merge($this->recipients->resolveTaskOversightRecipients($project));
+            if ($targets->isEmpty()) {
                 continue;
             }
 
             $created = $this->dispatcher->dispatch(
                 'project_starting_soon',
-                $team,
+                $targets,
                 [
                     'project_id' => $project->id,
                     'project_name' => $project->name,

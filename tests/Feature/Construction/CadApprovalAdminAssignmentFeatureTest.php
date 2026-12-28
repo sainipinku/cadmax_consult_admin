@@ -299,26 +299,20 @@ class CadApprovalAdminAssignmentFeatureTest extends TestCase
             ]);
         $crossAssigneeRes->assertSessionHasErrors('assignee_key');
 
-        // 6. Revoking permission from Admin role hides ability & returns 403 for that Admin
-        $perm = Permission::where('slug', 'drawing_approval.assign_admin')->firstOrFail();
-        DB::table('construction_role_permissions')
-            ->where('role_id', $fixtureA['cAdminRole']->id)
-            ->where('permission_id', $perm->id)
-            ->delete();
-
-        $revokedShow = $this->actingOnlyAs($fixtureA['adminTwo'], 'admin')
+        // 6. Regular company Admin (Member) cannot assign or re-assign CAD approvals (SuperAdmin only)
+        $adminShow = $this->actingOnlyAs($fixtureA['adminTwo'], 'admin')
             ->get(route('admin.construction.projects.show', $fixtureA['project']->id));
-        $revokedShow->assertOk();
-        $revokedShow->assertInertia(fn ($page) => $page
+        $adminShow->assertOk();
+        $adminShow->assertInertia(fn ($page) => $page
             ->where('canAssignApprovalAdmin', false)
         );
 
-        $revokedPost = $this->actingOnlyAs($fixtureA['adminTwo'], 'admin')
+        $adminPost = $this->actingOnlyAs($fixtureA['adminTwo'], 'admin')
             ->post(route('admin.construction.projects.drawing-approvals.assign-admin', $fixtureA['project']->id), [
                 'drafting_job_id' => $fixtureA['draftingJob']->id,
                 'assignee_key' => 'member:' . $fixtureA['adminOne']->id,
             ]);
-        $revokedPost->assertStatus(403);
+        $adminPost->assertStatus(403);
     }
 
     public function test_assigned_admin_sees_pending_action_on_admin_panel_login_and_clears_after_approval(): void
@@ -455,9 +449,17 @@ class CadApprovalAdminAssignmentFeatureTest extends TestCase
         $fixture['draftingJob']->update(['status' => 'submitted']);
         $fixture['project']->update(['current_stage' => 'drawing_approval_pending']);
 
-        // AdminOne (with drawing_approval.assign_admin permission) assigns to company SuperAdmin
-        $res = $this->actingOnlyAs($fixture['adminOne'], 'admin')
+        // AdminOne (regular Member Admin) cannot assign CAD approvals (SuperAdmin only)
+        $adminRes = $this->actingOnlyAs($fixture['adminOne'], 'admin')
             ->post(route('admin.construction.projects.drawing-approvals.assign-admin', $fixture['project']->id), [
+                'drafting_job_id' => $fixture['draftingJob']->id,
+                'assignee_key' => 'superadmin:' . $fixture['superAdmin']->id,
+            ]);
+        $adminRes->assertStatus(403);
+
+        // Project's SuperAdmin assigns the CAD approval to themselves
+        $res = $this->actingOnlyAs($fixture['superAdmin'], 'superadmin')
+            ->post(route('super.construction.projects.drawing-approvals.assign-admin', $fixture['project']->id), [
                 'drafting_job_id' => $fixture['draftingJob']->id,
                 'assignee_key' => 'superadmin:' . $fixture['superAdmin']->id,
             ]);

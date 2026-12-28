@@ -231,7 +231,7 @@ class DashboardController extends Controller
             $attendanceAgg = (clone $attendanceQuery)->selectRaw("
                 SUM(CASE WHEN attendance_date = ? THEN 1 ELSE 0 END) as today_attendance,
                 SUM(CASE WHEN attendance_date = ? AND status = 'approved' THEN 1 ELSE 0 END) as present_today,
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_attendance,
+                SUM(CASE WHEN status IN ('pending', 'submitted') THEN 1 ELSE 0 END) as pending_attendance,
                 SUM(CASE WHEN attendance_date BETWEEN ? AND ? THEN 1 ELSE 0 END) as attendance_this_month
             ", [$today, $today, $monthStartStr, $today])->first();
             $todayAttendance = (int) ($attendanceAgg->today_attendance ?? 0);

@@ -41,14 +41,17 @@ class LocationTelemetryController extends Controller
         ]);
 
         $project = $this->resolveActiveProject($member, $validated['project_id'] ?? null);
-        $supervisors = $this->recipients->resolveSupervisors($project, null, $member);
-        $targets = $supervisors;
-
         $eventKey = $validated['status'] === 'stopped' ? 'tracking_stopped' : 'tracking_started';
-        if ($eventKey === 'tracking_stopped' && $project) {
-            $rules = $this->ruleService->resolveEffective($project->company_id ? (int) $project->company_id : null, $project->id);
-            if (! empty($rules['escalate_critical_to_admin'])) {
-                $targets = $targets->merge($this->recipients->resolveAdmins($project, null, true, $member));
+
+        if ($eventKey === 'tracking_started') {
+            $targets = $this->recipients->resolveTaskOversightRecipients($project, null, $member);
+        } else {
+            $targets = $this->recipients->resolveSupervisors($project, null, $member);
+            if ($project) {
+                $rules = $this->ruleService->resolveEffective($project->company_id ? (int) $project->company_id : null, $project->id);
+                if (! empty($rules['escalate_critical_to_admin'])) {
+                    $targets = $targets->merge($this->recipients->resolveAdmins($project, null, true, $member));
+                }
             }
         }
 

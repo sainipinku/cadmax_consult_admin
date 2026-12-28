@@ -282,3 +282,227 @@ export function mergeProjectExecutionTasks(project) {
 
     return rows;
 }
+
+const isAssignmentActive = (assignment) => {
+    const status = assignment?.status?.value ?? assignment?.status;
+    return status == null || String(status).toLowerCase() === "active";
+};
+
+const extractTaskCodeTokens = (value) => {
+    const matches = String(value || "").toUpperCase().match(/TSK-\d+/g);
+    return matches ? Array.from(new Set(matches)) : [];
+};
+
+const jobExplicitlyBelongsToOtherTask = (job, taskIdsSet, taskCodeUpper) => {
+    const sub = job?.survey_submission || job?.surveySubmission;
+    if (sub) {
+        const subTaskIds = [sub.task_id, sub.execution_task_id].filter(Boolean).map(Number);
+        if (subTaskIds.length > 0 && !subTaskIds.some((id) => taskIdsSet.has(id))) {
+            return true;
+        }
+    }
+
+    if (taskCodeUpper && !isFallbackTagCode(taskCodeUpper)) {
+        const revisions = Array.isArray(job?.drawing_revisions)
+            ? job.drawing_revisions
+            : (Array.isArray(job?.drawingRevisions) ? job.drawingRevisions : []);
+        const revCodes = revisions.flatMap((r) => extractTaskCodeTokens(r?.drawing_no));
+        if (revCodes.length > 0 && !revCodes.includes(taskCodeUpper)) {
+            return true;
+        }
+    }
+
+    return false;
+};
+
+const hasPendingApprovalForJob = (job, projectApprovals = []) => {
+    if (!job) return false;
+    const revisions = Array.isArray(job.drawing_revisions)
+        ? job.drawing_revisions
+        : (Array.isArray(job.drawingRevisions) ? job.drawingRevisions : []);
+    const revIds = new Set(revisions.map((r) => Number(r?.id)).filter(Boolean));
+    const approvals = [
+        ...revisions.flatMap((r) => r?.approvals || []),
+        ...projectApprovals.filter((a) => revIds.has(Number(a?.drawing_revision_id))),
+    ];
+    return approvals.some((a) => String(a?.decision || "").toLowerCase() === "pending");
+};
+
+/**
+ * Accurately match a task to its corresponding drafting job without cross-matching
+ * unrelated jobs that happen to share the same Draft Person.
+ */
+export function matchDraftingJobForTask(task, project, taskVisits = null) {
+    const jobs = Array.isArray(project?.drafting_jobs)
+        ? project.drafting_jobs
+        : (Array.isArray(project?.draftingJobs) ? project.draftingJobs : []);
+    if (!task || !jobs.length) return null;
+
+    const projectApprovals = Array.isArray(project?.drawing_approvals)
+        ? project.drawing_approvals
+        : (Array.isArray(project?.drawingApprovals) ? project.drawingApprovals : []);
+    const sortedJobsDesc = [...jobs].sort((a, b) => Number(b?.id || 0) - Number(a?.id || 0));
+
+    // Priority 1: Direct drafting_job_id
+    if (task.drafting_job_id) {
+        const byId = sortedJobsDesc.find((j) => Number(j.id) === Number(task.drafting_job_id));
+        if (byId) return byId;
+    }
+
+    const visits = Array.isArray(taskVisits)
+        ? taskVisits
+        : (Array.isArray(task.survey_visits) ? task.survey_visits : (Array.isArray(task.surveyVisits) ? task.surveyVisits : []));
+    const visitIds = new Set(visits.map((v) => v?.id).filter(Boolean).map(Number));
+    const subIds = new Set(
+        [
+            task.survey_submission_id,
+            ...visits.map((v) => v?.submission?.id || v?.survey_submission_id),
+        ]
+            .filter(Boolean)
+            .map(Number)
+    );
+    const taskIds = new Set(
+        [task.id, task.unified_task_id, task.legacy_task_id].filter(Boolean).map(Number)
+    );
+
+    // Priority 2: Survey submission / visit / task linkage
+    const bySub = sortedJobsDesc.find((job) => {
+        const sub = job.survey_submission || job.surveySubmission;
+        const jobSubId = Number(job.survey_submission_id || sub?.id || 0);
+        if (jobSubId && subIds.has(jobSubId)) return true;
+        if (sub) {
+            if (sub.task_id && taskIds.has(Number(sub.task_id))) return true;
+            if (sub.execution_task_id && taskIds.has(Number(sub.execution_task_id))) return true;
+            if (sub.survey_visit_id && visitIds.has(Number(sub.survey_visit_id))) return true;
+        }
+        return false;
+    });
+    if (bySub) return bySub;
+
+    // Priority 3: Drawing number / task_code match (before draftsman member fallback)
+    const rawCode = String(task.task_code || "").trim();
+    const codeLower = rawCode.toLowerCase();
+    const codeUpper = rawCode.toUpperCase();
+    if (codeLower && !isFallbackTagCode(codeLower)) {
+        const byDrawingNo = sortedJobsDesc.find((j) => {
+            const revs = Array.isArray(j.drawing_revisions)
+                ? j.drawing_revisions
+                : (Array.isArray(j.drawingRevisions) ? j.drawingRevisions : []);
+            return revs.some((r) => String(r?.drawing_no || "").toLowerCase().includes(codeLower));
+        });
+        if (byDrawingNo) return byDrawingNo;
+    }
+
+    // Priority 4: Unclaimed draftsman member fallback (only when task is in drafting/approval or assigned to draft_person)
+    const isDraftTask =
+        task.status === "drafting_in_progress" ||
+        task.status === "drawing_approval_pending" ||
+        (Array.isArray(task.assignees) && task.assignees.some((a) => isAssignmentActive(a) && a.assignment_role === "draft_person")) ||
+        (Array.isArray(task.assignments) && task.assignments.some((a) => isAssignmentActive(a) && a.assignment_role === "draft_person"));
+
+    if (!isDraftTask) {
+        return null;
+    }
+
+    const assigneeIds = new Set(
+        [
+            task.assigned_to_member_id,
+            task.assigned_member_id,
+            task.supervisor_member_id,
+            task.supervisor?.id,
+            task.member_id,
+            ...((Array.isArray(task.assignees) ? task.assignees : [])
+                .filter(isAssignmentActive)
+                .map((a) => a?.member_id || a?.member?.id)),
+            ...((Array.isArray(task.assignments) ? task.assignments : [])
+                .filter(isAssignmentActive)
+                .map((a) => a?.assigned_to || a?.assignee_id || a?.member_id || a?.assignee?.id)),
+        ]
+            .filter(Boolean)
+            .map(Number)
+    );
+
+    if (assigneeIds.size > 0) {
+        const unclaimedMatches = sortedJobsDesc.filter(
+            (j) =>
+                assigneeIds.has(Number(j.assigned_to_member_id)) &&
+                !jobExplicitlyBelongsToOtherTask(j, taskIds, codeUpper)
+        );
+        if (unclaimedMatches.length > 0) {
+            return unclaimedMatches.find((j) => hasPendingApprovalForJob(j, projectApprovals)) || unclaimedMatches[0];
+        }
+    }
+
+    const singleUnclaimed = sortedJobsDesc.length === 1 && !jobExplicitlyBelongsToOtherTask(sortedJobsDesc[0], taskIds, codeUpper)
+        ? sortedJobsDesc[0]
+        : null;
+    return singleUnclaimed;
+}
+
+/**
+ * Resolve a task's matched drafting job, latest revision, pending CAD approval,
+ * and whether that pending approval is assigned to the current authenticated actor.
+ */
+export function isTaskAssignedPendingCadApproval(
+    task,
+    project,
+    pendingCadApprovals = [],
+    auth = null,
+    taskVisits = null
+) {
+    const matchedJob = matchDraftingJobForTask(task, project, taskVisits);
+    if (!matchedJob) {
+        return {
+            matchedJob: null,
+            latestRevision: null,
+            pendingApproval: null,
+            isAssignedToCurrentUser: false,
+        };
+    }
+
+    const rawRevisions = Array.isArray(matchedJob.drawing_revisions)
+        ? matchedJob.drawing_revisions
+        : (Array.isArray(matchedJob.drawingRevisions) ? matchedJob.drawingRevisions : []);
+    const revisions = [...rawRevisions].sort(
+        (a, b) => (Number(b?.revision_no || 0) - Number(a?.revision_no || 0)) || (Number(b?.id || 0) - Number(a?.id || 0))
+    );
+    const latestRevision = revisions[0] || null;
+    const isDrawingApproved =
+        String(latestRevision?.status || "").toLowerCase() === "approved" ||
+        String(matchedJob?.status || "").toLowerCase() === "approved";
+
+    const drawingApprovals = Array.isArray(project?.drawing_approvals)
+        ? project.drawing_approvals
+        : (Array.isArray(project?.drawingApprovals) ? project.drawingApprovals : []);
+    const revIds = new Set(revisions.map((r) => Number(r?.id)).filter(Boolean));
+    const allJobApprovals = [
+        ...revisions.flatMap((r) => r?.approvals || []),
+        ...drawingApprovals.filter((a) => revIds.has(Number(a?.drawing_revision_id))),
+    ];
+    const pendingApproval = allJobApprovals.find((a) => String(a?.decision || "").toLowerCase() === "pending")
+        || (allJobApprovals.length ? allJobApprovals[0] : null);
+
+    const pendingList = Array.isArray(pendingCadApprovals) ? pendingCadApprovals : [];
+    const user = auth?.user;
+    const guard = String(auth?.guard || "").toLowerCase();
+
+    const isAssignedToCurrentUser = Boolean(
+        !isDrawingApproved &&
+        pendingApproval &&
+        String(pendingApproval.decision || "").toLowerCase() === "pending" &&
+        (
+            pendingList.some((p) => Number(p?.approval_id) === Number(pendingApproval.id)) ||
+            (pendingApproval.assigned_to_id && user && (
+                (guard === "superadmin" && String(pendingApproval.assigned_to_type || "").includes("SuperAdmin") && Number(pendingApproval.assigned_to_id) === Number(user.id)) ||
+                (guard !== "superadmin" && String(pendingApproval.assigned_to_type || "").includes("Member") && Number(pendingApproval.assigned_to_id) === Number(user.id))
+            ))
+        )
+    );
+
+    return {
+        matchedJob,
+        latestRevision,
+        pendingApproval,
+        isAssignedToCurrentUser,
+    };
+}

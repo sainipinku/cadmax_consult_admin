@@ -269,11 +269,7 @@ class CompanyRoleProvisioningService
         }
 
         if ($hasPermissions) {
-            $globalPermCount = DB::table('construction_role_permissions')
-                ->where('role_id', $globalRole->id)
-                ->count();
-
-            if ($globalCreated || $globalPermCount === 0 || $overwritePermissions) {
+            if ($globalCreated || $overwritePermissions) {
                 $globalTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds(null, $permIdBySlug);
                 $this->attachRolePermissions($globalRole->id, $globalTargetIds, true);
                 $dirty = true;
@@ -320,11 +316,7 @@ class CompanyRoleProvisioningService
             }
 
             if ($hasPermissions) {
-                $companyPermCount = DB::table('construction_role_permissions')
-                    ->where('role_id', $companyRole->id)
-                    ->count();
-
-                if ($companyCreated || $companyPermCount === 0 || $overwritePermissions) {
+                if ($companyCreated || $overwritePermissions) {
                     $companyTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds($targetCompanyId, $permIdBySlug);
                     $this->attachRolePermissions($companyRole->id, $companyTargetIds, true);
                     $dirty = true;

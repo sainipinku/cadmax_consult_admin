@@ -53,7 +53,13 @@ class EnsureConstructionPermission
         $permissions = !empty($flatPermissions) ? $flatPermissions : $permissions;
 
         if ($this->authorizationService->isProjectOwnerOrSuperAdminEmulating($actor)) {
-            if ($request->isMethodSafe() && !in_array('project.create', $permissions, true)) {
+            $routeName = $request->route()?->getName();
+            if ($request->isMethodSafe() && in_array($routeName, [
+                'admin.construction.dashboard',
+                'member.construction.dashboard',
+                'admin.dashboard',
+                'member.dashboard',
+            ], true)) {
                 return $next($request);
             }
         }

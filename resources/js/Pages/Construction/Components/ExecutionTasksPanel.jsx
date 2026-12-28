@@ -833,7 +833,7 @@ function MemberTaskCard({
     const checklistDrawerRef = useRef(null);
     const detailsModalListRef = useRef(null);
     const draftWorkspaceRef = useRef(null);
-    const [showDraftUploadSection, setShowDraftUploadSection] = useState(false);
+    const [showDraftUploadSection, setShowDraftUploadSection] = useState(null);
     const [showClarificationBox, setShowClarificationBox] = useState(false);
     const [clarificationRemarks, setClarificationRemarks] = useState("");
     const [submittingClarification, setSubmittingClarification] = useState(false);
@@ -1364,7 +1364,9 @@ function MemberTaskCard({
     );
     const shouldShowDraftUploadForm = Boolean(
         canUploadCadDrawing &&
-            (showDraftUploadSection || (isCurrentUserDraftPerson && (drawingRevisions.length === 0 || isDrawingRevisionRequested)))
+            (showDraftUploadSection === null
+                ? isCurrentUserDraftPerson && (drawingRevisions.length === 0 || isDrawingRevisionRequested)
+                : showDraftUploadSection)
     );
     const showGenericTaskProgressActions = Boolean(canCompleteTask && !isCurrentUserDraftPerson);
 
@@ -1518,7 +1520,7 @@ function MemberTaskCard({
         if (!showDetailsModal) {
             setActiveVisitTab(0);
             setShowModalChecklists(null);
-            setShowDraftUploadSection(false);
+            setShowDraftUploadSection(null);
             setShowClarificationBox(false);
             return undefined;
         }
@@ -2424,13 +2426,13 @@ function MemberTaskCard({
                                             {canUploadCadDrawing && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => setShowDraftUploadSection((prev) => !prev)}
+                                                    onClick={() => setShowDraftUploadSection(!shouldShowDraftUploadForm)}
                                                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-2xs hover:bg-emerald-50 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-300"
                                                 >
                                                     <span>{shouldShowDraftUploadForm ? "Hide CAD Form" : "+ Upload CAD Drawing"}</span>
                                                 </button>
                                             )}
-                                            {canAssignApprovalAdmin && taskDraftingJob && companyApprovalAdmins.length > 0 && !isDrawingApproved && (
+                                            {String(auth?.guard || "").toLowerCase() === "superadmin" && canAssignApprovalAdmin && taskDraftingJob && companyApprovalAdmins.length > 0 && !isDrawingApproved && (
                                                 <AssignApprovalAdminButton
                                                     projectId={project.id}
                                                     draftingJob={taskDraftingJob}
@@ -2644,7 +2646,7 @@ function MemberTaskCard({
                                             </div>
 
                                             <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                                                {showDraftUploadSection && drawingRevisions.length > 0 && !isDrawingRevisionRequested && (
+                                                {shouldShowDraftUploadForm && drawingRevisions.length > 0 && !isDrawingRevisionRequested && (
                                                     <button
                                                         type="button"
                                                         onClick={() => setShowDraftUploadSection(false)}
@@ -2724,47 +2726,142 @@ function MemberTaskCard({
                                                     docViewRoute
                                                 );
                                                 const pdfIsImage = isImageDocument(pdfDoc, pdfHref);
+                                                const rawDrawingType = String(rev.drawing_type || "").trim();
+                                                const formattedDrawingType = rawDrawingType
+                                                    ? (rawDrawingType.includes(" ")
+                                                        ? rawDrawingType
+                                                        : rawDrawingType
+                                                              .replace(/[_-]+/g, " ")
+                                                              .replace(/\b\w/g, (c) => c.toUpperCase()))
+                                                    : "CAD Layout";
+                                                const khasraNumber =
+                                                    rev.khasra_number ||
+                                                    taskDraftingJob?.khasra_number ||
+                                                    project?.khasra_number ||
+                                                    task?.khasra_number ||
+                                                    "";
+                                                const siteArea =
+                                                    rev.site_area ||
+                                                    taskDraftingJob?.site_area ||
+                                                    project?.site_area ||
+                                                    task?.site_area ||
+                                                    "";
+                                                const scopeOfWork =
+                                                    rev.scope_of_work ||
+                                                    taskDraftingJob?.scope_of_work ||
+                                                    project?.scope_of_work ||
+                                                    task?.scope_of_work ||
+                                                    "";
+                                                const notesParts = [rev.changes_made, rev.notes]
+                                                    .map((v) => String(v || "").trim())
+                                                    .filter(Boolean);
+                                                const notesText = [...new Set(notesParts)].join(" — ");
+                                                const hasFiles = Boolean(dwgHref || dwgDownloadHref || pdfHref);
 
                                                 return (
                                                     <div
                                                         key={rev.id}
-                                                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-100 bg-white p-3 shadow-2xs dark:border-emerald-900/50 dark:bg-slate-900"
+                                                        className="rounded-xl border border-emerald-200/80 bg-white p-3.5 shadow-2xs dark:border-emerald-900/50 dark:bg-slate-900"
                                                     >
-                                                        <div className="min-w-0">
-                                                            <div className="flex items-center gap-2">
+                                                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-800">
+                                                            <div className="flex min-w-0 flex-wrap items-center gap-2">
                                                                 <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                                                     Rev #{rev.revision_no || 1}
                                                                 </span>
-                                                                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                                                                    {rev.drawing_no || rev.drawing_type || "CAD Layout"}
+                                                                <span className="text-xs text-slate-600 dark:text-slate-300">
+                                                                    <span className="font-medium text-slate-500 dark:text-slate-400">Drawing No.:</span>{" "}
+                                                                    <strong className="font-bold text-slate-900 dark:text-white">
+                                                                        {rev.drawing_no || "—"}
+                                                                    </strong>
                                                                 </span>
                                                                 <StatusBadge value={rev.status || "submitted"} />
                                                             </div>
-                                                            {(rev.changes_made || rev.notes) && (
-                                                                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Notes: {rev.changes_made || rev.notes}</p>
-                                                            )}
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                {dwgDownloadHref && (
+                                                                    <a
+                                                                        href={dwgDownloadHref}
+                                                                        target="_blank"
+                                                                        rel="noreferrer noopener"
+                                                                        download={dwgDoc?.original_name || true}
+                                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                                                    >
+                                                                        📥 Download CAD File
+                                                                    </a>
+                                                                )}
+                                                                {pdfHref && (
+                                                                    <a
+                                                                        href={pdfHref}
+                                                                        target="_blank"
+                                                                        rel="noreferrer noopener"
+                                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                                                    >
+                                                                        {pdfIsImage ? "🖼️ View Sheet Image" : "📄 View PDF Sheet"}
+                                                                    </a>
+                                                                )}
+                                                                {!hasFiles && (
+                                                                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                                        No files attached
+                                                                    </span>
+                                                                )}
+                                                            </div>
                                                         </div>
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                            {dwgDownloadHref && (
-                                                                <a
-                                                                    href={dwgDownloadHref}
-                                                                    target="_blank"
-                                                                    rel="noreferrer noopener"
-                                                                    download={dwgDoc?.original_name || true}
-                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                                                >
-                                                                    📥 Download CAD File
-                                                                </a>
-                                                            )}
-                                                            {pdfHref && (
-                                                                <a
-                                                                    href={pdfHref}
-                                                                    target="_blank"
-                                                                    rel="noreferrer noopener"
-                                                                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                                                >
-                                                                    {pdfIsImage ? "🖼️ View Sheet Image" : "📄 View PDF Sheet"}
-                                                                </a>
+
+                                                        <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                                            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+                                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                                                    Drawing Type
+                                                                </p>
+                                                                <p className="mt-0.5 break-words text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                                                    {formattedDrawingType}
+                                                                </p>
+                                                            </div>
+                                                            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+                                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                                                    Khasra Number
+                                                                </p>
+                                                                <p className="mt-0.5 break-words text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                                                    {khasraNumber || "—"}
+                                                                </p>
+                                                            </div>
+                                                            <div className="rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+                                                                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+                                                                    Site Area
+                                                                </p>
+                                                                <p className="mt-0.5 break-words text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                                                    {siteArea || "—"}
+                                                                </p>
+                                                            </div>
+                                                        </div>
+
+                                                        {(scopeOfWork || notesText) && (
+                                                            <div className="mt-2 space-y-1.5">
+                                                                {scopeOfWork && (
+                                                                    <div className="rounded-lg border border-slate-100 bg-slate-50/50 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-200">
+                                                                        <span className="font-semibold text-slate-500 dark:text-slate-400">Scope of Work:</span>{" "}
+                                                                        <span className="break-words">{scopeOfWork}</span>
+                                                                    </div>
+                                                                )}
+                                                                {notesText && (
+                                                                    <div className="rounded-lg border border-slate-100 bg-slate-50/50 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-200">
+                                                                        <span className="font-semibold text-slate-500 dark:text-slate-400">Drafting Notes:</span>{" "}
+                                                                        <span className="break-words">{notesText}</span>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                                                            <span>
+                                                                <span className="font-medium text-slate-400 dark:text-slate-500">Uploaded:</span>{" "}
+                                                                {rev.uploaded_at ? formatDate(rev.uploaded_at) : "Recently"}
+                                                            </span>
+                                                            {rev.uploaded_by?.name && (
+                                                                <span>
+                                                                    <span className="font-medium text-slate-400 dark:text-slate-500">Uploaded By:</span>{" "}
+                                                                    <strong className="font-semibold text-slate-700 dark:text-slate-200">
+                                                                        {rev.uploaded_by.name}
+                                                                    </strong>
+                                                                </span>
                                                             )}
                                                         </div>
                                                     </div>
@@ -2828,7 +2925,7 @@ function MemberTaskCard({
                                             </span>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {!isDrawingApproved && (taskVisits.length > 0 || isSurveyorTask) && (
+                                            {!isDrawingApproved && !shouldShowDraftUploadForm && !showClarificationBox && (taskVisits.length > 0 || isSurveyorTask) && (
                                                 <button
                                                     type="button"
                                                     onClick={() => {
@@ -2844,16 +2941,7 @@ function MemberTaskCard({
                                                 <span className="rounded-xl bg-emerald-100 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                                                     ✓ CAD Drawing Approved
                                                 </span>
-                                            ) : shouldShowDraftUploadForm ? (
-                                                <button
-                                                    type="submit"
-                                                    form={`cad-upload-form-${task.id}`}
-                                                    disabled={draftUploadForm.processing}
-                                                    className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:opacity-60"
-                                                >
-                                                    {draftUploadForm.processing ? "Uploading Drawing..." : "Upload & Submit CAD Drawing ➔"}
-                                                </button>
-                                            ) : (
+                                            ) : !shouldShowDraftUploadForm && canUploadCadDrawing ? (
                                                 <button
                                                     type="button"
                                                     onClick={() => {
@@ -2864,7 +2952,7 @@ function MemberTaskCard({
                                                 >
                                                     Upload & Submit CAD Drawing ➔
                                                 </button>
-                                            )}
+                                            ) : null}
                                         </div>
                                     </>
                                 ) : (

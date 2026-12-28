@@ -65,7 +65,7 @@ class ExecutionController extends Controller
                 'tasks' => $executionTasks->count(),
                 'activeTasks' => $executionTasks->whereIn('status', ['planned', 'in_progress', 'blocked'])->count(),
                 'pendingReports' => $dailyProgressReports->where('status', 'submitted')->count(),
-                'pendingAttendance' => $attendanceRecords->where('status', 'pending')->count(),
+                'pendingAttendance' => $attendanceRecords->whereIn('status', ['pending', 'submitted'])->count(),
             ],
             'projects' => Project::with(['company', 'client'])
                 ->whereIn('id', $projectIds)

@@ -3,10 +3,16 @@
 namespace App\Http\Controllers\Member;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttendanceRecord;
 use App\Models\CheckInOut;
+use App\Models\Company;
+use App\Models\Member;
+use App\Models\SuperAdmin;
+use App\Services\Construction\ConstructionExecutionService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 
 class CheckInOutController extends Controller
 {
@@ -36,14 +42,19 @@ class CheckInOutController extends Controller
             return redirect()->back()->with('error', 'You are already checked in.');
         }
 
+        $checkInTime = Carbon::now();
         CheckInOut::create([
             'member_id' => $member->id,
             'date' => $today,
-            'check_in' => Carbon::now(),
+            'check_in' => $checkInTime,
             'check_in_ip' => $request->ip(),
             'check_in_notes' => $request->notes,
             'role' => $role,
         ]);
+
+        if ($member instanceof Member) {
+            $this->syncToConstructionAttendance($member, $today, $checkInTime, null, $request->notes);
+        }
 
         return redirect()->back()->with('success', ucfirst($role).' checked in successfully.');
     }
@@ -86,7 +97,82 @@ class CheckInOutController extends Controller
             'role' => $role,
         ]);
 
+        if ($member instanceof Member) {
+            $this->syncToConstructionAttendance($member, $today, null, $checkOutTime, $request->notes);
+        }
+
         return redirect()->back()->with('success', ucfirst($role).' checked out successfully.');
+    }
+
+    protected function syncToConstructionAttendance(
+        Member $member,
+        string $today,
+        ?Carbon $checkInTime,
+        ?Carbon $checkOutTime,
+        ?string $notes
+    ): void {
+        try {
+            if (!Schema::hasTable('construction_attendance_records') || !Schema::hasTable('construction_projects')) {
+                return;
+            }
+
+            if ($checkInTime !== null) {
+                $existing = AttendanceRecord::where('member_id', $member->id)
+                    ->whereDate('attendance_date', $today)
+                    ->first();
+
+                if ($existing) {
+                    return;
+                }
+
+                $resolution = app(ConstructionExecutionService::class)->resolveCheckInProjectForMember($member);
+                $project = $resolution['project'] ?? null;
+                if (!$project) {
+                    return;
+                }
+
+                $memberCompanyIds = [];
+                if (!empty($member->company_id)) {
+                    $memberCompanyIds[] = (int) $member->company_id;
+                }
+                if ($member->created_by) {
+                    $creatorCompanyId = SuperAdmin::where('id', $member->created_by)->value('company_id');
+                    if ($creatorCompanyId) {
+                        $memberCompanyIds[] = (int) $creatorCompanyId;
+                    }
+                }
+                if (!empty($member->company_name)) {
+                    $matchedIds = Company::where('name', $member->company_name)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                    $memberCompanyIds = array_merge($memberCompanyIds, $matchedIds);
+                }
+                $memberCompanyIds = array_values(array_unique(array_filter($memberCompanyIds)));
+
+                if ($memberCompanyIds !== [] && !in_array((int) $project->company_id, $memberCompanyIds, true)) {
+                    return;
+                }
+
+                AttendanceRecord::create([
+                    'project_id' => $project->id,
+                    'member_id' => $member->id,
+                    'attendance_date' => $today,
+                    'check_in_at' => $checkInTime,
+                    'attendance_type' => 'present',
+                    'notes' => $notes,
+                    'status' => 'pending',
+                ]);
+            }
+
+            if ($checkOutTime !== null) {
+                AttendanceRecord::where('member_id', $member->id)
+                    ->whereDate('attendance_date', $today)
+                    ->whereNull('check_out_at')
+                    ->update([
+                        'check_out_at' => $checkOutTime,
+                    ]);
+            }
+        } catch (\Throwable $e) {
+            // Keep web check-in/out resilient even if construction sync is unavailable
+        }
     }
 
     public function getCheckInStatus(Request $request)

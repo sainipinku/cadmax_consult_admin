@@ -86,8 +86,9 @@ class LifecycleAndSystemNotificationCoordinator
             return;
         }
 
-        if ($team->isNotEmpty()) {
-            $this->dispatcher->dispatch('project_status_changed', $team, [
+        $targets = $team->merge($this->recipients->resolveTaskOversightRecipients($project, null, $actor));
+        if ($targets->isNotEmpty()) {
+            $this->dispatcher->dispatch('project_status_changed', $targets, [
                 'project_id' => $project->id,
                 'project_name' => $project->name,
                 'company_id' => $project->company_id,

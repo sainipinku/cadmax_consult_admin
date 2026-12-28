@@ -105,8 +105,9 @@ class GpsEvaluationService
             $admins = ! empty($rules['escalate_critical_to_admin'])
                 ? $this->recipients->resolveAdmins($project, null, true, $member)
                 : collect();
+            $oversightTargets = $this->recipients->resolveTaskOversightRecipients($project, null, $member);
 
-            if ($supervisors->isEmpty() && $admins->isEmpty()) {
+            if ($supervisors->isEmpty() && $admins->isEmpty() && $oversightTargets->isEmpty()) {
                 continue;
             }
 
@@ -137,7 +138,7 @@ class GpsEvaluationService
                 if ($wasOutside || ! $this->hasActiveCooldown($insideKey)) {
                     $this->dispatcher->dispatch(
                         'reached_assigned_site',
-                        $supervisorOrAdminTargets,
+                        $oversightTargets,
                         $context,
                         $member,
                         [
@@ -151,7 +152,7 @@ class GpsEvaluationService
                 $wasInside = $this->dispatcher->resolveCooldown($insideKey) > 0;
                 $this->dispatcher->dispatch(
                     'outside_assigned_location',
-                    $criticalTargets,
+                    $oversightTargets,
                     $context,
                     $member,
                     [

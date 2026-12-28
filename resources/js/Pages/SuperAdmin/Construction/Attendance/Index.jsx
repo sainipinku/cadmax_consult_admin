@@ -28,6 +28,8 @@ export default function Index({
     kpis = {},
     attendanceRecords = [],
     variant = "super",
+    canReview = true,
+    canExport = true,
 }) {
     const [selectedRecord, setSelectedRecord] = useState(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -36,6 +38,13 @@ export default function Index({
     const [dateFilter, setDateFilter] = useState(filters.date || "all");
     const [activeProjectId, setActiveProjectId] = useState(selectedProjectId || "");
     const [activeCompanyId, setActiveCompanyId] = useState(filters.company_id || "");
+
+    const routePrefix =
+        variant === "member"
+            ? "member.construction.attendance"
+            : variant === "admin"
+                ? "admin.construction.attendance"
+                : "super.construction.attendance";
 
     const handleFilterChange = (updates = {}) => {
         const query = {
@@ -55,12 +64,7 @@ export default function Index({
             }
         });
 
-        const routeName =
-            variant === "admin"
-                ? "admin.construction.attendance.index"
-                : "super.construction.attendance.index";
-
-        router.get(route(routeName), query, {
+        router.get(route(`${routePrefix}.index`), query, {
             preserveState: true,
             preserveScroll: true,
         });
@@ -95,16 +99,13 @@ export default function Index({
     };
 
     const handleExport = () => {
-        const exportRoute =
-            variant === "admin"
-                ? route("admin.construction.attendance.export", {
-                      project_id: activeProjectId,
-                      date: dateFilter,
-                  })
-                : route("super.construction.attendance.export", {
-                      project_id: activeProjectId,
-                      date: dateFilter,
-                  });
+        const exportRoute = route(`${routePrefix}.export`, {
+            project_id: activeProjectId,
+            date: dateFilter,
+            status: statusFilter,
+            search,
+            company_id: activeCompanyId,
+        });
 
         window.open(exportRoute, "_blank");
     };
@@ -138,13 +139,15 @@ export default function Index({
                     </div>
 
                     <div className="flex items-center gap-2.5">
-                        <button
-                            onClick={handleExport}
-                            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300/80 shadow-xs transition dark:bg-[#1e293b] dark:hover:bg-[#28374f] dark:text-slate-200 dark:border-slate-700/80"
-                        >
-                            <FaFileDownload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            Export CSV
-                        </button>
+                        {canExport && (
+                            <button
+                                onClick={handleExport}
+                                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300/80 shadow-xs transition dark:bg-[#1e293b] dark:hover:bg-[#28374f] dark:text-slate-200 dark:border-slate-700/80"
+                            >
+                                <FaFileDownload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                Export CSV
+                            </button>
+                        )}
                         <button
                             onClick={() => handleFilterChange()}
                             className="p-2 text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-50 border border-slate-300/80 rounded-xl shadow-xs transition dark:bg-[#1e293b] dark:hover:bg-[#28374f] dark:border-slate-700/80 dark:text-slate-300 dark:hover:text-white"
@@ -450,7 +453,7 @@ export default function Index({
                 onClose={() => setIsModalOpen(false)}
                 record={selectedRecord}
                 variant={variant}
-                canReview={true}
+                canReview={canReview && !selectedRecord?.is_readonly}
             />
         </ConstructionShell>
     );

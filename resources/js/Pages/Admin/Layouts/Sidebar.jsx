@@ -45,7 +45,7 @@ const navigation = [
             },
             {
                 label: "Activity & Audit Logs",
-                permissions: ["audit_log.view", "dashboard.view"],
+                permissions: ["audit_log.view", "audit_log.manage", "activity_log.view"],
                 getHref: () => safeRoute("admin.audit_logs.index", "#"),
                 active: ["admin.audit_logs.*"],
                 icon: FaHistory,
@@ -64,7 +64,6 @@ const navigation = [
             {
                 label: "Admin & Super Admins",
                 permissions: ["super_admin.manage", "super_admin.view"],
-                adminOnly: true,
                 getHref: () => safeRoute("super.super_admins.index"),
                 active: ["super.super_admins.*"],
                 icon: FaUsers,
@@ -128,7 +127,7 @@ const navigation = [
             },
             {
                 label: "Vehicle Tracking",
-                permissions: ["vehicle_tracking.manage", "vehicle.manage", "vehicle_assignment.manage", "vehicle_tracking.view"],
+                permissions: ["vehicle_tracking.manage", "vehicle_tracking.view", "vehicle_assignment.manage"],
                 getHref: () => safeRoute("admin.construction.vehicles.index", safeRoute("super.construction.vehicles.index")),
                 active: ["admin.construction.vehicles.*", "super.construction.vehicles.*"],
                 icon: FaRoute,
@@ -142,14 +141,14 @@ const navigation = [
             },
             {
                 label: "Equipment Categories",
-                permissions: ["equipment_category.manage", "equipment.manage", "equipment_category.view"],
+                permissions: ["equipment_category.manage", "equipment_category.view"],
                 getHref: () => safeRoute("super.equipment.categories.list"),
                 active: ["super.equipment.categories.*"],
                 icon: FaLayerGroup,
             },
             {
                 label: "Equipment Management",
-                permissions: ["equipment.manage", "equipment_usage.manage", "equipment_allocation.manage", "equipment.view"],
+                permissions: ["equipment.manage", "equipment.view"],
                 getHref: () => safeRoute("super.equipment.list"),
                 active: ["super.equipment.*"],
                 exclude: ["super.equipment.categories.*"],
@@ -160,10 +159,8 @@ const navigation = [
                 permissions: [
                     "equipment_tracking.manage",
                     "equipment_tracking.view",
-                    "equipment.manage",
                     "equipment_allocation.manage",
                     "equipment_usage.manage",
-                    "equipment.view",
                 ],
                 getHref: () => safeRoute("admin.construction.equipment.index", safeRoute("super.construction.equipment.index")),
                 active: ["admin.construction.equipment.*", "super.construction.equipment.*"],
@@ -226,7 +223,7 @@ export default function Sidebar({ isOpen, onClose }) {
     } = resolvePermissionState(props);
     const currentProject = props?.current_project;
 
-    const activeRole = props?.active_role;
+    const activeRole = props?.active_role || auth?.active_role;
     const roleDisplayName = 
         activeRole?.name ||
         (Array.isArray(user?.assigned_roles) && user.assigned_roles[0] ? user.assigned_roles[0].replace(/_/g, ' ') : null);

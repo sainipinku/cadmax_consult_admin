@@ -674,16 +674,17 @@ html.lenis body {
     display: inline-flex;
     flex-direction: column;
     overflow: hidden;
-    height: 1.35em;
-    line-height: 1.35em;
+    height: 1.55em;
+    line-height: 1.55em;
 }
 
 .sr-roll-wrap > span {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
-    height: 1.35em;
+    height: 1.55em;
     flex-shrink: 0;
+    white-space: nowrap;
     transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -764,6 +765,133 @@ html.lenis body {
     opacity: 0.28;
 }
 
+/* Subtle coordinate grid backdrop for the public hero section */
+.hero-survey-grid {
+    background-image:
+        linear-gradient(to right, rgba(80, 176, 0, 0.1) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(80, 176, 0, 0.1) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 42%, black 30%, transparent 100%);
+    mask-image: radial-gradient(ellipse 75% 70% at 50% 42%, black 30%, transparent 100%);
+}
+
+.dark .hero-survey-grid {
+    background-image:
+        linear-gradient(to right, rgba(16, 185, 129, 0.11) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(16, 185, 129, 0.11) 1px, transparent 1px);
+}
+
+@keyframes heroRadarPulse {
+    0% {
+        transform: scale(0.9);
+        opacity: 0.72;
+    }
+    70% {
+        transform: scale(2.15);
+        opacity: 0;
+    }
+    100% {
+        transform: scale(2.15);
+        opacity: 0;
+    }
+}
+
+.hero-radar-pulse {
+    animation: heroRadarPulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes problemBeamFlow {
+    0% {
+        background-position: 0% 50%;
+    }
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
+.problem-flow-beam {
+    background: linear-gradient(
+        90deg,
+        rgba(245, 158, 11, 0.25) 0%,
+        rgba(245, 158, 11, 0.65) 28%,
+        rgba(80, 176, 0, 0.9) 55%,
+        rgba(16, 185, 129, 0.85) 78%,
+        rgba(245, 158, 11, 0.25) 100%
+    );
+    background-size: 200% 100%;
+    animation: problemBeamFlow 2.6s linear infinite;
+}
+
+@keyframes problemChipDrift {
+    0%,
+    100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-3px);
+    }
+}
+
+.problem-chip-drift {
+    animation: problemChipDrift 3.6s ease-in-out infinite;
+}
+
+@keyframes featureRouteDash {
+    to {
+        stroke-dashoffset: -36;
+    }
+}
+
+.feature-route-dash {
+    stroke-dasharray: 7 5;
+    animation: featureRouteDash 1.8s linear infinite;
+}
+
+@keyframes featureScanLine {
+    0% {
+        transform: translateY(-100%);
+        opacity: 0;
+    }
+    20% {
+        opacity: 0.7;
+    }
+    80% {
+        opacity: 0.7;
+    }
+    100% {
+        transform: translateY(280%);
+        opacity: 0;
+    }
+}
+
+.feature-scan-line {
+    animation: featureScanLine 3.8s ease-in-out infinite;
+}
+
+.admin-console-grid {
+    background-image:
+        linear-gradient(to right, rgba(52, 211, 153, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(52, 211, 153, 0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 30% 15%, black 20%, transparent 100%);
+    mask-image: radial-gradient(ellipse 90% 80% at 30% 15%, black 20%, transparent 100%);
+}
+
+@keyframes adminProgressSweep {
+    0% {
+        background-position: 0% 50%;
+    }
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
+.admin-progress-sweep {
+    background: linear-gradient(90deg, #50b000, #34d399, #80d000, #50b000);
+    background-size: 200% 100%;
+    animation: adminProgressSweep 3s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cad-action-blink-border {
         animation: none;
@@ -774,7 +902,13 @@ html.lenis body {
     .animate-fadeUp,
     .animate-fadeIn,
     .sr-scroll-line-inner,
-    .animated-funnel-border {
+    .animated-funnel-border,
+    .hero-radar-pulse,
+    .problem-flow-beam,
+    .problem-chip-drift,
+    .feature-route-dash,
+    .feature-scan-line,
+    .admin-progress-sweep {
         animation: none !important;
     }
 
