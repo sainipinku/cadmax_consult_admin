@@ -123,7 +123,7 @@ class CompanyRoleProvisioningService
             }
         }
 
-        if (in_array($slug, ['project_admin', 'admin', 'senior_survey_men'], true)) {
+        if (in_array($slug, ['project_admin', 'admin'], true)) {
             $corePermIds = $this->coreAdminPermissionsQuery()->pluck('id')->map(fn ($id) => (int) $id)->all();
             $matrixPermIds = array_values(array_unique(array_merge($corePermIds, $matrixPermIds)));
         }
@@ -143,8 +143,7 @@ class CompanyRoleProvisioningService
     }
 
     /**
-     * Resolve permission IDs matching Admin (for the given company if populated, else canonical matrix)
-     * strictly excluding project.create.
+     * Resolve default permission IDs for `senior_survey_men` strictly from the canonical role-module matrix.
      *
      * @param array<string, int> $permIdBySlug
      * @return array<int, int>
@@ -152,43 +151,13 @@ class CompanyRoleProvisioningService
     public function resolveAdminMinusProjectCreatePermissionIds(?int $companyId = null, array $permIdBySlug = []): array
     {
         $lookup = $permIdBySlug ?: Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
-        $targetIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $lookup);
 
-        if ($companyId !== null) {
-            $companyAdminRole = ConstructionRole::where('company_id', $companyId)
-                ->where('slug', 'admin')
-                ->first()
-                ?? ConstructionRole::where('company_id', $companyId)
-                    ->where('slug', 'project_admin')
-                    ->first();
-
-            if ($companyAdminRole) {
-                $companyAdminPermIds = DB::table('construction_role_permissions')
-                    ->where('role_id', $companyAdminRole->id)
-                    ->pluck('permission_id')
-                    ->map(fn ($id) => (int) $id)
-                    ->all();
-
-                if ($companyAdminPermIds !== []) {
-                    $targetIds = $companyAdminPermIds;
-                }
-            }
-        }
-
-        $projectCreateId = isset($lookup['project.create'])
-            ? (int) $lookup['project.create']
-            : (Permission::where('slug', 'project.create')->value('id') ?: null);
-
-        if ($projectCreateId) {
-            $targetIds = array_values(array_diff($targetIds, [(int) $projectCreateId]));
-        }
-
-        return array_values(array_unique(array_map('intval', $targetIds)));
+        return $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $lookup);
     }
 
     /**
      * Ensure the default `senior_survey_men` role exists in `roles` and `construction_roles`
-     * (global template + target/all companies) with Admin permissions strictly excluding `project.create`.
+     * (global template + target/all companies) with canonical default matrix permissions.
      */
     public function ensureSeniorSurveyMenProvisioned(
         ?int $companyId = null,
@@ -249,7 +218,7 @@ class CompanyRoleProvisioningService
             if ($globalRole->name !== 'Senior Survey Men' || !$globalRole->is_system_role || $globalRole->status !== 'active') {
                 $globalRole->update([
                     'name' => 'Senior Survey Men',
-                    'description' => 'Senior Survey Men administration access excluding project creation',
+                    'description' => 'Senior Survey Men default role access',
                     'is_system_role' => true,
                     'status' => 'active',
                 ]);
@@ -260,7 +229,7 @@ class CompanyRoleProvisioningService
                 'company_id' => null,
                 'slug' => 'senior_survey_men',
                 'name' => 'Senior Survey Men',
-                'description' => 'Senior Survey Men administration access excluding project creation',
+                'description' => 'Senior Survey Men default role access',
                 'is_system_role' => true,
                 'status' => 'active',
             ]);
@@ -270,7 +239,7 @@ class CompanyRoleProvisioningService
 
         if ($hasPermissions) {
             if ($globalCreated || $overwritePermissions) {
-                $globalTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds(null, $permIdBySlug);
+                $globalTargetIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $permIdBySlug);
                 $this->attachRolePermissions($globalRole->id, $globalTargetIds, true);
                 $dirty = true;
             }
@@ -296,7 +265,7 @@ class CompanyRoleProvisioningService
                 if ($companyRole->name !== 'Senior Survey Men' || !$companyRole->is_system_role || $companyRole->status !== 'active') {
                     $companyRole->update([
                         'name' => 'Senior Survey Men',
-                        'description' => 'Senior Survey Men administration access excluding project creation',
+                        'description' => 'Senior Survey Men default role access',
                         'is_system_role' => true,
                         'status' => 'active',
                     ]);
@@ -307,7 +276,7 @@ class CompanyRoleProvisioningService
                     'company_id' => $targetCompanyId,
                     'slug' => 'senior_survey_men',
                     'name' => 'Senior Survey Men',
-                    'description' => 'Senior Survey Men administration access excluding project creation',
+                    'description' => 'Senior Survey Men default role access',
                     'is_system_role' => true,
                     'status' => 'active',
                 ]);
@@ -317,7 +286,7 @@ class CompanyRoleProvisioningService
 
             if ($hasPermissions) {
                 if ($companyCreated || $overwritePermissions) {
-                    $companyTargetIds = $this->resolveAdminMinusProjectCreatePermissionIds($targetCompanyId, $permIdBySlug);
+                    $companyTargetIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $permIdBySlug);
                     $this->attachRolePermissions($companyRole->id, $companyTargetIds, true);
                     $dirty = true;
                 }
@@ -473,14 +442,14 @@ class CompanyRoleProvisioningService
                         'company_id' => $targetCompanyId,
                         'slug' => 'senior_survey_men',
                         'name' => 'Senior Survey Men',
-                        'description' => 'Senior Survey Men administration access excluding project creation',
+                        'description' => 'Senior Survey Men default role access',
                         'is_system_role' => true,
                         'status' => 'active',
                     ]);
                 }
 
                 if ($permIdBySlug !== [] && DB::table('construction_role_permissions')->where('role_id', $targetCRole->id)->count() === 0) {
-                    $targetIds = $this->resolveAdminMinusProjectCreatePermissionIds($targetCompanyId, $permIdBySlug);
+                    $targetIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $permIdBySlug);
                     $this->attachRolePermissions($targetCRole->id, $targetIds, true);
                 }
             }
@@ -726,7 +695,7 @@ class CompanyRoleProvisioningService
                         ->all();
                 }
 
-                if ($isElevatedRole && !$overwriteExisting) {
+                if ($isElevatedRole && !$overwriteExisting && $targetPermissionIds === []) {
                     $templateFallbackIds = DB::table('construction_role_permissions')
                         ->where('role_id', $templateRole->id)
                         ->pluck('permission_id')
@@ -872,37 +841,17 @@ class CompanyRoleProvisioningService
             }
         }
 
-        // 3. Ensure & sync all senior_survey_men roles (same permissions as admin, strictly excluding project.create)
+        // 3. Ensure missing senior_survey_men roles exist and keep the global template synced to the default matrix
+        //    (never overwrite existing company-scoped senior_survey_men roles).
         $this->ensureSeniorSurveyMenProvisioned(null, syncAllCompanies: true, overwritePermissions: false);
-        $seniorSurveyRoles = ConstructionRole::where('slug', 'senior_survey_men')->get();
-        if ($seniorSurveyRoles->isNotEmpty()) {
+        $globalSeniorRole = ConstructionRole::whereNull('company_id')
+            ->where('slug', 'senior_survey_men')
+            ->first();
+        if ($globalSeniorRole) {
             $permIdBySlug = Permission::pluck('id', 'slug')->map(fn ($id) => (int) $id)->all();
-            $projectCreateId = $permIdBySlug['project.create'] ?? Permission::where('slug', 'project.create')->value('id');
-
-            foreach ($seniorSurveyRoles as $role) {
-                $seniorPermIds = $this->resolveAdminMinusProjectCreatePermissionIds(
-                    $role->company_id !== null ? (int) $role->company_id : null,
-                    $permIdBySlug
-                );
-                if ($seniorPermIds === []) {
-                    $seniorPermIds = $projectCreateId
-                        ? array_values(array_diff($coreAdminPermIds, [(int) $projectCreateId]))
-                        : $coreAdminPermIds;
-                }
-
-                foreach ($seniorPermIds as $permId) {
-                    DB::table('construction_role_permissions')->updateOrInsert(
-                        ['role_id' => $role->id, 'permission_id' => $permId],
-                        ['surface' => 'both', 'created_at' => now(), 'updated_at' => now()]
-                    );
-                }
-
-                if ($projectCreateId) {
-                    DB::table('construction_role_permissions')
-                        ->where('role_id', $role->id)
-                        ->where('permission_id', (int) $projectCreateId)
-                        ->delete();
-                }
+            $seniorMatrixPermIds = $this->resolveMatrixPermissionIdsForRole('senior_survey_men', $permIdBySlug);
+            if ($seniorMatrixPermIds !== []) {
+                $this->attachRolePermissions($globalSeniorRole->id, $seniorMatrixPermIds, true);
             }
         }
 

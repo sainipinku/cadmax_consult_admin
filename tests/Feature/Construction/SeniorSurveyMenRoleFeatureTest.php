@@ -153,16 +153,23 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
             ->all();
 
         $this->assertContains('project.create', $adminPerms);
-        $this->assertNotContains('project.create', $seniorPerms);
+        $this->assertContains('project.create', $seniorPerms);
         $this->assertContains('project.manage', $seniorPerms);
         $this->assertContains('project.view', $seniorPerms);
         $this->assertContains('project.edit', $seniorPerms);
         $this->assertContains('project.delete', $seniorPerms);
+        $this->assertContains('vehicle.view', $seniorPerms);
+        $this->assertContains('material.view', $seniorPerms);
+        $this->assertNotContains('attendance.view', $seniorPerms);
+        $this->assertNotContains('billing.view', $seniorPerms);
+        $this->assertNotContains('employee.view', $seniorPerms);
+        $this->assertNotContains('role.view', $seniorPerms);
 
-        $expectedForSenior = array_values(array_diff($adminPerms, ['project.create']));
+        $expectedForSenior = \App\Support\ConstructionDefaultRolePermissions::permissionSlugsForRole('senior_survey_men');
         sort($expectedForSenior);
         sort($seniorPerms);
 
+        $this->assertCount(129, $seniorPerms);
         $this->assertSame($expectedForSenior, $seniorPerms);
     }
 
@@ -235,19 +242,21 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
         $authz = app(ConstructionAuthorizationService::class);
         ConstructionAuthorizationService::clearInMemoryCaches();
 
-        // Authorization checks: project.create MUST be false even though project.manage is true
-        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['project.create']));
+        // Authorization checks: default matrix grants Overview + Project Lifecycle (incl. project.create) + Fleet & Equipment + Materials & Procurement
+        // and denies Attendance & HR, Finance & Closure, and Foundation
+        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['project.create']));
         $this->assertTrue($authz->hasAnyPermission($seniorMember, ['project.manage']));
         $this->assertTrue($authz->hasAnyPermission($seniorMember, ['project.view']));
         $this->assertTrue($authz->hasAnyPermission($seniorMember, ['project.edit']));
         $this->assertTrue($authz->hasAnyPermission($seniorMember, ['project.delete']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['client.manage']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['role.view']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['employee.manage']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['attendance.review']));
         $this->assertTrue($authz->hasAnyPermission($seniorMember, ['fuel_entry.verify']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['billing.manage']));
-        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['handover.manage']));
+        $this->assertTrue($authz->hasAnyPermission($seniorMember, ['material.manage']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['client.manage']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['role.view']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['employee.manage']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['attendance.review']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['billing.manage']));
+        $this->assertFalse($authz->hasAnyPermission($seniorMember, ['handover.manage']));
 
         // Admin panel dashboard & company projects index/show work
         $this->actingAs($seniorMember, 'admin')
@@ -275,7 +284,18 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
             ->assertRedirect();
         $this->assertSame('Updated by senior_survey_men', $project->fresh()->scope_of_work);
 
-        // Blocked from project creation across ALL web endpoints (admin + super)
+        // Explicitly removing project.create from the company's senior_survey_men role blocks project creation across ALL web + API endpoints
+        $seniorRole = ConstructionRole::where('company_id', $company->id)
+            ->where('slug', 'senior_survey_men')
+            ->firstOrFail();
+        $projectCreatePermId = Permission::where('slug', 'project.create')->value('id');
+        DB::table('construction_role_permissions')
+            ->where('role_id', $seniorRole->id)
+            ->where('permission_id', $projectCreatePermId)
+            ->delete();
+        ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
+
         $createPayload = [
             'company_id' => $company->id,
             'client_id' => $client->id,
@@ -359,9 +379,15 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
             ->pluck('construction_permissions.slug')
             ->all();
 
-        $this->assertNotContains('project.create', $permSlugs);
+        $this->assertCount(129, $permSlugs);
+        $this->assertContains('project.create', $permSlugs);
         $this->assertContains('project.manage', $permSlugs);
         $this->assertContains('dashboard.view', $permSlugs);
+        $this->assertContains('vehicle.view', $permSlugs);
+        $this->assertContains('material.view', $permSlugs);
+        $this->assertNotContains('attendance.view', $permSlugs);
+        $this->assertNotContains('billing.view', $permSlugs);
+        $this->assertNotContains('role.view', $permSlugs);
 
         // Verify updateRoleAdmin switches an existing Admin to senior_survey_men cleanly
         $adminRole = ConstructionRole::where('company_id', $company->id)->where('slug', 'admin')->firstOrFail();
@@ -403,8 +429,11 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
         $this->actingAs($existingAdmin, 'admin');
         session(['active_role' => 'senior_survey_men']);
 
-        $this->assertFalse(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['project.create']));
+        $this->assertTrue(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['project.create']));
         $this->assertTrue(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['project.edit']));
+        $this->assertFalse(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['attendance.view']));
+        $this->assertFalse(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['billing.view']));
+        $this->assertFalse(app(ConstructionAuthorizationService::class)->hasAnyPermission($existingAdmin, ['role.view']));
     }
 
     public function test_role_seeder_and_hod_department_create_senior_survey_men_without_project_create(): void
@@ -445,8 +474,12 @@ class SeniorSurveyMenRoleFeatureTest extends TestCase
         $authz = app(ConstructionAuthorizationService::class);
         ConstructionAuthorizationService::clearInMemoryCaches();
 
+        $this->assertTrue($authz->hasAnyPermission($member, ['project.create']));
         $this->assertTrue($authz->hasAnyPermission($member, ['project.manage']));
-        $this->assertTrue($authz->hasAnyPermission($member, ['role.view']));
-        $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+        $this->assertTrue($authz->hasAnyPermission($member, ['vehicle.view']));
+        $this->assertTrue($authz->hasAnyPermission($member, ['material.view']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['role.view']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['attendance.view']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['billing.view']));
     }
 }

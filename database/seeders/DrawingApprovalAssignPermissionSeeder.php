@@ -69,7 +69,6 @@ class DrawingApprovalAssignPermissionSeeder extends Seeder
             'superadmin',
             'admin',
             'project_admin',
-            'senior_survey_men',
         ])->get();
 
         foreach ($targetRoles as $role) {

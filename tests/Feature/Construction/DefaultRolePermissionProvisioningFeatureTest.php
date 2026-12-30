@@ -42,6 +42,22 @@ class DefaultRolePermissionProvisioningFeatureTest extends TestCase
             'status' => 1,
         ]);
 
+        // Seed an existing company with custom role permissions to verify new Super Admin creation never touches it
+        $existingCompany = Company::create(['name' => "Existing Co {$suffix}", 'status' => 'active']);
+        $existingRoles = app(CompanyRoleProvisioningService::class)->provisionCompanyRoles($existingCompany->id);
+        $keepPermId = (int) Permission::where('slug', 'dashboard.view')->value('id');
+        foreach (['senior_survey_men', 'vehicle_driver', 'draft_person', 'admin'] as $customSlug) {
+            $customRole = $existingRoles[$customSlug];
+            DB::table('construction_role_permissions')->where('role_id', $customRole->id)->delete();
+            DB::table('construction_role_permissions')->insert([
+                'role_id' => $customRole->id,
+                'permission_id' => $keepPermId,
+                'surface' => 'both',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         $newPhone = '9' . random_int(100000000, 999999999);
         $response = $this->actingAs($projectOwner, 'superadmin')->post('/super/super-admins/store', [
             'name' => "Tenant Admin {$suffix}",
@@ -65,12 +81,12 @@ class DefaultRolePermissionProvisioningFeatureTest extends TestCase
         $expectedCounts = [
             'draft_person' => 62,
             'surveyor' => 62,
-            'vehicle_driver' => 95,
+            'vehicle_driver' => 62,
             'account' => 110,
             'manager' => 177,
             'project_admin' => 177,
             'admin' => 177,
-            'senior_survey_men' => 176,
+            'senior_survey_men' => 129,
             'super_admin' => Permission::count(),
         ];
 
@@ -95,6 +111,16 @@ class DefaultRolePermissionProvisioningFeatureTest extends TestCase
                 sort($expectedSlugs);
                 $this->assertSame($expectedSlugs, $assignedSlugs, "Assigned permission slugs mismatch for '{$slug}'.");
             }
+        }
+
+        // Existing company custom role permissions must remain completely untouched
+        foreach (['senior_survey_men', 'vehicle_driver', 'draft_person', 'admin'] as $customSlug) {
+            $remainingIds = DB::table('construction_role_permissions')
+                ->where('role_id', $existingRoles[$customSlug]->id)
+                ->pluck('permission_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $this->assertSame([$keepPermId], $remainingIds, "Existing company '{$customSlug}' permissions must not be modified when creating a new Super Admin.");
         }
 
         // System Role rows for account, manager, and senior_survey_men must exist as default roles

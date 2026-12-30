@@ -61,7 +61,7 @@ return new class extends Migration
             }
             $globalRole->update([
                 'name' => 'Senior Survey Men',
-                'description' => 'Senior Survey Men administration access excluding project creation',
+                'description' => 'Senior Survey Men default role access',
                 'is_system_role' => true,
                 'status' => 'active',
             ]);
@@ -70,31 +70,19 @@ return new class extends Migration
                 'company_id' => null,
                 'slug' => 'senior_survey_men',
                 'name' => 'Senior Survey Men',
-                'description' => 'Senior Survey Men administration access excluding project creation',
+                'description' => 'Senior Survey Men default role access',
                 'is_system_role' => true,
                 'status' => 'active',
             ]);
         }
 
         $allowedSlugs = ConstructionDefaultRolePermissions::permissionSlugsForRole('senior_survey_men');
-        $permIds = Permission::whereIn('slug', $allowedSlugs)
-            ->where('slug', '!=', 'project.create')
+        $targetPermIds = Permission::whereIn('slug', $allowedSlugs)
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
 
-        // Also include any non-tenant admin permissions already present in DB (e.g. notification/fuel/attendance) except project.create
-        $dbAdminPermIds = Permission::where('slug', 'not like', 'company.%')
-            ->where('slug', 'not like', 'approval_request.%')
-            ->where('slug', '!=', 'project.create')
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
-        $targetPermIds = array_values(array_unique(array_merge($permIds, $dbAdminPermIds)));
-        $projectCreateId = Permission::where('slug', 'project.create')->value('id');
-
-        $syncRolePermissions = static function (int $roleId) use ($targetPermIds, $projectCreateId, $now): void {
+        $syncRolePermissions = static function (int $roleId) use ($targetPermIds, $now): void {
             if (! Schema::hasTable('construction_role_permissions')) {
                 return;
             }
@@ -118,13 +106,6 @@ return new class extends Migration
                     ];
                 }
                 DB::table('construction_role_permissions')->insert($rows);
-            }
-
-            if ($projectCreateId) {
-                DB::table('construction_role_permissions')
-                    ->where('role_id', $roleId)
-                    ->where('permission_id', (int) $projectCreateId)
-                    ->delete();
             }
         };
 
@@ -151,7 +132,7 @@ return new class extends Migration
                         'company_id' => (int) $companyId,
                         'slug' => 'senior_survey_men',
                         'name' => 'Senior Survey Men',
-                        'description' => 'Senior Survey Men administration access excluding project creation',
+                        'description' => 'Senior Survey Men default role access',
                         'is_system_role' => true,
                         'status' => 'active',
                     ]);

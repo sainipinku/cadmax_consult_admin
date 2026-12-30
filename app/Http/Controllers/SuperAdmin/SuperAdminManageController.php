@@ -296,10 +296,9 @@ class SuperAdminManageController extends Controller
 
                 $superAdmin->update(['company_id' => $company->id]);
 
-                // Automatically provision company-scoped construction roles and clone default permissions
+                // Automatically provision company-scoped construction roles from the canonical default permission matrix
                 $provisioningService = app(\App\Services\Construction\CompanyRoleProvisioningService::class);
                 $provisioningService->provisionCompanyRoles($company->id);
-                $provisioningService->syncAllSuperAdminAndAdminPermissions();
             });
         } catch (\Illuminate\Database\QueryException $e) {
             if ($e->getCode() == 23000 || str_contains($e->getMessage(), '1062')) {

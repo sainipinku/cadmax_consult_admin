@@ -230,12 +230,12 @@ class ConstructionDefaultRolePermissions
         return [
             'draft_person' => ['Overview', 'Project Lifecycle'],
             'surveyor' => ['Overview', 'Project Lifecycle'],
-            'vehicle_driver' => ['Overview', 'Project Lifecycle', 'Fleet & Equipment'],
+            'vehicle_driver' => ['Overview', 'Project Lifecycle'],
             'account' => ['Overview', 'Project Lifecycle', 'Attendance & HR', 'Finance & Closure', 'Foundation'],
             'manager' => self::ALL_MODULES,
             'project_admin' => self::ALL_MODULES,
             'admin' => self::ALL_MODULES,
-            'senior_survey_men' => self::ALL_MODULES,
+            'senior_survey_men' => ['Overview', 'Project Lifecycle', 'Fleet & Equipment', 'Materials & Procurement'],
             'super_admin' => self::ALL_MODULES,
             'superadmin' => self::ALL_MODULES,
         ];
@@ -248,9 +248,7 @@ class ConstructionDefaultRolePermissions
      */
     public static function roleExcludedSlugsMap(): array
     {
-        return [
-            'senior_survey_men' => ['project.create'],
-        ];
+        return [];
     }
 
     /**

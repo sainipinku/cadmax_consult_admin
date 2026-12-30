@@ -362,12 +362,13 @@ class SuperAdminPermissionSeeder extends Seeder
             }
         }
 
-        // 4c. Ensure senior_survey_men role exists and receives all non-tenant admin permissions except project.create
+        // 4c. Ensure senior_survey_men global template & legacy default role exist
+        //     (permissions are synced cleanly from ConstructionDefaultRolePermissions below without overwriting existing companies)
         ConstructionRole::firstOrCreate(
             ['slug' => 'senior_survey_men', 'company_id' => null],
             [
                 'name' => 'Senior Survey Men',
-                'description' => 'Senior Survey Men Administration Access (excluding project creation)',
+                'description' => 'Senior Survey Men default role access',
                 'is_system_role' => true,
                 'status' => 'active',
             ]
@@ -392,34 +393,6 @@ class SuperAdminPermissionSeeder extends Seeder
                 'super_admin_id' => null,
                 'created_by' => $superAdminId,
             ]);
-        }
-
-        $projectCreatePermId = Permission::where('slug', 'project.create')->value('id');
-        $seniorSurveyPermIds = $projectCreatePermId
-            ? array_values(array_diff($adminPermIds, [(int) $projectCreatePermId]))
-            : $adminPermIds;
-
-        foreach (ConstructionRole::where('slug', 'senior_survey_men')->get() as $sSurveyRole) {
-            foreach ($seniorSurveyPermIds as $pId) {
-                DB::table('construction_role_permissions')->updateOrInsert(
-                    [
-                        'role_id' => $sSurveyRole->id,
-                        'permission_id' => $pId,
-                    ],
-                    [
-                        'surface' => 'both',
-                        'updated_at' => now(),
-                        'created_at' => now(),
-                    ]
-                );
-            }
-
-            if ($projectCreatePermId) {
-                DB::table('construction_role_permissions')
-                    ->where('role_id', $sSurveyRole->id)
-                    ->where('permission_id', (int) $projectCreatePermId)
-                    ->delete();
-            }
         }
 
         if (class_exists(\App\Services\Construction\CompanyRoleProvisioningService::class)) {

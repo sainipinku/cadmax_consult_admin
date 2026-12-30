@@ -43,6 +43,8 @@ class DefaultRolePermissionMatrixUnitTest extends TestCase
         $survey = ConstructionDefaultRolePermissions::permissionSlugsForRole('surveyor');
         $driver = ConstructionDefaultRolePermissions::permissionSlugsForRole('vehicle_driver');
         $account = ConstructionDefaultRolePermissions::permissionSlugsForRole('account');
+        $seniorSurvey = ConstructionDefaultRolePermissions::permissionSlugsForRole('senior_survey_men');
+        $seniorSurveyAlias = ConstructionDefaultRolePermissions::permissionSlugsForRole('senior-survey-man');
         $manager = ConstructionDefaultRolePermissions::permissionSlugsForRole('manager');
         $projectAdmin = ConstructionDefaultRolePermissions::permissionSlugsForRole('project_admin');
         $admin = ConstructionDefaultRolePermissions::permissionSlugsForRole('admin');
@@ -50,15 +52,18 @@ class DefaultRolePermissionMatrixUnitTest extends TestCase
 
         $this->assertCount(62, $draft);
         $this->assertCount(62, $survey);
-        $this->assertCount(95, $driver);
+        $this->assertCount(62, $driver);
         $this->assertCount(110, $account);
+        $this->assertCount(129, $seniorSurvey);
+        $this->assertSame($seniorSurvey, $seniorSurveyAlias);
+        $this->assertSame([], ConstructionDefaultRolePermissions::excludedPermissionSlugsForRole('senior_survey_men'));
         $this->assertCount(177, $manager);
         $this->assertCount(177, $projectAdmin);
         $this->assertCount(177, $admin);
         $this->assertCount(177, $superAdmin);
 
-        // Draft Man & Surveyor: Overview + Project Lifecycle only
-        foreach ([$draft, $survey] as $slugs) {
+        // Draft Man, Surveyor & Driver: Overview + Project Lifecycle only (62)
+        foreach ([$draft, $survey, $driver] as $slugs) {
             $this->assertContains('dashboard.view', $slugs);
             $this->assertContains('super_admin.create', $slugs);
             $this->assertContains('project.create', $slugs);
@@ -67,21 +72,34 @@ class DefaultRolePermissionMatrixUnitTest extends TestCase
             $this->assertNotContains('attendance.view', $slugs);
             $this->assertNotContains('billing.view', $slugs);
             $this->assertNotContains('vehicle.view', $slugs);
+            $this->assertNotContains('vehicle.trip.start', $slugs);
+            $this->assertNotContains('fuel_entry.view', $slugs);
+            $this->assertNotContains('equipment_tracking.manage', $slugs);
             $this->assertNotContains('employee.view', $slugs);
             $this->assertNotContains('material.view', $slugs);
+            $this->assertNotContains('vendor.view', $slugs);
         }
 
-        // Driver: Overview + Project Lifecycle + Fleet & Equipment
-        $this->assertContains('vehicle.view', $driver);
-        $this->assertContains('vehicle.trip.start', $driver);
-        $this->assertContains('fuel_entry.view', $driver);
-        $this->assertContains('equipment_tracking.manage', $driver);
-        $this->assertNotContains('attendance.view', $driver);
-        $this->assertNotContains('billing.view', $driver);
-        $this->assertNotContains('employee.view', $driver);
-        $this->assertNotContains('vendor.view', $driver);
+        // Senior Survey Men: Overview + Project Lifecycle (incl. project.create) + Fleet & Equipment + Materials & Procurement (129)
+        $this->assertContains('dashboard.view', $seniorSurvey);
+        $this->assertContains('project.create', $seniorSurvey);
+        $this->assertContains('project.manage', $seniorSurvey);
+        $this->assertContains('vehicle.view', $seniorSurvey);
+        $this->assertContains('fuel_entry.view', $seniorSurvey);
+        $this->assertContains('equipment.manage', $seniorSurvey);
+        $this->assertContains('vendor.manage', $seniorSurvey);
+        $this->assertContains('material_stock.manage', $seniorSurvey);
+        $this->assertNotContains('attendance.view', $seniorSurvey);
+        $this->assertNotContains('attendance.manage', $seniorSurvey);
+        $this->assertNotContains('billing.view', $seniorSurvey);
+        $this->assertNotContains('document.manage', $seniorSurvey);
+        $this->assertNotContains('handover.manage', $seniorSurvey);
+        $this->assertNotContains('employee.view', $seniorSurvey);
+        $this->assertNotContains('client.view', $seniorSurvey);
+        $this->assertNotContains('role.view', $seniorSurvey);
+        $this->assertNotContains('role.assign_permissions', $seniorSurvey);
 
-        // Account: Overview + Project Lifecycle + Attendance & HR + Finance & Closure + Foundation
+        // Account: Overview + Project Lifecycle + Attendance & HR + Finance & Closure + Foundation (110)
         $this->assertContains('attendance.view', $account);
         $this->assertContains('billing_invoice.manage', $account);
         $this->assertContains('document.manage', $account);
@@ -93,7 +111,7 @@ class DefaultRolePermissionMatrixUnitTest extends TestCase
         $this->assertNotContains('vendor.view', $account);
         $this->assertNotContains('material_stock.manage', $account);
 
-        // Manager / Project Admin / Admin / Super Admin include Materials & Procurement + Fleet
+        // Manager / Project Admin / Admin / Super Admin include all 7 modules (177)
         $this->assertContains('vendor.manage', $manager);
         $this->assertContains('material_stock.manage', $manager);
         $this->assertContains('vehicle.manage', $manager);
@@ -104,6 +122,7 @@ class DefaultRolePermissionMatrixUnitTest extends TestCase
         // Existing non-matrix roles stay out of matrix overrides
         $this->assertTrue(ConstructionDefaultRolePermissions::hasDefaultMatrixForRole('account'));
         $this->assertTrue(ConstructionDefaultRolePermissions::hasDefaultMatrixForRole('manager'));
+        $this->assertTrue(ConstructionDefaultRolePermissions::hasDefaultMatrixForRole('senior_survey_men'));
         $this->assertFalse(ConstructionDefaultRolePermissions::hasDefaultMatrixForRole('review_approver'));
         $this->assertFalse(ConstructionDefaultRolePermissions::hasDefaultMatrixForRole('site_employee'));
     }

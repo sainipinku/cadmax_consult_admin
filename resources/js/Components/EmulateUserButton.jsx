@@ -53,10 +53,10 @@ export default function EmulateUserButton({ targetType, targetId, userName, clas
                 disabled={processing}
                 title={`Log in as ${formattedUserName}`}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
-                    className || 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200'
+                    className || 'bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25 dark:border-amber-500/30'
                 }`}
             >
-                <UserCheck className="w-3.5 h-3.5 text-amber-600" />
+                <UserCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>{processing ? 'Switching...' : 'Emulate'}</span>
             </button>
 

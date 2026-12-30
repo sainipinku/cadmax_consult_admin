@@ -380,15 +380,28 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $adminPerms = $this->permissionSlugsForRole($globalAdmin->id);
         $globalSeniorPerms = $this->permissionSlugsForRole($globalSenior->id);
         $companySeniorPerms = $this->permissionSlugsForRole($companySenior->id);
+        $globalDriver = ConstructionRole::whereNull('company_id')->where('slug', 'vehicle_driver')->first();
+        $this->assertNotNull($globalDriver);
+        $globalDriverPerms = $this->permissionSlugsForRole($globalDriver->id);
 
         $this->assertContains('project.create', $adminPerms);
         $this->assertCount(177, $adminPerms);
-        $this->assertCount(176, $globalSeniorPerms);
-        $this->assertCount(176, $companySeniorPerms);
-        $this->assertNotContains('project.create', $globalSeniorPerms);
-        $this->assertNotContains('project.create', $companySeniorPerms);
+        $this->assertCount(129, $globalSeniorPerms);
+        $this->assertCount(129, $companySeniorPerms);
+        $this->assertCount(62, $globalDriverPerms);
+        $this->assertContains('project.create', $globalSeniorPerms);
+        $this->assertContains('project.create', $companySeniorPerms);
+        $this->assertContains('vehicle.view', $companySeniorPerms);
+        $this->assertContains('material.view', $companySeniorPerms);
+        $this->assertNotContains('attendance.view', $companySeniorPerms);
+        $this->assertNotContains('billing.view', $companySeniorPerms);
+        $this->assertNotContains('employee.view', $companySeniorPerms);
+        $this->assertNotContains('role.view', $companySeniorPerms);
+        $this->assertNotContains('client.view', $companySeniorPerms);
+        $this->assertNotContains('vehicle.view', $globalDriverPerms);
 
-        $expected = array_values(array_diff($adminPerms, ['project.create']));
+        $expected = \App\Support\ConstructionDefaultRolePermissions::permissionSlugsForRole('senior_survey_men');
+        sort($expected);
         $this->assertSame($expected, $globalSeniorPerms);
         $this->assertSame($expected, $companySeniorPerms);
     }
@@ -421,12 +434,15 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $this->assertNotNull($companySenior);
 
         $companySeniorPerms = $this->permissionSlugsForRole($companySenior->id);
-        $this->assertNotContains('project.create', $companySeniorPerms);
+        $this->assertContains('project.create', $companySeniorPerms);
         $this->assertContains('project.manage', $companySeniorPerms);
         $this->assertContains('project.view', $companySeniorPerms);
         $this->assertContains('project.edit', $companySeniorPerms);
         $this->assertContains('project.delete', $companySeniorPerms);
-        $this->assertCount(176, $companySeniorPerms);
+        $this->assertNotContains('attendance.view', $companySeniorPerms);
+        $this->assertNotContains('billing.view', $companySeniorPerms);
+        $this->assertNotContains('employee.view', $companySeniorPerms);
+        $this->assertCount(129, $companySeniorPerms);
 
         // Verify FoundationSeeder did not overwrite company-scoped roles when updating global templates
         $this->assertSame(1, ConstructionRole::whereNull('company_id')->where('slug', 'senior_survey_men')->count());
@@ -460,8 +476,11 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
 
         $this->assertNotNull($senior, 'RolesController@list must self-heal and return senior_survey_men');
         $this->assertTrue((bool) $senior->is_default);
-        $this->assertCount(176, $senior->permissions);
-        $this->assertNotContains('project.create', $senior->permission_slugs);
+        $this->assertCount(129, $senior->permissions);
+        $this->assertContains('project.create', $senior->permission_slugs);
+        $this->assertNotContains('attendance.view', $senior->permission_slugs);
+        $this->assertNotContains('billing.view', $senior->permission_slugs);
+        $this->assertNotContains('role.view', $senior->permission_slugs);
         $this->assertNotNull($admin);
         $this->assertCount(177, $admin->permissions);
         $this->assertContains('project.create', $admin->permission_slugs);
@@ -494,15 +513,18 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $authz = app(ConstructionAuthorizationService::class);
         ConstructionAuthorizationService::clearInMemoryCaches();
 
+        $this->assertTrue($authz->hasAnyPermission($member, ['project.create']));
         $this->assertTrue($authz->hasAnyPermission($member, ['project.manage']));
         $this->assertTrue($authz->hasAnyPermission($member, ['project.view']));
         $this->assertTrue($authz->hasAnyPermission($member, ['project.edit']));
         $this->assertTrue($authz->hasAnyPermission($member, ['project.delete']));
-        $this->assertTrue($authz->hasAnyPermission($member, ['employee.manage']));
-        $this->assertTrue($authz->hasAnyPermission($member, ['role.view']));
-        $this->assertTrue($authz->hasAnyPermission($member, ['client.manage']));
-        $this->assertTrue($authz->hasAnyPermission($member, ['billing.manage']));
-        $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+        $this->assertTrue($authz->hasAnyPermission($member, ['vehicle.manage']));
+        $this->assertTrue($authz->hasAnyPermission($member, ['material.manage']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['employee.manage']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['role.view']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['client.manage']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['billing.manage']));
+        $this->assertFalse($authz->hasAnyPermission($member, ['attendance.view']));
         $this->assertSame('admin_created', $member->registration_source);
         $this->assertSame((int) $superAdmin->id, (int) $member->approved_by);
         $this->assertNotNull($member->approved_at);
@@ -548,11 +570,15 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
             $member = $member->fresh();
             $this->assertSame(['senior_survey_men'], $member->assigned_roles);
             $this->assertSame(['Senior Survey Men'], $member->assigned_role_names);
-            $this->assertFalse($authz->hasAnyPermission($member, ['project.create']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['project.create']));
             $this->assertTrue($authz->hasAnyPermission($member, ['project.manage']));
             $this->assertTrue($authz->hasAnyPermission($member, ['project.edit']));
-            $this->assertTrue($authz->hasAnyPermission($member, ['role.view']));
-            $this->assertTrue($authz->hasAnyPermission($member, ['employee.manage']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['vehicle.view']));
+            $this->assertTrue($authz->hasAnyPermission($member, ['material.view']));
+            $this->assertFalse($authz->hasAnyPermission($member, ['role.view']));
+            $this->assertFalse($authz->hasAnyPermission($member, ['employee.manage']));
+            $this->assertFalse($authz->hasAnyPermission($member, ['attendance.view']));
+            $this->assertFalse($authz->hasAnyPermission($member, ['billing.view']));
         }
     }
 
@@ -612,7 +638,7 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $this->assertSame('senior_survey_men', $resolved['active_role']);
         $this->assertSame(route('admin.dashboard'), $resolved['url']);
 
-        // 4. Super Admin emulation sets active_role = senior_survey_men, and EnsureConstructionPermission blocks GET & POST project.create
+        // 4. Super Admin emulation sets active_role = senior_survey_men; default matrix allows project.create/project.view and blocks Foundation (role.view)
         $emulation = app(EmulationService::class)->startEmulation('admin', $seniorMember->id);
         $this->assertTrue($emulation['success']);
         $this->assertSame('senior_survey_men', session('active_role'));
@@ -623,17 +649,30 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
 
         $getCreateMeta = Request::create('/admin/construction/projects/create-meta', 'GET');
         $getCreateMeta->headers->set('Accept', 'application/json');
-        $this->assertSame(403, $middleware->handle($getCreateMeta, $okResponse, 'project.create')->getStatusCode());
+        $this->assertSame(200, $middleware->handle($getCreateMeta, $okResponse, 'project.create')->getStatusCode());
 
         $postCreate = Request::create('/admin/construction/projects', 'POST');
         $postCreate->headers->set('Accept', 'application/json');
-        $this->assertSame(403, $middleware->handle($postCreate, $okResponse, 'project.create')->getStatusCode());
+        $this->assertSame(200, $middleware->handle($postCreate, $okResponse, 'project.create')->getStatusCode());
 
         $getProjects = Request::create('/admin/construction/projects', 'GET');
         $this->assertSame(200, $middleware->handle($getProjects, $okResponse, 'project.view')->getStatusCode());
 
         $getRoles = Request::create('/super/role/list', 'GET');
-        $this->assertSame(200, $middleware->handle($getRoles, $okResponse, 'role.view')->getStatusCode());
+        $getRoles->headers->set('Accept', 'application/json');
+        $this->assertSame(403, $middleware->handle($getRoles, $okResponse, 'role.view')->getStatusCode());
+
+        // Removing project.create dynamically from the company's senior_survey_men role blocks project.create with 403
+        $companySeniorRole = ConstructionRole::where('company_id', $company->id)->where('slug', 'senior_survey_men')->firstOrFail();
+        $projectCreateId = Permission::where('slug', 'project.create')->value('id');
+        DB::table('construction_role_permissions')
+            ->where('role_id', $companySeniorRole->id)
+            ->where('permission_id', $projectCreateId)
+            ->delete();
+        ReferenceCatalogCache::forgetConstructionRoles();
+        ConstructionAuthorizationService::clearInMemoryCaches();
+
+        $this->assertSame(403, $middleware->handle($postCreate, $okResponse, 'project.create')->getStatusCode());
     }
 
     public function test_deploy_workflow_auto_runs_role_seeder(): void
@@ -766,11 +805,15 @@ class SeniorSurveyMenSeederAndFlowTest extends TestCase
         $authz = app(ConstructionAuthorizationService::class);
         ConstructionAuthorizationService::clearInMemoryCaches();
         $perms = $authz->permissionsFor($vikas);
-        $this->assertCount(176, $perms);
-        $this->assertNotContains('project.create', $perms);
+        $this->assertCount(129, $perms);
+        $this->assertContains('project.create', $perms);
         $this->assertContains('project.manage', $perms);
-        $this->assertContains('role.view', $perms);
-        $this->assertContains('employee.manage', $perms);
+        $this->assertContains('vehicle.view', $perms);
+        $this->assertContains('material.view', $perms);
+        $this->assertNotContains('role.view', $perms);
+        $this->assertNotContains('employee.manage', $perms);
+        $this->assertNotContains('attendance.view', $perms);
+        $this->assertNotContains('billing.view', $perms);
 
         // Verify EmployeeController@index displays Senior Survey Men badge
         Auth::guard('superadmin')->setUser($superAdmin);
