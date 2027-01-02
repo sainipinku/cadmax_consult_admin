@@ -74,11 +74,12 @@ class HomeController extends Controller
             'password' => 'required',
         ]);
 
+        $statusService = app(\App\Services\Auth\AccountActiveStatusService::class);
         $fieldType = filter_var($request->identifier, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
         $guards = ['admin', 'member', 'web'];
         $authenticatedGuard = null;
         $authenticatedUser = null;
-            $inactiveUser = null;
+        $inactiveReason = null;
        foreach ($guards as $guard) {
         // First check if user exists with this identifier
         $userModel = $this->getUserModelForGuard($guard);
@@ -89,9 +90,10 @@ class HomeController extends Controller
                 continue;
             }
 
-            // Check if account is inactive
-            if ($user->status == 0) {
-                $inactiveUser = $user;
+            // Check if account or all project assignments are inactive/deactivated
+            $evaluation = $statusService->evaluate($user);
+            if (! $evaluation['active']) {
+                $inactiveReason = $evaluation['reason'];
                 continue; // Skip authentication attempt for inactive users
             }
 
@@ -109,9 +111,9 @@ class HomeController extends Controller
     }
 
     // If we found an inactive user but no active authenticated user
-    if ($inactiveUser && !$authenticatedUser) {
+    if ($inactiveReason && !$authenticatedUser) {
         return back()->withErrors([
-            'identifier' => 'Your account is inactive. Please contact admin to activate your account.',
+            'identifier' => $inactiveReason,
         ]);
     }
 

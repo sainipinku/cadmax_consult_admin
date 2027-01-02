@@ -4,6 +4,7 @@ import './bootstrap';
 import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
+import AccountDeactivatedModal from './Components/AccountDeactivatedModal';
 
 const resetBodyScroll = () => {
     document.body.style.overflow = '';
@@ -49,7 +50,12 @@ createInertiaApp({
     setup({ el, App, props }) {
         const root = createRoot(el);
 
-        root.render(<App {...props} />);
+        root.render(
+            <>
+                <App {...props} />
+                <AccountDeactivatedModal initialProps={props?.initialPage?.props} />
+            </>
+        );
     },
     progress: {
         color: '#4B5563',

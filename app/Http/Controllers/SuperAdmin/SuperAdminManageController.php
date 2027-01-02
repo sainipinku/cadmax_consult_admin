@@ -474,6 +474,10 @@ class SuperAdminManageController extends Controller
             'status' => (int)$member->status === 1 ? 0 : 1,
         ]);
 
+        if ((int) $member->status !== Member::STATUS_ACTIVE) {
+            app(\App\Services\Auth\AccountActiveStatusService::class)->revokeMemberApiTokens($member);
+        }
+
         $actor = Auth::guard('superadmin')->user() ?? Auth::user();
         $memberCompanyId = $member->created_by ? SuperAdmin::where('id', $member->created_by)->value('company_id') : null;
         if (!$memberCompanyId && !empty($member->company_name)) {

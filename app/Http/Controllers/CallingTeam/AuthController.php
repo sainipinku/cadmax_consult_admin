@@ -4,6 +4,7 @@ namespace App\Http\Controllers\CallingTeam;
 
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Services\Auth\AccountActiveStatusService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -13,7 +14,11 @@ class AuthController extends Controller
     public function login()
     {
         if (Auth::guard('callingteam')->check()) {
-            return redirect()->route('callingteam.dashboard');
+            $statusService = app(AccountActiveStatusService::class);
+            if ($statusService->evaluate(Auth::guard('callingteam')->user())['active']) {
+                return redirect()->route('callingteam.dashboard');
+            }
+            $statusService->forceLogoutWebSession(request());
         }
 
         return Inertia::render('CallingTeam/Auth/Login');
@@ -40,9 +45,10 @@ class AuthController extends Controller
             ]);
         }
 
-        if ((int) ($member->status ?? 1) === 0) {
+        $memberStatus = app(AccountActiveStatusService::class)->evaluate($member);
+        if (! $memberStatus['active']) {
             return back()->withErrors([
-                'login' => 'Your account is inactive. Please contact admin to activate your account.',
+                'login' => $memberStatus['reason'],
             ]);
         }
 

@@ -19,9 +19,26 @@ if (typeof window !== 'undefined' && window.Ziggy && window.location?.origin) {
     window.Ziggy.url = window.location.origin;
 }
 
+const dispatchForceLogoutIfNeeded = (payload) => {
+    if (typeof window === 'undefined' || !payload || !payload.force_logout) {
+        return;
+    }
+
+    window.dispatchEvent(
+        new CustomEvent('tms:account-deactivated', {
+            detail: payload,
+        })
+    );
+};
+
 window.axios.interceptors.response.use(
     (response) => response,
     (error) => {
+        if (error?.response?.status === 401 && error?.response?.data?.force_logout) {
+            dispatchForceLogoutIfNeeded(error.response.data);
+            return Promise.reject(error);
+        }
+
         if (error?.response?.status === 419) {
             window.location.reload();
         }
@@ -64,6 +81,15 @@ if (originalFetch) {
 
         init.headers = headers;
 
-        return originalFetch(input, init);
+        return originalFetch(input, init).then((response) => {
+            if (response && response.status === 401) {
+                const cloned = response.clone();
+                cloned
+                    .json()
+                    .then((data) => dispatchForceLogoutIfNeeded(data))
+                    .catch(() => {});
+            }
+            return response;
+        });
     };
 }

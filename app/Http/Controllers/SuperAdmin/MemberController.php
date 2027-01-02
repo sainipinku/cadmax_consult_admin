@@ -883,6 +883,10 @@ class MemberController extends Controller
             }
             DB::commit();
 
+            if ($validatedStatus !== Member::STATUS_ACTIVE) {
+                app(\App\Services\Auth\AccountActiveStatusService::class)->revokeMemberApiTokens($member);
+            }
+
             $statusText = match ($validatedStatus) {
                 Member::STATUS_PENDING  => 'Pending Approval',
                 Member::STATUS_ACTIVE   => 'Active',

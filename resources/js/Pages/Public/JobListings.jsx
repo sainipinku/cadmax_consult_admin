@@ -11,6 +11,8 @@ import {
     serializeJsonLd,
 } from '@/lib/seoSchema';
 import {
+    LivingPhotoStage,
+    OpticalDepthFrame,
     PixelBarPrimitive,
     RollButtonContent,
     SplitHeading,
@@ -108,13 +110,12 @@ const CandidateJobCard = ({ job, onViewDetails, onApply, isDark, isAuthenticated
                     <motion.button
                         whileTap={{ scale: 0.84 }}
                         onClick={handleSaveJob}
-                        className={`p-2 rounded-lg transition-all duration-300 flex-shrink-0 ${
-                            isSaved
-                                ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40'
-                                : isDark
-                                    ? 'bg-[#061711] text-slate-300 border border-emerald-500/20 hover:bg-emerald-500/15 hover:text-white'
-                                    : 'bg-white text-slate-600 border border-emerald-200 hover:bg-emerald-50 hover:text-[#3A8400]'
-                        }`}
+                        className={`p-2 rounded-lg transition-all duration-300 flex-shrink-0 ${isSaved
+                            ? 'bg-emerald-100 text-emerald-700 border border-emerald-200 hover:bg-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/40'
+                            : isDark
+                                ? 'bg-[#061711] text-slate-300 border border-emerald-500/20 hover:bg-emerald-500/15 hover:text-white'
+                                : 'bg-white text-slate-600 border border-emerald-200 hover:bg-emerald-50 hover:text-[#3A8400]'
+                            }`}
                         title={isSaved ? t.removeSavedJob : isAuthenticated ? t.saveJob : t.signInToSave}
                     >
                         {isSaved ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
@@ -283,11 +284,10 @@ const JobDetailsModal = ({ job, isOpen, onClose, hasApplied, onApply }) => {
                                             <button
                                                 key={tab}
                                                 onClick={() => setActiveTab(tab)}
-                                                className={`relative py-4 text-sm font-semibold transition-colors capitalize ${
-                                                    isTabActive
-                                                        ? 'text-[#3A8400] dark:text-[#80D000]'
-                                                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-                                                }`}
+                                                className={`relative py-4 text-sm font-semibold transition-colors capitalize ${isTabActive
+                                                    ? 'text-[#3A8400] dark:text-[#80D000]'
+                                                    : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                                                    }`}
                                             >
                                                 {tabLabels[tab] || tab}
                                                 {isTabActive && (
@@ -479,7 +479,7 @@ function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters =
     const [selectedJob, setSelectedJob] = useState(null);
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const { isDark } = useTheme();
-    const { locale, copy, localizedPath } = useLanguage();
+    const { locale, isHindi, copy, localizedPath } = useLanguage();
     const t = copy.jobs;
     const jobsPath = localizedPath('/jobs');
     const [searchQuery, setSearchQuery] = useState(filters.search ?? '');
@@ -678,275 +678,331 @@ function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters =
             </Head>
             <HomepageLayout>
                 <div ref={jobsRootRef} className={`min-h-screen pt-24 pb-16 transition-colors duration-300 ${bgColor}`}>
-                {/* Header */}
-                <div className={`${isDark ? 'bg-[#061A13]/85 border-emerald-500/20' : 'bg-white border-emerald-100'} border-b`}>
-                    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                        <div className="flex flex-wrap items-center justify-between gap-4">
-                            <div>
-                                <SplitHeading as="h1" variant="lines" immediate className={`text-3xl font-extrabold tracking-tight ${textColor}`}>
-                                    {t.h1}
-                                </SplitHeading>
-                                <PixelBarPrimitive align="left" className="mt-2.5" widthClass="w-20" />
-                                <p className={`${subTextColor} mt-2.5 max-w-2xl`}>
-                                    {t.intro}
-                                </p>
+                    {/* Phase 5A: Low-Key Field Expedition Living Photo Header */}
+                    <section id="jobs-hero" className="mx-auto max-w-[1400px] px-4 pt-4 sm:px-6 lg:px-8">
+                        <OpticalDepthFrame
+                            tone="lowkey"
+                            badge={
+                                isHindi
+                                    ? 'सर्वेक्षण करियर रडार · लिविंग फोटो'
+                                    : 'SURVEY CAREER RADAR · LIVING PHOTO'
+                            }
+                            coordinates={`${jobsPagination?.total ?? filteredJobs?.length ?? 0} OPEN POSITIONS`}
+                            caption={
+                                isHindi
+                                    ? 'भूमि सर्वेक्षक, टोटल स्टेशन ऑपरेटर, CAD ड्राफ्ट्समैन और ड्राइवर भूमिकाएं'
+                                    : 'Field Surveyors, Total Station Operators, CAD Draftsmen & Fleet Roles'
+                            }
+                            scaleLabel="EXPEDITION OPTICS"
+                        >
+                            <div className="grid items-stretch lg:grid-cols-12">
+                                <div className="flex flex-col justify-between p-6 sm:p-9 lg:col-span-6">
+                                    <div>
+                                        <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-300">
+                                            <Briefcase size={14} />
+                                            <span className="tabular-nums">
+                                                {jobsPagination?.total ?? filteredJobs?.length ?? 0}
+                                            </span>
+                                            <span>{t.jobsWord || 'Jobs'}</span>
+                                        </span>
+                                        <SplitHeading
+                                            as="h1"
+                                            variant="lines"
+                                            immediate
+                                            className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.08]"
+                                        >
+                                            {t.h1}
+                                        </SplitHeading>
+                                        <PixelBarPrimitive align="left" className="mt-4" widthClass="w-24" />
+                                        <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                                            {t.intro}
+                                        </p>
+                                    </div>
+
+                                    <div className="mt-7 flex flex-wrap items-center gap-3">
+                                        <Link
+                                            href={localizedPath('/companies')}
+                                            className="rounded-xl border border-emerald-400/35 bg-white/5 px-4 py-2.5 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-500/20 hover:text-white"
+                                        >
+                                            {t.hiringCompanies}
+                                        </Link>
+                                        {auth?.user ? (
+                                            <Link
+                                                href={route('member.dashboard')}
+                                                className="group sr-cta-sheen rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
+                                            >
+                                                <RollButtonContent>
+                                                    <span>{t.dashboard}</span>
+                                                </RollButtonContent>
+                                            </Link>
+                                        ) : (
+                                            <Link
+                                                href={route('login')}
+                                                className="group sr-cta-sheen rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-emerald-600/25 transition-all hover:from-[#439600] hover:to-emerald-500"
+                                            >
+                                                <RollButtonContent>
+                                                    <span>{t.signIn}</span>
+                                                </RollButtonContent>
+                                            </Link>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Right: Bespoke Low-Key Bridge Ridge Survey Expedition Living Photo */}
+                                <div className="relative min-h-[250px] border-t border-emerald-500/15 lg:col-span-6 lg:min-h-[340px] lg:border-l lg:border-t-0">
+                                    <LivingPhotoStage
+                                        src="/images/cinematic/jobs-field-expedition.jpg"
+                                        depthSrc="/images/cinematic/jobs-field-expedition-depth.jpg"
+                                        alt="Low-key blue-hour field survey prism and carbon tripod glowing with an emerald EDM pulse along a highway bridge construction ridge"
+                                        preset="expedition"
+                                        intensity={0.78}
+                                        priority
+                                        className="h-full w-full"
+                                    >
+                                        <div className="flex h-full flex-col justify-between bg-gradient-to-t from-[#030B08]/80 via-transparent to-[#030B08]/25 p-5">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#04120D]/80 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur-md">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-[#80D000] animate-pulse" />
+                                                    LIVE FIELD ROLES
+                                                </span>
+                                                <span className="rounded-full border border-white/15 bg-[#04120D]/75 px-2.5 py-1 font-mono text-[10px] text-slate-200 backdrop-blur-md">
+                                                    EDM PRISM · LOCK
+                                                </span>
+                                            </div>
+                                            <p className="max-w-sm text-xs font-medium text-emerald-100/90">
+                                                {isHindi
+                                                    ? 'सक्रिय सर्वेक्षण और इंफ्रास्ट्रक्चर प्रोजेक्ट्स में सीधे आवेदन करें'
+                                                    : 'Apply directly to active surveying and civil infrastructure teams'}
+                                            </p>
+                                        </div>
+                                    </LivingPhotoStage>
+                                </div>
                             </div>
-                            <div className="flex flex-wrap items-center gap-3">
-                                <Link
-                                    href={localizedPath('/companies')}
-                                    className={`px-4 py-2.5 rounded-xl border text-sm font-semibold transition-colors ${
-                                        isDark
-                                            ? 'border-emerald-500/30 bg-white/5 text-emerald-300 hover:bg-emerald-500/15'
-                                            : 'border-emerald-200 bg-emerald-50 text-[#3A8400] hover:bg-emerald-100'
-                                    }`}
+                        </OpticalDepthFrame>
+                    </section>
+
+                    {/* Phase 5B: Filters Section */}
+                    <div id="jobs-filters" className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+                        <div className={`${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100 shadow-sm'} rounded-2xl border p-6`}>
+                            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                {/* Search Input */}
+                                <div className="relative">
+                                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <svg className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                        </svg>
+                                    </div>
+
+                                    {/* Job Type Filter */}
+                                    <select
+                                        aria-label={t.typeLabel}
+                                        value={selectedType}
+                                        onChange={(e) => setSelectedType(e.target.value)}
+                                        className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${isDark ? 'bg-[#04120D] border-emerald-500/25 text-white' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
+                                            }`}
+                                    >
+                                        <option value="">{t.allTypes}</option>
+                                        {jobTypes.map((type) => (
+                                            <option key={type} value={type}>
+                                                {type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    {/* Main Content */}
+                                    <div id="jobs-grid-container" className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
+                                        <h2 className={`text-xl font-bold mb-6 ${textColor}`}>
+                                            {t.sectionHeading}
+                                        </h2>
+                                        {!filteredJobs || filteredJobs.length === 0 ? (
+                                            <div className={`text-center py-16 rounded-2xl border animate-fadeUp ${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100'}`}>
+                                                <Briefcase className={`w-16 h-16 mx-auto mb-4 ${subTextColor}`} />
+                                                <h3 className={`text-xl font-semibold mb-2 ${textColor}`}>{t.noJobsTitle}</h3>
+                                                <p className={`${subTextColor} mb-6`}>{t.noJobsBody}</p>
+                                                <Link
+                                                    href={localizedPath('/homepage')}
+                                                    className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white font-semibold rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors"
+                                                >
+                                                    {t.backHome}
+                                                    <ArrowRight className="w-4 h-4" />
+                                                </Link>
+                                            </div>
+                                        ) : (
+                                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                {filteredJobs.map((job) => (
+                                                    <div key={job.id} className="job-card-anim h-full">
+                                                        <CandidateJobCard
+                                                            job={job}
+                                                            onViewDetails={handleViewDetails}
+                                                            onApply={handleApply}
+                                                            isDark={isDark}
+                                                            isAuthenticated={isAuthenticated}
+                                                            onSaveJob={handleSaveJob}
+                                                            savedJobs={savedJobs}
+                                                        />
+                                                    </div>
+
+                                {/* Clear Filters Button */ }
+                                                    < button
+                                    onClick = {() => {
+                                                    setSearchQuery('');
+                                                setSelectedType('');
+                                                setSelectedLocation('');
+                                    }}
+                                                className="px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors font-semibold shadow-sm"
                                 >
-                                    {t.hiringCompanies}
-                                </Link>
-                                {auth?.user ? (
-                                    <Link
-                                        href={route('member.dashboard')}
-                                        className="group sr-cta-sheen px-5 py-2.5 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white text-sm font-bold rounded-xl hover:from-[#439600] hover:to-emerald-500 shadow-lg shadow-emerald-600/20 transition-all"
-                                    >
-                                        <RollButtonContent>
-                                            <span>{t.dashboard}</span>
-                                        </RollButtonContent>
-                                    </Link>
+                                                {t.clearFilters}
+                                            </button>
+                            </div>
+
+                                    {/* Active Filters Display */}
+                                    <AnimatePresence>
+                                        {(searchQuery || selectedType || selectedLocation) && (
+                                            <motion.div
+                                                initial={{ opacity: 0, y: -6 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                exit={{ opacity: 0, y: -6 }}
+                                                className="mt-4 flex flex-wrap gap-2"
+                                            >
+                                                {searchQuery && (
+                                                    <motion.span
+                                                        layout
+                                                        initial={{ scale: 0.9, opacity: 0 }}
+                                                        animate={{ scale: 1, opacity: 1 }}
+                                                        exit={{ scale: 0.9, opacity: 0 }}
+                                                        className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-[#2E6B00] dark:bg-emerald-500/20 dark:text-emerald-300"
+                                                    >
+                                                        Search: {searchQuery}
+                                                        <button onClick={() => setSearchQuery('')} className="ml-2 hover:opacity-75">×</button>
+                                                    </motion.span>
+                                                )}
+                                                {selectedType && (
+                                                    <motion.span
+                                                        layout
+                                                        initial={{ scale: 0.9, opacity: 0 }}
+                                                        animate={{ scale: 1, opacity: 1 }}
+                                                        exit={{ scale: 0.9, opacity: 0 }}
+                                                        className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-300"
+                                                    >
+                                                        Type: {selectedType}
+                                                        <button onClick={() => setSelectedType('')} className="ml-2 hover:opacity-75">×</button>
+                                                    </motion.span>
+                                                )}
+                                                {selectedLocation && (
+                                                    <motion.span
+                                                        layout
+                                                        initial={{ scale: 0.9, opacity: 0 }}
+                                                        animate={{ scale: 1, opacity: 1 }}
+                                                        exit={{ scale: 0.9, opacity: 0 }}
+                                                        className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300"
+                                                    >
+                                                        Location: {selectedLocation}
+                                                        <button onClick={() => setSelectedLocation('')} className="ml-2 hover:opacity-75">×</button>
+                                                    </motion.span>
+                                                )}
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            </div>
+
+                            {/* Main Content */}
+                            <div id="jobs-grid-container" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                                <h2 className={`text-xl font-bold mb-6 ${textColor}`}>
+                                    {t.sectionHeading}
+                                </h2>
+                                {!filteredJobs || filteredJobs.length === 0 ? (
+                                    <div className={`text-center py-16 rounded-2xl border animate-fadeUp ${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100'}`}>
+                                        <Briefcase className={`w-16 h-16 mx-auto mb-4 ${subTextColor}`} />
+                                        <h3 className={`text-xl font-semibold mb-2 ${textColor}`}>{t.noJobsTitle}</h3>
+                                        <p className={`${subTextColor} mb-6`}>{t.noJobsBody}</p>
+                                        <Link
+                                            href={localizedPath('/homepage')}
+                                            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white font-semibold rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors"
+                                        >
+                                            {t.backHome}
+                                            <ArrowRight className="w-4 h-4" />
+                                        </Link>
+                                    </div>
                                 ) : (
-                                    <Link
-                                        href={route('login')}
-                                        className="group sr-cta-sheen px-5 py-2.5 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white text-sm font-bold rounded-xl hover:from-[#439600] hover:to-emerald-500 shadow-lg shadow-emerald-600/20 transition-all"
-                                    >
-                                        <RollButtonContent>
-                                            <span>{t.signIn}</span>
-                                        </RollButtonContent>
-                                    </Link>
+                                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {filteredJobs.map((job) => (
+                                            <div key={job.id} className="job-card-anim h-full">
+                                                <CandidateJobCard
+                                                    job={job}
+                                                    onViewDetails={handleViewDetails}
+                                                    onApply={handleApply}
+                                                    isDark={isDark}
+                                                    isAuthenticated={isAuthenticated}
+                                                    onSaveJob={handleSaveJob}
+                                                    savedJobs={savedJobs}
+                                                />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                {jobsPagination && jobsPagination.last_page > 1 && (
+                                    <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-emerald-500/15 pt-6 text-sm text-slate-600 dark:text-slate-300">
+                                        <div>
+                                            {t.showing}{' '}
+                                            <span className="font-semibold text-[#06281E] dark:text-white">
+                                                {jobsPagination.from ?? 0}
+                                            </span>
+                                            {' - '}
+                                            <span className="font-semibold text-[#06281E] dark:text-white">
+                                                {jobsPagination.to ?? 0}
+                                            </span>
+                                            {` ${t.of} `}
+                                            <span className="font-semibold text-[#06281E] dark:text-white">
+                                                {jobsPagination.total ?? 0}
+                                            </span>{' '}
+                                            {t.jobsWord}
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                disabled={jobsPagination.current_page <= 1}
+                                                onClick={() => handlePageChange(jobsPagination.current_page - 1)}
+                                                className="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-white dark:bg-[#0A1F17] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                            >
+                                                {t.previous}
+                                            </button>
+                                            <span className="px-3 font-medium">
+                                                {t.pageWord} {jobsPagination.current_page} {t.of} {jobsPagination.last_page}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                disabled={jobsPagination.current_page >= jobsPagination.last_page}
+                                                onClick={() => handlePageChange(jobsPagination.current_page + 1)}
+                                                className="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-white dark:bg-[#0A1F17] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
+                                            >
+                                                {t.next}
+                                            </button>
+                                        </div>
+                                    </div>
                                 )}
                             </div>
+
+                            {/* Modals */}
+                            <JobDetailsModal
+                                job={selectedJob}
+                                isOpen={showDetailsModal}
+                                onClose={handleCloseModal}
+                                hasApplied={false}
+                                onApply={handleApply}
+                            />
                         </div>
-                    </div>
-                </div>
-
-                {/* Filters Section */}
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-                    <div className={`${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100 shadow-sm'} rounded-2xl border p-6`}>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            {/* Search Input */}
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
-                                </div>
-                                <input
-                                    type="text"
-                                    aria-label={t.searchLabel}
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                    placeholder={t.searchPlaceholder}
-                                    className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
-                                        isDark ? 'bg-[#04120D] border-emerald-500/25 text-white placeholder:text-slate-500' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
-                                    }`}
-                                />
-                            </div>
-
-                            {/* Job Type Filter */}
-                            <select
-                                aria-label={t.typeLabel}
-                                value={selectedType}
-                                onChange={(e) => setSelectedType(e.target.value)}
-                                className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
-                                    isDark ? 'bg-[#04120D] border-emerald-500/25 text-white' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
-                                }`}
-                            >
-                                <option value="">{t.allTypes}</option>
-                                {jobTypes.map((type) => (
-                                    <option key={type} value={type}>
-                                        {type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                                    </option>
-                                ))}
-                            </select>
-
-                            {/* Location Filter */}
-                            <div className="relative">
-                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                    </svg>
-                                </div>
-                                <input
-                                    type="text"
-                                    aria-label={t.locationLabel}
-                                    placeholder={t.locationPlaceholder}
-                                    value={selectedLocation}
-                                    onChange={(e) => setSelectedLocation(e.target.value)}
-                                    className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
-                                        isDark ? 'bg-[#04120D] border-emerald-500/25 text-white placeholder:text-slate-500' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
-                                    }`}
-                                />
-                            </div>
-
-                            {/* Clear Filters Button */}
-                            <button
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setSelectedType('');
-                                    setSelectedLocation('');
-                                }}
-                                className="px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors font-semibold shadow-sm"
-                            >
-                                {t.clearFilters}
-                            </button>
-                        </div>
-
-                        {/* Active Filters Display */}
-                        <AnimatePresence>
-                            {(searchQuery || selectedType || selectedLocation) && (
-                                <motion.div
-                                    initial={{ opacity: 0, y: -6 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    exit={{ opacity: 0, y: -6 }}
-                                    className="mt-4 flex flex-wrap gap-2"
-                                >
-                                    {searchQuery && (
-                                        <motion.span
-                                            layout
-                                            initial={{ scale: 0.9, opacity: 0 }}
-                                            animate={{ scale: 1, opacity: 1 }}
-                                            exit={{ scale: 0.9, opacity: 0 }}
-                                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-[#2E6B00] dark:bg-emerald-500/20 dark:text-emerald-300"
-                                        >
-                                            Search: {searchQuery}
-                                            <button onClick={() => setSearchQuery('')} className="ml-2 hover:opacity-75">×</button>
-                                        </motion.span>
-                                    )}
-                                    {selectedType && (
-                                        <motion.span
-                                            layout
-                                            initial={{ scale: 0.9, opacity: 0 }}
-                                            animate={{ scale: 1, opacity: 1 }}
-                                            exit={{ scale: 0.9, opacity: 0 }}
-                                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-300"
-                                        >
-                                            Type: {selectedType}
-                                            <button onClick={() => setSelectedType('')} className="ml-2 hover:opacity-75">×</button>
-                                        </motion.span>
-                                    )}
-                                    {selectedLocation && (
-                                        <motion.span
-                                            layout
-                                            initial={{ scale: 0.9, opacity: 0 }}
-                                            animate={{ scale: 1, opacity: 1 }}
-                                            exit={{ scale: 0.9, opacity: 0 }}
-                                            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-800 dark:bg-teal-500/20 dark:text-teal-300"
-                                        >
-                                            Location: {selectedLocation}
-                                            <button onClick={() => setSelectedLocation('')} className="ml-2 hover:opacity-75">×</button>
-                                        </motion.span>
-                                    )}
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </div>
-                </div>
-
-                {/* Main Content */}
-                <div id="jobs-grid-container" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-                    <h2 className={`text-xl font-bold mb-6 ${textColor}`}>
-                        {t.sectionHeading}
-                    </h2>
-                    {!filteredJobs || filteredJobs.length === 0 ? (
-                        <div className={`text-center py-16 rounded-2xl border animate-fadeUp ${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100'}`}>
-                            <Briefcase className={`w-16 h-16 mx-auto mb-4 ${subTextColor}`} />
-                            <h3 className={`text-xl font-semibold mb-2 ${textColor}`}>{t.noJobsTitle}</h3>
-                            <p className={`${subTextColor} mb-6`}>{t.noJobsBody}</p>
-                            <Link
-                                href={localizedPath('/homepage')}
-                                className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white font-semibold rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors"
-                            >
-                                {t.backHome}
-                                <ArrowRight className="w-4 h-4" />
-                            </Link>
-                        </div>
-                    ) : (
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                            {filteredJobs.map((job) => (
-                                <div key={job.id} className="job-card-anim h-full">
-                                    <CandidateJobCard
-                                        job={job}
-                                        onViewDetails={handleViewDetails}
-                                        onApply={handleApply}
-                                        isDark={isDark}
-                                        isAuthenticated={isAuthenticated}
-                                        onSaveJob={handleSaveJob}
-                                        savedJobs={savedJobs}
-                                    />
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                    {jobsPagination && jobsPagination.last_page > 1 && (
-                        <div className="mt-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-emerald-500/15 pt-6 text-sm text-slate-600 dark:text-slate-300">
-                            <div>
-                                {t.showing}{' '}
-                                <span className="font-semibold text-[#06281E] dark:text-white">
-                                    {jobsPagination.from ?? 0}
-                                </span>
-                                {' - '}
-                                <span className="font-semibold text-[#06281E] dark:text-white">
-                                    {jobsPagination.to ?? 0}
-                                </span>
-                                {` ${t.of} `}
-                                <span className="font-semibold text-[#06281E] dark:text-white">
-                                    {jobsPagination.total ?? 0}
-                                </span>{' '}
-                                {t.jobsWord}
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    disabled={jobsPagination.current_page <= 1}
-                                    onClick={() => handlePageChange(jobsPagination.current_page - 1)}
-                                    className="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-white dark:bg-[#0A1F17] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
-                                >
-                                    {t.previous}
-                                </button>
-                                <span className="px-3 font-medium">
-                                    {t.pageWord} {jobsPagination.current_page} {t.of} {jobsPagination.last_page}
-                                </span>
-                                <button
-                                    type="button"
-                                    disabled={jobsPagination.current_page >= jobsPagination.last_page}
-                                    onClick={() => handlePageChange(jobsPagination.current_page + 1)}
-                                    className="px-4 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-white dark:bg-[#0A1F17] hover:bg-emerald-50 dark:hover:bg-emerald-500/15 disabled:opacity-40 disabled:cursor-not-allowed font-medium transition"
-                                >
-                                    {t.next}
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </div>
-
-                {/* Modals */}
-                <JobDetailsModal
-                    job={selectedJob}
-                    isOpen={showDetailsModal}
-                    onClose={handleCloseModal}
-                    hasApplied={false}
-                    onApply={handleApply}
-                />
-                </div>
-            </HomepageLayout>
-        </>
-    );
+                    </HomepageLayout>
+                </>
+                );
 }
 
-export default function PublicJobListings(props) {
+                export default function PublicJobListings(props) {
     return (
-        <ThemeProvider>
-            <LanguageProvider>
-                <PublicJobListingsContent {...props} />
-            </LanguageProvider>
-        </ThemeProvider>
-    );
+                <ThemeProvider>
+                    <LanguageProvider>
+                        <PublicJobListingsContent {...props} />
+                    </LanguageProvider>
+                </ThemeProvider>
+                );
 }

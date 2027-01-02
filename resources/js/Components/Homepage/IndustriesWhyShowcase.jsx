@@ -37,11 +37,10 @@ export default function IndustriesWhyShowcase({
     return (
         <section
             id="industries"
-            className={`relative overflow-hidden border-t py-20 lg:py-24 ${
-                isDark
-                    ? 'border-emerald-500/15 bg-[#061A13]'
-                    : 'border-emerald-100 bg-white'
-            }`}
+            className={`relative overflow-hidden border-t py-20 lg:py-24 ${isDark
+                ? 'border-emerald-500/15 bg-[#061A13]'
+                : 'border-emerald-100 bg-white'
+                }`}
         >
             {/* Subtle Ambient Emerald Backdrop */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -49,16 +48,15 @@ export default function IndustriesWhyShowcase({
                 <div className="absolute -bottom-24 right-1/4 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl dark:bg-[#50B000]/10" />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
                     {/* Left Column: Interactive Surveying Teams Grid */}
                     <div className="lg:col-span-7">
                         <span
-                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] ${
-                                isDark
-                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                    : 'border-emerald-200 bg-emerald-50/80 text-[#3A8400]'
-                            }`}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] ${isDark
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                : 'border-emerald-200 bg-emerald-50/80 text-[#3A8400]'
+                                }`}
                         >
                             <span
                                 aria-hidden="true"
@@ -78,9 +76,8 @@ export default function IndustriesWhyShowcase({
 
                         {industriesCopy.intro && (
                             <p
-                                className={`mt-4 max-w-2xl text-sm leading-relaxed sm:text-base ${
-                                    isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                }`}
+                                className={`mt-4 max-w-2xl text-sm leading-relaxed sm:text-base ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                    }`}
                             >
                                 {industriesCopy.intro}
                             </p>
@@ -103,35 +100,32 @@ export default function IndustriesWhyShowcase({
                                             type="button"
                                             aria-pressed={isSelected}
                                             onClick={() => setSelectedIdx(idx)}
-                                            className={`group relative flex h-full w-full items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] ${
-                                                isSelected
-                                                    ? isDark
-                                                        ? 'border-emerald-400/60 bg-gradient-to-r from-[#0D2B20] to-[#092018] shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-400/20'
-                                                        : 'border-[#50B000]/60 bg-gradient-to-r from-emerald-50/90 to-white shadow-md shadow-emerald-950/8 ring-1 ring-[#50B000]/15'
-                                                    : isDark
-                                                        ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-emerald-400/45'
-                                                        : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/45 hover:bg-white hover:shadow-sm'
-                                            }`}
+                                            className={`group relative flex h-full w-full items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] ${isSelected
+                                                ? isDark
+                                                    ? 'border-emerald-400/60 bg-gradient-to-r from-[#0D2B20] to-[#092018] shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-400/20'
+                                                    : 'border-[#50B000]/60 bg-gradient-to-r from-emerald-50/90 to-white shadow-md shadow-emerald-950/8 ring-1 ring-[#50B000]/15'
+                                                : isDark
+                                                    ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-emerald-400/45'
+                                                    : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/45 hover:bg-white hover:shadow-sm'
+                                                }`}
                                         >
                                             {/* Animated Top Accent Bar */}
                                             <span
                                                 aria-hidden="true"
-                                                className={`absolute inset-x-0 top-0 h-[2.5px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-300 ${
-                                                    isSelected
-                                                        ? 'scale-x-100'
-                                                        : 'scale-x-0 group-hover:scale-x-100'
-                                                }`}
+                                                className={`absolute inset-x-0 top-0 h-[2.5px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-300 ${isSelected
+                                                    ? 'scale-x-100'
+                                                    : 'scale-x-0 group-hover:scale-x-100'
+                                                    }`}
                                             />
 
                                             <div className="flex min-w-0 items-center gap-3">
                                                 <span
-                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${
-                                                        isSelected
-                                                            ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/25'
-                                                            : isDark
-                                                                ? 'bg-emerald-500/15 text-emerald-400'
-                                                                : 'bg-[#50B000]/15 text-[#50B000]'
-                                                    }`}
+                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${isSelected
+                                                        ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/25'
+                                                        : isDark
+                                                            ? 'bg-emerald-500/15 text-emerald-400'
+                                                            : 'bg-[#50B000]/15 text-[#50B000]'
+                                                        }`}
                                                 >
                                                     <IndustryIcon size={18} />
                                                 </span>
@@ -159,11 +153,10 @@ export default function IndustriesWhyShowcase({
                         {/* Animated Tailored Workflow-Fit Spotlight Strip */}
                         {activeIndustry && activeDetail && (
                             <div
-                                className={`mt-5 rounded-2xl border p-5 backdrop-blur-md transition-colors ${
-                                    isDark
-                                        ? 'border-emerald-500/30 bg-[#0A2219]/90'
-                                        : 'border-emerald-200 bg-gradient-to-r from-emerald-50/85 via-white to-emerald-50/50 shadow-sm'
-                                }`}
+                                className={`mt-5 rounded-2xl border p-5 backdrop-blur-md transition-colors ${isDark
+                                    ? 'border-emerald-500/30 bg-[#0A2219]/90'
+                                    : 'border-emerald-200 bg-gradient-to-r from-emerald-50/85 via-white to-emerald-50/50 shadow-sm'
+                                    }`}
                             >
                                 <AnimatePresence mode="wait">
                                     <motion.div
@@ -188,9 +181,8 @@ export default function IndustriesWhyShowcase({
                                                 </span>
                                             </div>
                                             <p
-                                                className={`mt-1.5 text-sm leading-relaxed ${
-                                                    isDark ? 'text-slate-200' : 'text-[#314A3F]'
-                                                }`}
+                                                className={`mt-1.5 text-sm leading-relaxed ${isDark ? 'text-slate-200' : 'text-[#314A3F]'
+                                                    }`}
                                             >
                                                 {activeDetail.focus}
                                             </p>
@@ -199,11 +191,10 @@ export default function IndustriesWhyShowcase({
                                                     {activeDetail.modules.map((mod) => (
                                                         <span
                                                             key={mod}
-                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-                                                                isDark
-                                                                    ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
-                                                                    : 'border-emerald-200 bg-white text-[#3A8400]'
-                                                            }`}
+                                                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${isDark
+                                                                ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
+                                                                : 'border-emerald-200 bg-white text-[#3A8400]'
+                                                                }`}
                                                         >
                                                             <CheckCircle2 size={11} className="text-[#50B000]" />
                                                             {mod}

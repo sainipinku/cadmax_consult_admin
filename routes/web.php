@@ -1300,6 +1300,9 @@ Route::get('/register', function() {
     return Inertia::render('Register');
 })->name('register');
 Route::get('/login', [AdminAuthController::class, 'login'])->name('login');
+Route::get('/auth/session-status', [AdminAuthController::class, 'sessionStatus'])
+    ->withoutMiddleware([\App\Http\Middleware\HandleInertiaRequests::class, \App\Http\Middleware\SeoMetadataMiddleware::class])
+    ->name('auth.session.status');
 Route::post('/verify', [AdminAuthController::class, 'verify'])->name('auth.login');
 Route::post('/member-verify', [AdminAuthController::class, 'memberVerify'])->name('member.verify');
 Route::redirect('/admin/login', '/login')->name('admin.login');

@@ -17,6 +17,8 @@ import {
     serializeJsonLd,
 } from '@/lib/seoSchema';
 import {
+    LivingPhotoStage,
+    OpticalDepthFrame,
     PixelBarPrimitive,
     RollButtonContent,
     ScrambleText,
@@ -599,443 +601,527 @@ function HomepageContent() {
 
     return (
         <>
-        <Head title={pageTitle}>
-            <meta head-key="description" name="description" content={pageDescription} />
-            <meta head-key="robots" name="robots" content="index, follow" />
-            <link head-key="canonical" rel="canonical" href={canonical} />
-            {alternates.en && <link head-key="hreflang-en" rel="alternate" hrefLang="en" href={alternates.en} />}
-            {alternates.hi && <link head-key="hreflang-hi" rel="alternate" hrefLang="hi" href={alternates.hi} />}
-            {alternates['x-default'] && <link head-key="hreflang-x-default" rel="alternate" hrefLang="x-default" href={alternates['x-default']} />}
-            <meta head-key="og:type" property="og:type" content="website" />
-            <meta head-key="og:locale" property="og:locale" content={ogLocale} />
-            <meta head-key="og:locale:alternate" property="og:locale:alternate" content={ogLocaleAlt} />
-            <meta head-key="og:title" property="og:title" content={pageTitle} />
-            <meta head-key="og:description" property="og:description" content={pageDescription} />
-            <meta head-key="og:url" property="og:url" content={canonical} />
-            <meta head-key="og:image" property="og:image" content={ogImage} />
-            <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
-            <meta head-key="twitter:title" name="twitter:title" content={pageTitle} />
-            <meta head-key="twitter:description" name="twitter:description" content={pageDescription} />
-            <meta head-key="twitter:image" name="twitter:image" content={ogImage} />
-            <script type="application/ld+json" head-key="jsonld-0">
-                {serializeJsonLd(buildHomepageSchema(origin, locale))}
-            </script>
-        </Head>
-        <div ref={rootRef} className={isDark ? 'bg-[#04120D] text-white' : 'bg-[#F8FAF9] text-[#06281E]'}>
-            {/* ============================================================== */}
-            {/* 1. HERO SECTION (SCROLL-DRIVEN & INTERACTIVE 4-STEP FLOW)      */}
-            {/* ============================================================== */}
-            <section
-                id="top-hero"
-                ref={heroSectionRef}
-                className={`relative overflow-x-clip ${
-                    scrollFlowEnabled ? 'lg:min-h-[295vh]' : ''
-                } ${
-                    isDark
-                        ? 'bg-gradient-to-br from-[#04120D] via-[#08241C] to-[#061A13]'
-                        : 'bg-gradient-to-br from-[#F8FAF9] via-[#EEF7F1] to-white'
-                }`}
-            >
-                {/* Sticky Viewport Frame on Desktop when Scroll Flow is Enabled */}
-                <div
-                    className={`relative ${
-                        scrollFlowEnabled
+            <Head title={pageTitle}>
+                <meta head-key="description" name="description" content={pageDescription} />
+                <meta head-key="robots" name="robots" content="index, follow" />
+                <link head-key="canonical" rel="canonical" href={canonical} />
+                {alternates.en && <link head-key="hreflang-en" rel="alternate" hrefLang="en" href={alternates.en} />}
+                {alternates.hi && <link head-key="hreflang-hi" rel="alternate" hrefLang="hi" href={alternates.hi} />}
+                {alternates['x-default'] && <link head-key="hreflang-x-default" rel="alternate" hrefLang="x-default" href={alternates['x-default']} />}
+                <meta head-key="og:type" property="og:type" content="website" />
+                <meta head-key="og:locale" property="og:locale" content={ogLocale} />
+                <meta head-key="og:locale:alternate" property="og:locale:alternate" content={ogLocaleAlt} />
+                <meta head-key="og:title" property="og:title" content={pageTitle} />
+                <meta head-key="og:description" property="og:description" content={pageDescription} />
+                <meta head-key="og:url" property="og:url" content={canonical} />
+                <meta head-key="og:image" property="og:image" content={ogImage} />
+                <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
+                <meta head-key="twitter:title" name="twitter:title" content={pageTitle} />
+                <meta head-key="twitter:description" name="twitter:description" content={pageDescription} />
+                <meta head-key="twitter:image" name="twitter:image" content={ogImage} />
+                <script type="application/ld+json" head-key="jsonld-0">
+                    {serializeJsonLd(buildHomepageSchema(origin, locale))}
+                </script>
+            </Head>
+            <div ref={rootRef} className={isDark ? 'bg-[#04120D] text-white' : 'bg-[#F8FAF9] text-[#06281E]'}>
+                {/* ============================================================== */}
+                {/* 1. HERO SECTION (SCROLL-DRIVEN & INTERACTIVE 4-STEP FLOW)      */}
+                {/* ============================================================== */}
+                <section
+                    id="top-hero"
+                    ref={heroSectionRef}
+                    className={`relative overflow-x-clip ${scrollFlowEnabled ? 'lg:min-h-[295vh]' : ''
+                        } ${isDark
+                            ? 'bg-gradient-to-br from-[#04120D] via-[#08241C] to-[#061A13]'
+                            : 'bg-gradient-to-br from-[#F8FAF9] via-[#EEF7F1] to-white'
+                        }`}
+                >
+                    {/* Sticky Viewport Frame on Desktop when Scroll Flow is Enabled */}
+                    <div
+                        className={`relative ${scrollFlowEnabled
                             ? 'pt-28 pb-12 lg:sticky lg:top-0 lg:flex lg:min-h-screen lg:flex-col lg:justify-center lg:pt-[86px] lg:pb-6'
                             : 'pt-28 pb-16 lg:pt-32 lg:pb-20'
-                    }`}
-                >
-                {/* Survey grid, topographic contour glow & DrawSVG elevation lines */}
-                <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                    <div aria-hidden="true" className="hero-survey-grid absolute inset-0" />
-                    <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#50B000]/16 blur-3xl" />
-                    <div className="absolute bottom-0 -left-24 h-80 w-80 rounded-full bg-emerald-500/14 blur-3xl" />
-                    <svg
-                        viewBox="0 0 1200 640"
-                        fill="none"
-                        aria-hidden="true"
-                        className="h-full w-full opacity-25 dark:opacity-20"
-                        preserveAspectRatio="xMidYMid slice"
+                            }`}
                     >
-                        <path
-                            className="hero-topo-path"
-                            d="M-40 520 C 180 420, 340 560, 560 440 C 780 320, 960 480, 1240 330"
-                            stroke="#50B000"
-                            strokeWidth="1.35"
-                            strokeOpacity="0.45"
-                        />
-                        <path
-                            className="hero-topo-path"
-                            d="M-60 420 C 190 310, 390 470, 620 340 C 850 210, 990 360, 1260 220"
-                            stroke="#10B981"
-                            strokeWidth="1.15"
-                            strokeOpacity="0.35"
-                        />
-                        <path
-                            className="hero-topo-path"
-                            d="M40 160 C 260 60, 490 220, 740 120 C 960 35, 1080 140, 1260 70"
-                            stroke="#50B000"
-                            strokeWidth="1"
-                            strokeDasharray="6 6"
-                            strokeOpacity="0.32"
-                        />
-                    </svg>
-                </div>
-
-                <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="grid items-center gap-10 lg:grid-cols-12 xl:gap-12">
-                        {/* Left Column */}
-                        <div className="lg:col-span-6">
-                            <div
-                                className={`hero-stagger inline-flex flex-wrap items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-wider ${
-                                    isDark
-                                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                        : 'border-emerald-200 bg-white/95 text-[#3A8400] shadow-sm'
-                                }`}
-                            >
-                                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#50B000] animate-pulse" />
-                                <Sparkles size={14} className="text-[#50B000] dark:text-emerald-400" />
-                                {isHindi ? (
-                                    <span>{t.hero.badgeBrand}</span>
-                                ) : (
-                                    <ScrambleText text={t.hero.badgeBrand} trigger="mount" duration={0.7} />
-                                )}
-                                <span className="opacity-40">|</span>
-                                <span className="normal-case font-semibold">
-                                    {t.hero.badgeTagline}
-                                </span>
-                            </div>
-
-                            <SplitHeading
-                                as="h1"
-                                variant="lines"
-                                immediate
-                                stagger={0.1}
-                                duration={0.9}
-                                aria-label={t.hero.h1Aria}
-                                className="mt-6 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl xl:text-[3.35rem] xl:leading-[1.08]"
-                            >
-                                {t.hero.h1Start}{' '}
-                                <span className="bg-gradient-to-r from-[#50B000] via-emerald-500 to-[#80D000] bg-clip-text text-transparent">
-                                    {t.hero.h1Highlight}
-                                </span>{' '}
-                                {t.hero.h1End}
-                            </SplitHeading>
-
-                            <p
-                                className={`hero-stagger mt-5 max-w-xl text-base leading-relaxed sm:text-lg ${
-                                    isDark ? 'text-slate-200' : 'text-[#314A3F]'
-                                }`}
-                            >
-                                {t.hero.p1}
-                            </p>
-
-                            <p
-                                className={`hero-stagger mt-3.5 max-w-xl text-sm leading-relaxed sm:text-base ${
-                                    isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                }`}
-                            >
-                                {t.hero.p2}
-                            </p>
-
-                            <p
-                                className={`hero-stagger mt-4 inline-flex items-center gap-2 text-sm font-semibold sm:text-base ${
-                                    isDark ? 'text-emerald-300' : 'text-[#3A8400]'
-                                }`}
-                            >
-                                <CheckCircle2 size={18} className="text-[#50B000] shrink-0" />
-                                {t.hero.trustLine}
-                            </p>
-
-                            {/* Connected Team Role Chips (highlight dynamically with active flow step) */}
-                            {heroRoleChips.length > 0 && (
-                                <div className="hero-stagger mt-4 flex flex-wrap gap-2">
-                                    {heroRoleChips.map((chip, idx) => {
-                                        const ChipIcon = chip.icon;
-                                        const isRoleActive = activeStepRoles.includes(idx);
-                                        return (
-                                            <span
-                                                key={chip.label}
-                                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-300 ${
-                                                    isRoleActive
-                                                        ? isDark
-                                                            ? 'border-emerald-400/75 bg-emerald-500/20 text-white ring-1 ring-[#50B000]/45 shadow-sm shadow-emerald-900/40'
-                                                            : 'border-[#50B000] bg-emerald-50 text-[#1F4E00] ring-1 ring-[#50B000]/25 shadow-sm'
-                                                        : isDark
-                                                            ? 'border-emerald-500/20 bg-white/5 text-slate-300 opacity-75'
-                                                            : 'border-emerald-200/80 bg-white/85 text-[#223F33] opacity-80 shadow-sm'
-                                                }`}
-                                            >
-                                                <ChipIcon
-                                                    size={12}
-                                                    className={`shrink-0 transition-colors ${
-                                                        isRoleActive
-                                                            ? 'text-[#50B000] dark:text-emerald-300'
-                                                            : 'text-[#50B000]/75 dark:text-emerald-400/75'
-                                                    }`}
-                                                />
-                                                <span>{chip.label}</span>
-                                                {isRoleActive && (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="h-1.5 w-1.5 rounded-full bg-[#50B000] animate-pulse"
-                                                    />
-                                                )}
-                                            </span>
-                                        );
-                                    })}
+                        {/* Survey grid, topographic contour glow & DrawSVG elevation lines */}
+                        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                            {isDark && (
+                                <div className="absolute inset-0 opacity-30">
+                                    <LivingPhotoStage
+                                        src="/images/cinematic/hero-survey-corridor.jpg"
+                                        depthSrc="/images/cinematic/hero-survey-corridor-depth.jpg"
+                                        alt=""
+                                        preset="corridor-laser"
+                                        intensity={0.45}
+                                        interactive={false}
+                                        priority
+                                        showFilmGrain={false}
+                                        className="h-full w-full"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-r from-[#04120D] via-[#04120D]/82 to-[#04120D]/45" />
                                 </div>
                             )}
+                            <div aria-hidden="true" className="hero-survey-grid absolute inset-0" />
+                            <div className="absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#50B000]/16 blur-3xl" />
+                            <div className="absolute bottom-0 -left-24 h-80 w-80 rounded-full bg-emerald-500/14 blur-3xl" />
+                            <svg
+                                viewBox="0 0 1200 640"
+                                fill="none"
+                                aria-hidden="true"
+                                className="h-full w-full opacity-25 dark:opacity-20"
+                                preserveAspectRatio="xMidYMid slice"
+                            >
+                                <path
+                                    className="hero-topo-path"
+                                    d="M-40 520 C 180 420, 340 560, 560 440 C 780 320, 960 480, 1240 330"
+                                    stroke="#50B000"
+                                    strokeWidth="1.35"
+                                    strokeOpacity="0.45"
+                                />
+                                <path
+                                    className="hero-topo-path"
+                                    d="M-60 420 C 190 310, 390 470, 620 340 C 850 210, 990 360, 1260 220"
+                                    stroke="#10B981"
+                                    strokeWidth="1.15"
+                                    strokeOpacity="0.35"
+                                />
+                                <path
+                                    className="hero-topo-path"
+                                    d="M40 160 C 260 60, 490 220, 740 120 C 960 35, 1080 140, 1260 70"
+                                    stroke="#50B000"
+                                    strokeWidth="1"
+                                    strokeDasharray="6 6"
+                                    strokeOpacity="0.32"
+                                />
+                            </svg>
+                        </div>
 
-                            <div className="hero-stagger mt-7 flex flex-wrap items-center gap-4">
-                                <div className="animated-funnel-border rounded-2xl p-[1.5px] shadow-xl shadow-emerald-600/20">
+                        <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
+                            <div className="grid items-center gap-10 lg:grid-cols-12 xl:gap-12">
+                                {/* Left Column */}
+                                <div className="min-w-0 lg:col-span-6">
+                                    <div
+                                        className={`hero-stagger inline-flex flex-wrap items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-wider ${isDark
+                                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                            : 'border-emerald-200 bg-white/95 text-[#3A8400] shadow-sm'
+                                            }`}
+                                    >
+                                        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#50B000] animate-pulse" />
+                                        <Sparkles size={14} className="text-[#50B000] dark:text-emerald-400" />
+                                                {isHindi ? (
+                                                    <span>{t.hero.badgeBrand}</span>
+                                                ) : (
+                                                    <ScrambleText text={t.hero.badgeBrand} trigger="mount" duration={0.7} />
+                                                )}
+                                                <span className="opacity-40">|</span>
+                                                <span className="normal-case font-semibold">
+                                                    {t.hero.badgeTagline}
+                                                </span>
+                                            </div>
+
+                                            <SplitHeading
+                                                as="h1"
+                                                variant="lines"
+                                                immediate
+                                                stagger={0.1}
+                                                duration={0.9}
+                                                aria-label={t.hero.h1Aria}
+                                                className="mt-6 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl xl:text-[3.35rem] xl:leading-[1.08]"
+                                            >
+                                                {t.hero.h1Start}{' '}
+                                                <span className="bg-gradient-to-r from-[#50B000] via-emerald-500 to-[#80D000] bg-clip-text text-transparent">
+                                                    {t.hero.h1Highlight}
+                                                </span>{' '}
+                                                {t.hero.h1End}
+                                            </SplitHeading>
+
+                                            <p
+                                                className={`hero-stagger mt-5 max-w-xl text-base leading-relaxed sm:text-lg ${isDark ? 'text-slate-200' : 'text-[#314A3F]'
+                                                    }`}
+                                            >
+                                                {t.hero.p1}
+                                            </p>
+
+                                            <p
+                                                className={`hero-stagger mt-3.5 max-w-xl text-sm leading-relaxed sm:text-base ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                    }`}
+                                            >
+                                                {t.hero.p2}
+                                            </p>
+
+                                            <p
+                                                className={`hero-stagger mt-4 inline-flex items-center gap-2 text-sm font-semibold sm:text-base ${isDark ? 'text-emerald-300' : 'text-[#3A8400]'
+                                                    }`}
+                                            >
+                                                <CheckCircle2 size={18} className="text-[#50B000] shrink-0" />
+                                                {t.hero.trustLine}
+                                            </p>
+
+                                            {/* Connected Team Role Chips (highlight dynamically with active flow step) */}
+                                            {heroRoleChips.length > 0 && (
+                                                <div className="hero-stagger mt-4 flex flex-wrap gap-2">
+                                                    {heroRoleChips.map((chip, idx) => {
+                                                        const ChipIcon = chip.icon;
+                                                        const isRoleActive = activeStepRoles.includes(idx);
+                                                        return (
+                                                            <span
+                                                                key={chip.label}
+                                                                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-300 ${isRoleActive
+                                                                    ? isDark
+                                                                        ? 'border-emerald-400/75 bg-emerald-500/20 text-white ring-1 ring-[#50B000]/45 shadow-sm shadow-emerald-900/40'
+                                                                        : 'border-[#50B000] bg-emerald-50 text-[#1F4E00] ring-1 ring-[#50B000]/25 shadow-sm'
+                                                                    : isDark
+                                                                        ? 'border-emerald-500/20 bg-white/5 text-slate-300 opacity-75'
+                                                                        : 'border-emerald-200/80 bg-white/85 text-[#223F33] opacity-80 shadow-sm'
+                                                                    }`}
+                                                            >
+                                                                <ChipIcon
+                                                                    size={12}
+                                                                    className={`shrink-0 transition-colors ${isRoleActive
+                                                                        ? 'text-[#50B000] dark:text-emerald-300'
+                                                                        : 'text-[#50B000]/75 dark:text-emerald-400/75'
+                                                                        }`}
+                                                                />
+                                                                <span>{chip.label}</span>
+                                                                {isRoleActive && (
+                                                                    <span
+                                                                        aria-hidden="true"
+                                                                        className="h-1.5 w-1.5 rounded-full bg-[#50B000] animate-pulse"
+                                                                    />
+                                                                )}
+                                                            </span>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+
+                                            <div className="hero-stagger mt-7 flex flex-wrap items-center gap-4">
+                                                <div className="animated-funnel-border rounded-2xl p-[1.5px] shadow-xl shadow-emerald-600/20">
+                                                    <button
+                                                        type="button"
+                                                        onClick={openDemo}
+                                                        className="group sr-cta-sheen whitespace-nowrap inline-flex items-center gap-2.5 rounded-[14px] bg-gradient-to-r from-[#50B000] to-emerald-600 px-7 py-3.5 text-sm font-bold text-white transition-all hover:from-[#439600] hover:to-emerald-500 sm:text-base"
+                                                    >
+                                                        <RollButtonContent>
+                                                            <CalendarCheck size={18} />
+                                                            <span>{t.hero.primaryCta}</span>
+                                                        </RollButtonContent>
+                                                    </button>
+                                                </div>
+                                                <a
+                                                    href="#features"
+                                                    className={`group sr-cta-sheen whitespace-nowrap inline-flex items-center gap-2 rounded-xl border px-7 py-3.5 text-sm font-bold transition-all sm:text-base ${isDark
+                                                        ? 'border-emerald-500/35 bg-white/5 text-white hover:bg-emerald-500/15'
+                                                        : 'border-emerald-200 bg-white text-[#06281E] shadow-sm hover:border-[#50B000] hover:bg-emerald-50'
+                                                        }`}
+                                                >
+                                                    <span>{t.hero.secondaryCta}</span>
+                                                    <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />
+                                                </a>
+                                            </div>
+                                        </div>
+
+                                    {/* Right Column: Low-Key Optical Studio Bay + Interactive 4-Step Command Center */}
+                                    <div className="min-w-0 lg:col-span-6">
+                                        <OpticalDepthFrame
+                                            tone="lowkey"
+                                            badge={
+                                                isHindi
+                                                    ? 'लाइव कॉरिडोर ऑप्टिक्स · लो-की स्टूडियो'
+                                                    : 'LIVE CORRIDOR OPTICS · LOW-KEY STUDIO'
+                                            }
+                                            coordinates={`STEP 0${activeHeroStep + 1} / 04 · EDM ACTIVE`}
+                                            className="hero-float-card"
+                                            innerClassName="relative"
+                                        >
+                                            {/* Living Photo Cinemagraph Header Strip (Total Station EDM Laser Corridor) */}
+                                            <div className="relative h-40 w-full overflow-hidden border-b border-emerald-500/20 sm:h-48">
+                                                <LivingPhotoStage
+                                                    src="/images/cinematic/hero-survey-corridor.jpg"
+                                                    depthSrc="/images/cinematic/hero-survey-corridor-depth.jpg"
+                                                    alt="Low-key twilight highway corridor surveyed by a robotic total station emitting an emerald laser beam"
+                                                    preset="corridor-laser"
+                                                    intensity={0.78}
+                                                    priority
+                                                    className="h-full w-full"
+                                                >
+                                                    <div className="flex h-full flex-col justify-between bg-gradient-to-t from-[#030B08] via-transparent to-[#030B08]/35 p-4">
+                                                        <div className="flex items-center justify-between gap-2">
+                                                            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#04120D]/80 px-2.5 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur-md">
+                                                                <span className="h-1.5 w-1.5 rounded-full bg-[#80D000] animate-pulse" />
+                                                                {isHindi ? 'लिविंग ऑप्टिक्स' : 'LIVING PHOTO'}
+                                                            </span>
+                                                            <span className="rounded-full border border-white/15 bg-[#04120D]/75 px-2.5 py-1 font-mono text-[10px] font-semibold text-slate-200 backdrop-blur-md tabular-nums">
+                                                                EDM · ±1.5mm
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex items-end justify-between gap-3">
+                                                            <p className="text-xs font-semibold text-emerald-100/95 drop-shadow">
+                                                                {isHindi
+                                                                    ? 'टोटल स्टेशन, लाइव GPS और ऑफिस CAD — एक फ्रेम में'
+                                                                    : 'Total Station corridor feed synced directly to Office Admin'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                </LivingPhotoStage>
+                                            </div>
+
+                                            {/* Command Center Nestled in the Low-Key Studio Stage */}
+                                            <div className={`p-3 sm:p-4 ${isDark ? 'text-white' : 'text-[#06281E]'}`}>
+                                                <HeroCommandCenter
+                                                    isDark={isDark}
+                                                    isHindi={isHindi}
+                                                    heroCopy={t.hero}
+                                                    activeStepIndex={activeHeroStep}
+                                                    onSelectStep={handleSelectHeroStep}
+                                                    isScrollFlowActive={isDesktopScrollStage}
+                                                />
+                                            </div>
+                                        </OpticalDepthFrame>
+                                    </div>
+                                </div>
+
+                                {/* Interactive 4-Step Flow Explainer & Scroll-Controlled Stepper Bar */}
+                                <HeroFlowStepper
+                                    isDark={isDark}
+                                    tiles={heroTiles}
+                                    flowCopy={t.hero.flow}
+                                    activeStep={activeHeroStep}
+                                    scrollFlowEnabled={scrollFlowEnabled}
+                                    isAutoPlaying={isHeroAutoPlaying}
+                                    isDesktop={isDesktopViewport}
+                                    onSelectStep={handleSelectHeroStep}
+                                    onMoveStep={handleMoveHeroStep}
+                                    onToggleScrollFlow={handleToggleScrollFlow}
+                                    onToggleAutoPlay={handleToggleHeroAutoPlay}
+                                    onSkipHero={handleSkipHero}
+                                />
+
+                                {/* Subtle Scroll Cue Drop */}
+                                <div className="mt-5 hidden justify-center sm:flex">
                                     <button
                                         type="button"
-                                        onClick={openDemo}
-                                        className="group sr-cta-sheen whitespace-nowrap inline-flex items-center gap-2.5 rounded-[14px] bg-gradient-to-r from-[#50B000] to-emerald-600 px-7 py-3.5 text-sm font-bold text-white transition-all hover:from-[#439600] hover:to-emerald-500 sm:text-base"
+                                        onClick={() => {
+                                            if (isDesktopScrollStage && activeHeroStep < HERO_FLOW_STEP_COUNT - 1) {
+                                                handleSelectHeroStep(activeHeroStep + 1);
+                                            } else {
+                                                handleSkipHero();
+                                            }
+                                        }}
+                                        className="flex flex-col items-center gap-1.5 rounded-lg px-2 py-1 text-[10px] font-bold uppercase tracking-[0.26em] opacity-65 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000]"
                                     >
-                                        <RollButtonContent>
-                                            <CalendarCheck size={18} />
-                                            <span>{t.hero.primaryCta}</span>
-                                        </RollButtonContent>
+                                        <span>{t.hero.scrollLabel}</span>
+                                        <span
+                                            aria-hidden="true"
+                                            className="relative h-6 w-[2px] overflow-hidden rounded-full bg-emerald-500/20"
+                                        >
+                                            <span className="sr-scroll-line-inner absolute inset-x-0 top-0 h-full bg-gradient-to-b from-transparent via-[#50B000] to-emerald-400" />
+                                        </span>
                                     </button>
                                 </div>
-                                <a
-                                    href="#features"
-                                    className={`group sr-cta-sheen whitespace-nowrap inline-flex items-center gap-2 rounded-xl border px-7 py-3.5 text-sm font-bold transition-all sm:text-base ${
-                                        isDark
-                                            ? 'border-emerald-500/35 bg-white/5 text-white hover:bg-emerald-500/15'
-                                            : 'border-emerald-200 bg-white text-[#06281E] shadow-sm hover:border-[#50B000] hover:bg-emerald-50'
+                            </div>
+                        </div>
+                    </section>
+
+                            {/* ============================================================== */}
+                            {/* 2. THE PROBLEM WE SOLVE                                        */}
+                            {/* ============================================================== */}
+                            <ProblemsShowcase
+                                isDark={isDark}
+                                problems={problems}
+                                copy={t.problems}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 3. CORE FEATURES (9 MODULES)                                   */}
+                            {/* ============================================================== */}
+                            <FeaturesShowcase
+                                isDark={isDark}
+                                features={coreFeatures}
+                                copy={t.features}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 4. ADMIN PANEL PURPOSE & LIVE MODULES SHOWCASE                 */}
+                            {/* ============================================================== */}
+                            <AdminControlShowcase onOpenDemo={openDemo} />
+
+                            {/* ============================================================== */}
+                            {/* 5. HOW TRACK MY SURVEY WORKS                                   */}
+                            {/* ============================================================== */}
+                            <WorkflowShowcase
+                                isDark={isDark}
+                                steps={workflowSteps}
+                                copy={t.workflow}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 6. BUILT FOR SURVEYING PROFESSIONALS                           */}
+                            {/* ============================================================== */}
+                            <IndustriesWhyShowcase
+                                isDark={isDark}
+                                industries={industries}
+                                whyList={whyTrackMySurvey}
+                                industriesCopy={t.industries}
+                                whyCopy={t.why}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 6B. PLATFORM FAQ & AI-SEARCH DIRECT ANSWERS                    */}
+                            {/* ============================================================== */}
+                            <PlatformFaqShowcase
+                                isDark={isDark}
+                                copy={t.faq}
+                                localizedPath={localizedPath}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 6. BUILT FOR SURVEYING PROFESSIONALS                           */}
+                            {/* ============================================================== */}
+                            <IndustriesWhyShowcase
+                                isDark={isDark}
+                                industries={industries}
+                                whyList={whyTrackMySurvey}
+                                industriesCopy={t.industries}
+                                whyCopy={t.why}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 6B. PLATFORM FAQ & AI-SEARCH DIRECT ANSWERS                    */}
+                            {/* ============================================================== */}
+                            <PlatformFaqShowcase
+                                isDark={isDark}
+                                copy={t.faq}
+                                localizedPath={localizedPath}
+                                onOpenDemo={openDemo}
+                            />
+
+                            {/* ============================================================== */}
+                            {/* 7. FINAL CALL TO ACTION                                        */}
+                            {/* ============================================================== */}
+                            <section
+                                id="final-cta"
+                                className={`pt-6 pb-20 lg:pt-8 lg:pb-24 ${isDark ? 'bg-[#04120D]' : 'bg-[#F8FAF9]'
                                     }`}
-                                >
-                                    <span>{t.hero.secondaryCta}</span>
-                                    <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />
-                                </a>
-                            </div>
-                        </div>
-
-                        {/* Right Column: Interactive 4-Step Field & Office Command Center */}
-                        <div className="lg:col-span-6">
-                            <div className="hero-float-card">
-                                <HeroCommandCenter
-                                    isDark={isDark}
-                                    isHindi={isHindi}
-                                    heroCopy={t.hero}
-                                    activeStepIndex={activeHeroStep}
-                                    onSelectStep={handleSelectHeroStep}
-                                    isScrollFlowActive={isDesktopScrollStage}
-                                />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Interactive 4-Step Flow Explainer & Scroll-Controlled Stepper Bar */}
-                    <HeroFlowStepper
-                        isDark={isDark}
-                        tiles={heroTiles}
-                        flowCopy={t.hero.flow}
-                        activeStep={activeHeroStep}
-                        scrollFlowEnabled={scrollFlowEnabled}
-                        isAutoPlaying={isHeroAutoPlaying}
-                        isDesktop={isDesktopViewport}
-                        onSelectStep={handleSelectHeroStep}
-                        onMoveStep={handleMoveHeroStep}
-                        onToggleScrollFlow={handleToggleScrollFlow}
-                        onToggleAutoPlay={handleToggleHeroAutoPlay}
-                        onSkipHero={handleSkipHero}
-                    />
-
-                    {/* Subtle Scroll Cue Drop */}
-                    <div className="mt-5 hidden justify-center sm:flex">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                if (isDesktopScrollStage && activeHeroStep < HERO_FLOW_STEP_COUNT - 1) {
-                                    handleSelectHeroStep(activeHeroStep + 1);
-                                } else {
-                                    handleSkipHero();
-                                }
-                            }}
-                            className="flex flex-col items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.26em] opacity-65 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] rounded-lg px-2 py-1"
-                        >
-                            <span>{t.hero.scrollLabel}</span>
-                            <span
-                                aria-hidden="true"
-                                className="relative h-6 w-[2px] overflow-hidden rounded-full bg-emerald-500/20"
                             >
-                                <span className="sr-scroll-line-inner absolute inset-x-0 top-0 h-full bg-gradient-to-b from-transparent via-[#50B000] to-emerald-400" />
-                            </span>
-                        </button>
-                    </div>
-                </div>
-                </div>
-            </section>
+                                <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8">
+                                    <div
+                                        className={`final-cta-card lowkey-stage lowkey-rim-border relative overflow-hidden rounded-3xl p-8 text-center sm:p-14 ${isDark
+                                            ? ''
+                                            : 'text-white shadow-2xl shadow-emerald-950/25'
+                                            }`}
+                                    >
+                                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-28">
+                                            <LivingPhotoStage
+                                                src="/images/cinematic/hero-survey-corridor.jpg"
+                                                depthSrc="/images/cinematic/hero-survey-corridor-depth.jpg"
+                                                alt=""
+                                                preset="corridor-laser"
+                                                intensity={0.48}
+                                                interactive={false}
+                                                showFilmGrain={false}
+                                                className="h-full w-full"
+                                            />
+                                            <div className="absolute inset-0 bg-gradient-to-t from-[#030B08] via-[#04120D]/80 to-[#030B08]/75" />
+                                        </div>
+                                        <div className="final-cta-halo pointer-events-none absolute -top-20 right-0 h-64 w-64 rounded-full bg-[#50B000]/25 blur-3xl" />
 
-            {/* ============================================================== */}
-            {/* 2. THE PROBLEM WE SOLVE                                        */}
-            {/* ============================================================== */}
-            <ProblemsShowcase
-                isDark={isDark}
-                problems={problems}
-                copy={t.problems}
-            />
+                                        <span className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-4 py-1 text-xs font-bold uppercase tracking-widest text-emerald-300">
+                                            {t.finalCta.badge}
+                                        </span>
 
-            {/* ============================================================== */}
-            {/* 3. CORE FEATURES (9 MODULES)                                   */}
-            {/* ============================================================== */}
-            <FeaturesShowcase
-                isDark={isDark}
-                features={coreFeatures}
-                copy={t.features}
-                onOpenDemo={openDemo}
-            />
+                                        <SplitHeading
+                                            as="h2"
+                                            variant="scrub-words"
+                                            start="top 88%"
+                                            end="top 46%"
+                                            className="relative mt-5 text-3xl font-extrabold leading-tight text-white sm:text-4xl"
+                                        >
+                                            {t.finalCta.heading}
+                                        </SplitHeading>
 
-            {/* ============================================================== */}
-            {/* 4. ADMIN PANEL PURPOSE & LIVE MODULES SHOWCASE                 */}
-            {/* ============================================================== */}
-            <AdminControlShowcase onOpenDemo={openDemo} />
+                                        <p className="relative mx-auto mt-4 max-w-2xl text-base text-slate-200">
+                                            {t.finalCta.p1}
+                                        </p>
+                                        <p className="relative mx-auto mt-2 max-w-2xl text-base font-semibold text-emerald-300">
+                                            {t.finalCta.p2}
+                                        </p>
 
-            {/* ============================================================== */}
-            {/* 5. HOW TRACK MY SURVEY WORKS                                   */}
-            {/* ============================================================== */}
-            <WorkflowShowcase
-                isDark={isDark}
-                steps={workflowSteps}
-                copy={t.workflow}
-                onOpenDemo={openDemo}
-            />
+                                        <div className="relative mt-8 flex flex-wrap items-center justify-center gap-4">
+                                            <div className="animated-funnel-border rounded-2xl p-[1.5px] shadow-xl shadow-emerald-600/25">
+                                                <button
+                                                    type="button"
+                                                    onClick={openDemo}
+                                                    className="group sr-cta-sheen inline-flex items-center gap-2.5 rounded-[14px] bg-gradient-to-r from-[#50B000] to-emerald-500 px-8 py-4 text-base font-bold text-white transition-all hover:from-[#439600] hover:to-emerald-400"
+                                                >
+                                                    <RollButtonContent>
+                                                        <CalendarCheck size={19} />
+                                                        <span>{t.finalCta.primaryCta}</span>
+                                                    </RollButtonContent>
+                                                </button>
+                                            </div>
+                                            <a
+                                                href="#admin-panel"
+                                                className="group sr-cta-sheen inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-white/10 px-7 py-4 text-base font-semibold text-white transition-all hover:bg-white/15"
+                                            >
+                                                <span>{t.finalCta.secondaryCta}</span>
+                                                <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />
+                                            </a>
+                                        </div>
 
-            {/* ============================================================== */}
-            {/* 6. BUILT FOR SURVEYING PROFESSIONALS                           */}
-            {/* ============================================================== */}
-            <IndustriesWhyShowcase
-                isDark={isDark}
-                industries={industries}
-                whyList={whyTrackMySurvey}
-                industriesCopy={t.industries}
-                whyCopy={t.why}
-                onOpenDemo={openDemo}
-            />
+                                        <div className="relative mt-10 border-t border-white/15 pt-8">
+                                            <div className="flex flex-col items-center justify-center gap-2">
+                                                <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#80D000]">
+                                                    {t.finalCta.taglineBrand}
+                                                </span>
+                                                <p className="text-lg font-bold text-white">
+                                                    {t.finalCta.tagline}
+                                                </p>
+                                            </div>
 
-            {/* ============================================================== */}
-            {/* 6B. PLATFORM FAQ & AI-SEARCH DIRECT ANSWERS                    */}
-            {/* ============================================================== */}
-            <PlatformFaqShowcase
-                isDark={isDark}
-                copy={t.faq}
-                localizedPath={localizedPath}
-                onOpenDemo={openDemo}
-            />
-
-            {/* ============================================================== */}
-            {/* 7. FINAL CALL TO ACTION                                        */}
-            {/* ============================================================== */}
-            <section
-                id="final-cta"
-                className={`pt-6 pb-20 lg:pt-8 lg:pb-24 ${
-                    isDark ? 'bg-[#04120D]' : 'bg-[#F8FAF9]'
-                }`}
-            >
-                <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-                    <div
-                        className={`final-cta-card relative overflow-hidden rounded-3xl border p-8 text-center sm:p-14 ${
-                            isDark
-                                ? 'border-emerald-500/30 bg-gradient-to-br from-[#08241C] via-[#0A1F17] to-[#04120D]'
-                                : 'border-emerald-200 bg-gradient-to-br from-[#06281E] via-[#08241C] to-[#04120D] text-white shadow-2xl shadow-emerald-950/20'
-                        }`}
-                    >
-                        <div className="final-cta-halo pointer-events-none absolute -top-20 right-0 h-64 w-64 rounded-full bg-[#50B000]/25 blur-3xl" />
-
-                        <span className="relative inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-4 py-1 text-xs font-bold uppercase tracking-widest text-emerald-300">
-                            {t.finalCta.badge}
-                        </span>
-
-                        <SplitHeading
-                            as="h2"
-                            variant="scrub-words"
-                            start="top 88%"
-                            end="top 46%"
-                            className="relative mt-5 text-3xl font-extrabold leading-tight text-white sm:text-4xl"
-                        >
-                            {t.finalCta.heading}
-                        </SplitHeading>
-
-                        <p className="relative mx-auto mt-4 max-w-2xl text-base text-slate-200">
-                            {t.finalCta.p1}
-                        </p>
-                        <p className="relative mx-auto mt-2 max-w-2xl text-base font-semibold text-emerald-300">
-                            {t.finalCta.p2}
-                        </p>
-
-                        <div className="relative mt-8 flex flex-wrap items-center justify-center gap-4">
-                            <div className="animated-funnel-border rounded-2xl p-[1.5px] shadow-xl shadow-emerald-600/25">
-                                <button
-                                    type="button"
-                                    onClick={openDemo}
-                                    className="group sr-cta-sheen inline-flex items-center gap-2.5 rounded-[14px] bg-gradient-to-r from-[#50B000] to-emerald-500 px-8 py-4 text-base font-bold text-white transition-all hover:from-[#439600] hover:to-emerald-400"
-                                >
-                                    <RollButtonContent>
-                                        <CalendarCheck size={19} />
-                                        <span>{t.finalCta.primaryCta}</span>
-                                    </RollButtonContent>
-                                </button>
-                            </div>
-                            <a
-                                href="#admin-panel"
-                                className="group sr-cta-sheen inline-flex items-center gap-2 rounded-xl border border-emerald-400/35 bg-white/10 px-7 py-4 text-base font-semibold text-white transition-all hover:bg-white/15"
-                            >
-                                <span>{t.finalCta.secondaryCta}</span>
-                                <ArrowRight size={17} className="transition-transform duration-300 group-hover:translate-x-1" />
-                            </a>
+                                            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-300">
+                                                <Link href={localizedPath('/privacy-policy')} className="hover:text-emerald-300 transition-colors">
+                                                    {t.finalCta.privacy}
+                                                </Link>
+                                                <Link href={localizedPath('/terms-and-conditions')} className="hover:text-emerald-300 transition-colors">
+                                                    {t.finalCta.terms}
+                                                </Link>
+                                                <Link href={localizedPath('/jobs')} className="hover:text-emerald-300 transition-colors">
+                                                    {t.finalCta.jobs}
+                                                </Link>
+                                                <Link href={localizedPath('/about')} className="hover:text-emerald-300 transition-colors">
+                                                    {t.finalCta.about}
+                                                </Link>
+                                                <Link href={localizedPath('/contact')} className="hover:text-emerald-300 transition-colors">
+                                                    {t.finalCta.contact}
+                                                </Link>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
-
-                        <div className="relative mt-10 border-t border-white/15 pt-8">
-                            <div className="flex flex-col items-center justify-center gap-2">
-                                <span className="text-xs font-bold uppercase tracking-[0.25em] text-[#80D000]">
-                                    {t.finalCta.taglineBrand}
-                                </span>
-                                <p className="text-lg font-bold text-white">
-                                    {t.finalCta.tagline}
-                                </p>
-                            </div>
-
-                            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-300">
-                                <Link href={localizedPath('/privacy-policy')} className="hover:text-emerald-300 transition-colors">
-                                    {t.finalCta.privacy}
-                                </Link>
-                                <Link href={localizedPath('/terms-and-conditions')} className="hover:text-emerald-300 transition-colors">
-                                    {t.finalCta.terms}
-                                </Link>
-                                <Link href={localizedPath('/jobs')} className="hover:text-emerald-300 transition-colors">
-                                    {t.finalCta.jobs}
-                                </Link>
-                                <Link href={localizedPath('/about')} className="hover:text-emerald-300 transition-colors">
-                                    {t.finalCta.about}
-                                </Link>
-                                <Link href={localizedPath('/contact')} className="hover:text-emerald-300 transition-colors">
-                                    {t.finalCta.contact}
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-        </>
-    );
+                    </>
+                    );
 }
 
-/**
- * Public Homepage displaying Track My Survey surveying business features, workflow,
- * industries, demo booking triggers, and Admin Control Panel capabilities.
- */
-export default function Homepage() {
+                    /**
+                     * Public Homepage displaying Track My Survey surveying business features, workflow,
+                     * industries, demo booking triggers, and Admin Control Panel capabilities.
+                     */
+                    export default function Homepage() {
     return (
-        <ThemeProvider>
-            <LanguageProvider>
-                <HomepageLayout>
-                    <HomepageContent />
-                </HomepageLayout>
-            </LanguageProvider>
-        </ThemeProvider>
-    );
+                    <ThemeProvider>
+                        <LanguageProvider>
+                            <HomepageLayout>
+                                <HomepageContent />
+                            </HomepageLayout>
+                        </LanguageProvider>
+                    </ThemeProvider>
+                    );
 }

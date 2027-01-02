@@ -11,47 +11,111 @@ use App\Models\SuperAdmin;
 use App\Models\Member;
 use App\Models\ActivityLog;
 use App\Enums\ActionTypeEnum;
+use App\Services\Auth\AccountActiveStatusService;
 use App\Services\Auth\MemberRoleRedirectResolver;
 class AdminAuthController extends Controller
 {
+    /**
+     * Lightweight real-time session heartbeat polled by authenticated layouts.
+     * Note: Deactivated sessions are intercepted by EnsureAccountIsActive with 401 + force_logout.
+     */
+    public function sessionStatus(Request $request, AccountActiveStatusService $statusService)
+    {
+        ['guard' => $guard, 'user' => $user] = $statusService->resolveAuthenticatedWebActor($request);
+
+        if (! $user) {
+            return response()->json([
+                'authenticated' => false,
+                'active' => false,
+                'force_logout' => false,
+            ]);
+        }
+
+        if ($request->hasSession() && $request->session()->has('impersonator')) {
+            return response()->json([
+                'authenticated' => true,
+                'active' => true,
+                'guard' => $guard,
+            ]);
+        }
+
+        $evaluation = $statusService->evaluate($user);
+        if (! $evaluation['active']) {
+            $redirectTo = $statusService->loginUrlForGuard($guard);
+            $statusService->forceLogoutWebSession($request);
+
+            return response()->json([
+                'authenticated' => false,
+                'active' => false,
+                'force_logout' => true,
+                'error_code' => $evaluation['code'],
+                'message' => $evaluation['reason'],
+                'redirect_to' => $redirectTo,
+            ], 401);
+        }
+
+        return response()->json([
+            'authenticated' => true,
+            'active' => true,
+            'guard' => $guard,
+        ]);
+    }
+
     /**
      * @return mixed
      */
     public function login()
     {
+        $statusService = app(AccountActiveStatusService::class);
         if (Auth::guard('superadmin')->check()) {
-            return redirect()->route('super.dashboard');
+            $sa = Auth::guard('superadmin')->user();
+            if ($statusService->evaluate($sa)['active']) {
+                return redirect()->route('super.dashboard');
+            }
+            $statusService->forceLogoutWebSession(request());
         }
         if (Auth::guard('admin')->check()) {
             $user = Auth::guard('admin')->user();
-            if ($user instanceof Member) {
-                $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
-                    $user,
-                    null,
-                    session('active_role'),
-                    'admin.dashboard',
-                    treatRoleThreeAsProjectAdmin: true
-                );
-                return redirect($target['url']);
+            if (! $statusService->evaluate($user)['active']) {
+                $statusService->forceLogoutWebSession(request());
+            } else {
+                if ($user instanceof Member) {
+                    $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
+                        $user,
+                        null,
+                        session('active_role'),
+                        'admin.dashboard',
+                        treatRoleThreeAsProjectAdmin: true
+                    );
+                    return redirect($target['url']);
+                }
+                return redirect()->route('admin.dashboard');
             }
-            return redirect()->route('admin.dashboard');
         }
         if (Auth::guard('member')->check()) {
             $user = Auth::guard('member')->user();
-            if ($user instanceof Member) {
-                $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
-                    $user,
-                    null,
-                    session('active_role'),
-                    'member.dashboard',
-                    treatRoleThreeAsProjectAdmin: false
-                );
-                return redirect($target['url']);
+            if (! $statusService->evaluate($user)['active']) {
+                $statusService->forceLogoutWebSession(request());
+            } else {
+                if ($user instanceof Member) {
+                    $target = app(MemberRoleRedirectResolver::class)->resolveForMember(
+                        $user,
+                        null,
+                        session('active_role'),
+                        'member.dashboard',
+                        treatRoleThreeAsProjectAdmin: false
+                    );
+                    return redirect($target['url']);
+                }
+                return redirect()->route('member.dashboard');
             }
-            return redirect()->route('member.dashboard');
         }
         if (Auth::guard('callingteam')->check()) {
-            return redirect()->route('callingteam.dashboard');
+            $user = Auth::guard('callingteam')->user();
+            if ($statusService->evaluate($user)['active']) {
+                return redirect()->route('callingteam.dashboard');
+            }
+            $statusService->forceLogoutWebSession(request());
         }
 
         return Inertia::render('SuperAdmin/Auth/Login');
@@ -78,13 +142,15 @@ class AdminAuthController extends Controller
             'remember' => 'sometimes|boolean',
         ]);
 
+        $statusService = app(AccountActiveStatusService::class);
         $field = $this->determineLoginField($request->identifier);
 
         $superAdmin = SuperAdmin::where($field, $request->identifier)->first();
         if ($superAdmin) {
-            if ((int)($superAdmin->status ?? 1) === 0) {
+            $saStatus = $statusService->evaluate($superAdmin);
+            if (! $saStatus['active']) {
                 return back()->withErrors([
-                    'login' => 'Your account is inactive. Please contact admin to activate your account.',
+                    'login' => $saStatus['reason'],
                 ]);
             }
 
@@ -109,9 +175,10 @@ class AdminAuthController extends Controller
             ]);
         }
 
-        if ((int)($member->status ?? 1) === 0) {
+        $memberStatus = $statusService->evaluate($member);
+        if (! $memberStatus['active']) {
             return back()->withErrors([
-                'login' => 'Your account is inactive. Please contact admin to activate your account.',
+                'login' => $memberStatus['reason'],
             ]);
         }
 

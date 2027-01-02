@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import {
     CountUpMetric,
+    ExplodedViewStage,
     PixelBarPrimitive,
     RollButtonContent,
     ScrambleText,
@@ -109,11 +110,10 @@ function PillarTelemetryStrip({ pillarId }) {
             {Array.from({ length: barCount }).map((_, idx) => (
                 <span key={idx} className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
                     <span
-                        className={`block h-full rounded-full ${
-                            idx <= Math.floor(barCount / 2)
-                                ? "admin-progress-sweep"
-                                : "bg-emerald-400/35"
-                        }`}
+                        className={`block h-full rounded-full ${idx <= Math.floor(barCount / 2)
+                            ? "admin-progress-sweep"
+                            : "bg-emerald-400/35"
+                            }`}
                     />
                 </span>
             ))}
@@ -171,7 +171,7 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                 <div className="absolute -bottom-24 right-1/4 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl dark:bg-[#50B000]/10" />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mx-auto max-w-3xl text-center">
                     <span className="inline-flex items-center gap-2 rounded-full border border-[#50B000]/30 bg-[#50B000]/10 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.22em] text-[#3D8B00] dark:text-[#80D000]">
@@ -209,11 +209,10 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                     aria-selected={isActive}
                                     whileTap={{ scale: 0.97 }}
                                     onClick={() => switchPillar(pillar.id, false)}
-                                    className={`relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:px-4 sm:py-2.5 sm:text-sm ${
-                                        isActive
-                                            ? "text-white"
-                                            : "text-slate-700 hover:text-[#3D8B00] dark:text-slate-300 dark:hover:text-white"
-                                    }`}
+                                    className={`relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-colors sm:px-4 sm:py-2.5 sm:text-sm ${isActive
+                                        ? "text-white"
+                                        : "text-slate-700 hover:text-[#3D8B00] dark:text-slate-300 dark:hover:text-white"
+                                        }`}
                                 >
                                     {isActive && (
                                         <motion.span
@@ -225,11 +224,10 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                     <TabIcon size={14} className="shrink-0" />
                                     <span>{pillar.label}</span>
                                     <span
-                                        className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                            isActive
-                                                ? "bg-white/20 text-white"
-                                                : "bg-emerald-500/10 text-[#3D8B00] dark:text-emerald-300"
-                                        }`}
+                                        className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
+                                            ? "bg-white/20 text-white"
+                                            : "bg-emerald-500/10 text-[#3D8B00] dark:text-emerald-300"
+                                            }`}
                                     >
                                         {pillar.modules.length}
                                     </span>
@@ -418,20 +416,18 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                                     maxTilt={4}
                                                     scaleOnHover={1.012}
                                                     glowColor="rgba(80, 176, 0, 0.14)"
-                                                    className={`group relative h-full overflow-hidden rounded-2xl border transition-all duration-300 ${
-                                                        isHighlighted
-                                                            ? "border-[#50B000]/65 bg-emerald-50/70 shadow-md shadow-emerald-950/8 dark:border-emerald-400/60 dark:bg-[#0D291E]"
-                                                            : "border-slate-200/90 bg-slate-50/75 hover:border-[#50B000]/45 hover:bg-white hover:shadow-md dark:border-emerald-500/15 dark:bg-[#05150F] dark:hover:border-emerald-400/35"
-                                                    }`}
+                                                    className={`group relative h-full overflow-hidden rounded-2xl border transition-all duration-300 ${isHighlighted
+                                                        ? "border-[#50B000]/65 bg-emerald-50/70 shadow-md shadow-emerald-950/8 dark:border-emerald-400/60 dark:bg-[#0D291E]"
+                                                        : "border-slate-200/90 bg-slate-50/75 hover:border-[#50B000]/45 hover:bg-white hover:shadow-md dark:border-emerald-500/15 dark:bg-[#05150F] dark:hover:border-emerald-400/35"
+                                                        }`}
                                                 >
                                                     {/* Animated Top Accent Bar */}
                                                     <span
                                                         aria-hidden="true"
-                                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-500 ${
-                                                            isHighlighted
-                                                                ? "scale-x-100"
-                                                                : "scale-x-0 group-hover:scale-x-100"
-                                                        }`}
+                                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-500 ${isHighlighted
+                                                            ? "scale-x-100"
+                                                            : "scale-x-0 group-hover:scale-x-100"
+                                                            }`}
                                                     />
 
                                                     <button
@@ -442,16 +438,14 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                                                 prev === mod.name ? null : mod.name
                                                             )
                                                         }
-                                                        className={`flex h-full w-full text-left p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] focus-visible:ring-inset rounded-2xl ${
-                                                            isOddLast
-                                                                ? "flex-col sm:flex-row sm:items-center sm:gap-5"
-                                                                : "flex-col"
-                                                        }`}
+                                                        className={`flex h-full w-full text-left p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] focus-visible:ring-inset rounded-2xl ${isOddLast
+                                                            ? "flex-col sm:flex-row sm:items-center sm:gap-5"
+                                                            : "flex-col"
+                                                            }`}
                                                     >
                                                         <div
-                                                            className={`flex items-center justify-between gap-2 ${
-                                                                isOddLast ? "sm:shrink-0" : ""
-                                                            }`}
+                                                            className={`flex items-center justify-between gap-2 ${isOddLast ? "sm:shrink-0" : ""
+                                                                }`}
                                                         >
                                                             <div className="flex items-center gap-3">
                                                                 <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-sm shadow-emerald-600/20 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3">
@@ -497,9 +491,8 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                                                 </div>
                                                             )}
                                                             <p
-                                                                className={`text-xs leading-relaxed text-slate-600 dark:text-slate-300 ${
-                                                                    isOddLast ? "mt-1" : ""
-                                                                }`}
+                                                                className={`text-xs leading-relaxed text-slate-600 dark:text-slate-300 ${isOddLast ? "mt-1" : ""
+                                                                    }`}
                                                             >
                                                                 {mod.summary}
                                                             </p>
@@ -515,6 +508,9 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                     </div>
                 </div>
 
+                {/* Low-Key Interactive 5-Layer Exploded CAD Architecture Stage */}
+                <ExplodedViewStage className="mt-10" />
+
                 {/* Interactive Synchronized 5-Pillar Summary Matrix (SEO-crawlable) */}
                 <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                     {pillars.map((pillar) => {
@@ -526,11 +522,10 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                 type="button"
                                 aria-pressed={isActive}
                                 onClick={() => switchPillar(pillar.id, true)}
-                                className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] ${
-                                    isActive
-                                        ? "border-[#50B000]/60 bg-white shadow-lg shadow-emerald-950/8 ring-1 ring-[#50B000]/20 dark:border-emerald-400/55 dark:bg-[#0B261C]"
-                                        : "border-slate-200/80 bg-white/80 hover:border-[#50B000]/45 hover:bg-white hover:shadow-md dark:border-emerald-500/15 dark:bg-[#0A1F17]/75 dark:hover:border-emerald-400/40"
-                                }`}
+                                className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#50B000] ${isActive
+                                    ? "border-[#50B000]/60 bg-white shadow-lg shadow-emerald-950/8 ring-1 ring-[#50B000]/20 dark:border-emerald-400/55 dark:bg-[#0B261C]"
+                                    : "border-slate-200/80 bg-white/80 hover:border-[#50B000]/45 hover:bg-white hover:shadow-md dark:border-emerald-500/15 dark:bg-[#0A1F17]/75 dark:hover:border-emerald-400/40"
+                                    }`}
                             >
                                 {isActive && (
                                     <span
@@ -540,11 +535,10 @@ export default function AdminControlShowcase({ onOpenDemo }) {
                                 )}
                                 <div className="flex items-center justify-between gap-2">
                                     <span
-                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
-                                            isActive
-                                                ? "bg-[#50B000] text-white"
-                                                : "bg-emerald-500/12 text-[#3D8B00] group-hover:bg-[#50B000]/20 dark:text-emerald-300"
-                                        }`}
+                                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${isActive
+                                            ? "bg-[#50B000] text-white"
+                                            : "bg-emerald-500/12 text-[#3D8B00] group-hover:bg-[#50B000]/20 dark:text-emerald-300"
+                                            }`}
                                     >
                                         <TabIcon size={15} />
                                     </span>

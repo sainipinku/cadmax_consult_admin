@@ -41,11 +41,10 @@ export default function PlatformFaqShowcase({
     return (
         <section
             id="platform-faq"
-            className={`relative overflow-hidden border-t py-16 lg:py-20 ${
-                isDark
-                    ? 'border-emerald-500/15 bg-[#04120D]'
-                    : 'border-emerald-100 bg-[#F8FAF9]'
-            }`}
+            className={`relative overflow-hidden border-t py-16 lg:py-20 ${isDark
+                ? 'border-emerald-500/15 bg-[#04120D]'
+                : 'border-emerald-100 bg-[#F8FAF9]'
+                }`}
         >
             {/* Subtle Ambient Emerald Backdrop */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -53,16 +52,15 @@ export default function PlatformFaqShowcase({
                 <div className="absolute bottom-0 -left-16 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl dark:bg-[#50B000]/10" />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 <div className="grid gap-8 lg:grid-cols-12 lg:items-start">
                     {/* Left Column: Intro, Quick-Jump Rail & Walkthrough Card */}
                     <div className="lg:col-span-4">
                         <span
-                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] ${
-                                isDark
-                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                    : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
-                            }`}
+                            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-bold uppercase tracking-[0.2em] ${isDark
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
+                                }`}
                         >
                             <span
                                 aria-hidden="true"
@@ -80,9 +78,8 @@ export default function PlatformFaqShowcase({
                         </SplitHeading>
                         <PixelBarPrimitive align="left" className="mt-4" widthClass="w-24" />
                         <p
-                            className={`mt-3 text-sm leading-relaxed sm:text-base ${
-                                isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                            }`}
+                            className={`mt-3 text-sm leading-relaxed sm:text-base ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                }`}
                         >
                             {copy.intro}
                         </p>
@@ -98,13 +95,12 @@ export default function PlatformFaqShowcase({
                                         type="button"
                                         aria-pressed={isActive}
                                         onClick={() => setSelectedIdx(idx)}
-                                        className={`relative flex w-full items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition-colors sm:text-[13px] ${
-                                            isActive
-                                                ? 'border-[#50B000]/50 text-white'
-                                                : isDark
-                                                    ? 'border-emerald-500/20 bg-[#081C15]/80 text-slate-300 hover:border-emerald-400/40 hover:text-white'
-                                                    : 'border-emerald-200/80 bg-white text-[#314A3F] hover:border-[#50B000]/45 hover:text-[#06281E]'
-                                        }`}
+                                        className={`relative flex w-full items-center gap-3 overflow-hidden rounded-xl border px-3.5 py-2.5 text-left text-xs font-bold transition-colors sm:text-[13px] ${isActive
+                                            ? 'border-[#50B000]/50 text-white'
+                                            : isDark
+                                                ? 'border-emerald-500/20 bg-[#081C15]/80 text-slate-300 hover:border-emerald-400/40 hover:text-white'
+                                                : 'border-emerald-200/80 bg-white text-[#314A3F] hover:border-[#50B000]/45 hover:text-[#06281E]'
+                                            }`}
                                     >
                                         {isActive && (
                                             <motion.span
@@ -114,11 +110,10 @@ export default function PlatformFaqShowcase({
                                             />
                                         )}
                                         <span
-                                            className={`relative z-10 font-mono text-[11px] font-extrabold ${
-                                                isActive
-                                                    ? 'text-white/90'
-                                                    : 'text-[#50B000] dark:text-emerald-400'
-                                            }`}
+                                            className={`relative z-10 font-mono text-[11px] font-extrabold ${isActive
+                                                ? 'text-white/90'
+                                                : 'text-[#50B000] dark:text-emerald-400'
+                                                }`}
                                         >
                                             {num}
                                         </span>
@@ -127,9 +122,8 @@ export default function PlatformFaqShowcase({
                                         </span>
                                         <ArrowRight
                                             size={13}
-                                            className={`relative z-10 shrink-0 transition-transform ${
-                                                isActive ? 'translate-x-0.5 text-white' : 'opacity-45'
-                                            }`}
+                                            className={`relative z-10 shrink-0 transition-transform ${isActive ? 'translate-x-0.5 text-white' : 'opacity-45'
+                                                }`}
                                         />
                                     </button>
                                 );
@@ -192,24 +186,22 @@ export default function PlatformFaqShowcase({
                                             ? 'rgba(80, 176, 0, 0.18)'
                                             : 'rgba(80, 176, 0, 0.12)'
                                     }
-                                    className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 ${
-                                        isSelected
-                                            ? isDark
-                                                ? 'border-emerald-400/55 bg-gradient-to-br from-[#0C271D] to-[#081C15] shadow-lg shadow-emerald-950/45 ring-1 ring-emerald-400/20'
-                                                : 'border-[#50B000]/55 bg-white shadow-lg shadow-emerald-950/8 ring-1 ring-[#50B000]/15'
-                                            : isDark
-                                                ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/40'
-                                                : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/40 hover:shadow-md'
-                                    }`}
+                                    className={`group relative overflow-hidden rounded-2xl border transition-all duration-300 ${isSelected
+                                        ? isDark
+                                            ? 'border-emerald-400/55 bg-gradient-to-br from-[#0C271D] to-[#081C15] shadow-lg shadow-emerald-950/45 ring-1 ring-emerald-400/20'
+                                            : 'border-[#50B000]/55 bg-white shadow-lg shadow-emerald-950/8 ring-1 ring-[#50B000]/15'
+                                        : isDark
+                                            ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/40'
+                                            : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/40 hover:shadow-md'
+                                        }`}
                                 >
                                     {/* Animated Top Accent Bar */}
                                     <span
                                         aria-hidden="true"
-                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${
-                                            isSelected
-                                                ? 'admin-progress-sweep scale-x-100'
-                                                : 'scale-x-0 bg-gradient-to-r from-[#50B000] to-emerald-400 group-hover:scale-x-100'
-                                        }`}
+                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${isSelected
+                                            ? 'admin-progress-sweep scale-x-100'
+                                            : 'scale-x-0 bg-gradient-to-r from-[#50B000] to-emerald-400 group-hover:scale-x-100'
+                                            }`}
                                     />
 
                                     <article
@@ -219,13 +211,12 @@ export default function PlatformFaqShowcase({
                                         <div className="flex flex-wrap items-start justify-between gap-3">
                                             <div className="flex min-w-0 flex-1 items-center gap-3">
                                                 <span
-                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${
-                                                        isSelected
-                                                            ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                                                            : isDark
-                                                                ? 'bg-emerald-500/15 text-emerald-300'
-                                                                : 'bg-[#50B000]/12 text-[#50B000]'
-                                                    }`}
+                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${isSelected
+                                                        ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                                                        : isDark
+                                                            ? 'bg-emerald-500/15 text-emerald-300'
+                                                            : 'bg-[#50B000]/12 text-[#50B000]'
+                                                        }`}
                                                 >
                                                     <QuestionIcon size={19} />
                                                 </span>
@@ -237,13 +228,12 @@ export default function PlatformFaqShowcase({
                                             <div className="flex shrink-0 items-center gap-2">
                                                 {item.topic && (
                                                     <span
-                                                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                                            isSelected
-                                                                ? 'bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
-                                                                : isDark
-                                                                    ? 'bg-white/5 text-slate-300'
-                                                                    : 'bg-[#F2F8F4] text-[#314A3F]'
-                                                        }`}
+                                                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${isSelected
+                                                            ? 'bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
+                                                            : isDark
+                                                                ? 'bg-white/5 text-slate-300'
+                                                                : 'bg-[#F2F8F4] text-[#314A3F]'
+                                                            }`}
                                                     >
                                                         {item.topic}
                                                     </span>
@@ -258,9 +248,8 @@ export default function PlatformFaqShowcase({
                                         </div>
 
                                         <p
-                                            className={`mt-3.5 text-sm leading-relaxed ${
-                                                isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                            }`}
+                                            className={`mt-3.5 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                }`}
                                         >
                                             {item.a}
                                         </p>
@@ -270,11 +259,10 @@ export default function PlatformFaqShowcase({
                                                 {item.highlights.map((chip) => (
                                                     <span
                                                         key={chip}
-                                                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                                                            isDark
-                                                                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200'
-                                                                : 'border-emerald-200/80 bg-[#F4FAF6] text-[#3A8400]'
-                                                        }`}
+                                                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${isDark
+                                                            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200'
+                                                            : 'border-emerald-200/80 bg-[#F4FAF6] text-[#3A8400]'
+                                                            }`}
                                                     >
                                                         <CheckCircle2
                                                             size={11}
@@ -307,11 +295,10 @@ export default function PlatformFaqShowcase({
                                     <Link
                                         key={link.path}
                                         href={localizedPath(link.path)}
-                                        className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-300 hover:-translate-y-0.5 ${
-                                            isDark
-                                                ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/45 hover:bg-[#0C271D]'
-                                                : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/50 hover:shadow-md'
-                                        }`}
+                                        className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-all duration-300 hover:-translate-y-0.5 ${isDark
+                                            ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/45 hover:bg-[#0C271D]'
+                                            : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/50 hover:shadow-md'
+                                            }`}
                                     >
                                         <span
                                             aria-hidden="true"
@@ -332,9 +319,8 @@ export default function PlatformFaqShowcase({
                                             </p>
                                             {link.desc && (
                                                 <p
-                                                    className={`mt-1 text-xs leading-relaxed ${
-                                                        isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                    }`}
+                                                    className={`mt-1 text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                        }`}
                                                 >
                                                     {link.desc}
                                                 </p>

@@ -59,7 +59,7 @@ export default function Footer() {
 
     return (
         <footer ref={footerRef} className={`border-t ${bgColor}`}>
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
                 <div className="grid gap-8 md:grid-cols-12">
                     {/* Brand */}
                     <div className="footer-stagger-col md:col-span-5">

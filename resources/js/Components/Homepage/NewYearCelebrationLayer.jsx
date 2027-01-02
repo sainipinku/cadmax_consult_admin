@@ -276,11 +276,11 @@ export default function NewYearCelebrationLayer({ isDark = false }) {
 
     return (
         <>
-            {/* Unified Full-Screen DPR-Scaled 4-in-1 Celebration Canvas */}
+            {/* Unified Full-Screen DPR-Scaled 4-in-1 Celebration Canvas (layered subtly beneath widescreen survey rails) */}
             <canvas
                 ref={canvasRef}
                 aria-hidden="true"
-                className="pointer-events-none fixed inset-0 z-40 h-full w-full"
+                className="pointer-events-none fixed inset-0 z-20 h-full w-full opacity-65"
             />
 
             {/* Dismissible 2026 -> 2027 Finale Celebration Toast (Top-Center below navbar) */}

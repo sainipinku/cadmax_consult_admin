@@ -64,49 +64,44 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
     return (
         <section
             id="problem"
-            className={`relative overflow-hidden border-t py-20 lg:py-24 transition-colors duration-700 ${
-                isDark
-                    ? 'border-emerald-500/15 bg-[#061A13]'
-                    : 'border-emerald-100 bg-white'
-            }`}
+            className={`relative overflow-hidden border-t py-20 lg:py-24 transition-colors duration-700 ${isDark
+                ? 'border-emerald-500/15 bg-[#061A13]'
+                : 'border-emerald-100 bg-white'
+                }`}
         >
             {/* Ambient Radial Glow Orbs (shift smoothly from warm amber to emerald) */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
                 <div
-                    className={`absolute -top-24 left-1/4 h-80 w-80 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${
-                        isAfterGlobal
-                            ? 'bg-[#50B000]/14 dark:bg-emerald-500/15'
-                            : 'bg-amber-400/14 dark:bg-amber-500/10'
-                    }`}
+                    className={`absolute -top-24 left-1/4 h-80 w-80 -translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${isAfterGlobal
+                        ? 'bg-[#50B000]/14 dark:bg-emerald-500/15'
+                        : 'bg-amber-400/14 dark:bg-amber-500/10'
+                        }`}
                 />
                 <div
-                    className={`absolute -bottom-24 right-1/4 h-80 w-80 translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${
-                        isAfterGlobal
-                            ? 'bg-emerald-400/16 dark:bg-[#50B000]/14'
-                            : 'bg-emerald-400/10 dark:bg-emerald-500/8'
-                    }`}
+                    className={`absolute -bottom-24 right-1/4 h-80 w-80 translate-x-1/2 rounded-full blur-3xl transition-colors duration-700 ${isAfterGlobal
+                        ? 'bg-emerald-400/16 dark:bg-[#50B000]/14'
+                        : 'bg-emerald-400/10 dark:bg-emerald-500/8'
+                        }`}
                 />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mx-auto max-w-3xl text-center">
                     <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] transition-colors duration-500 ${
-                            isAfterGlobal
-                                ? isDark
-                                    ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
-                                    : 'border-emerald-200 bg-emerald-50 text-[#3A8400]'
-                                : isDark
-                                    ? 'border-amber-400/30 bg-amber-500/10 text-amber-300'
-                                    : 'border-amber-200 bg-amber-50 text-amber-700'
-                        }`}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] transition-colors duration-500 ${isAfterGlobal
+                            ? isDark
+                                ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                                : 'border-emerald-200 bg-emerald-50 text-[#3A8400]'
+                            : isDark
+                                ? 'border-amber-400/30 bg-amber-500/10 text-amber-300'
+                                : 'border-amber-200 bg-amber-50 text-amber-700'
+                            }`}
                     >
                         <span
                             aria-hidden="true"
-                            className={`h-2 w-2 rounded-full animate-pulse ${
-                                isAfterGlobal ? 'bg-[#50B000]' : 'bg-amber-500'
-                            }`}
+                            className={`h-2 w-2 rounded-full animate-pulse ${isAfterGlobal ? 'bg-[#50B000]' : 'bg-amber-500'
+                                }`}
                         />
                         {copy.badge}
                     </span>
@@ -120,9 +115,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                     </SplitHeading>
                     <PixelBarPrimitive className="mt-4" widthClass="w-28" />
                     <p
-                        className={`mt-4 text-base leading-relaxed ${
-                            isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                        }`}
+                        className={`mt-4 text-base leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                            }`}
                     >
                         {copy.intro}
                     </p>
@@ -133,11 +127,10 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
 
                 {/* Kinetic "Chaos → Clarity" Visual Bridge Ribbon */}
                 <div
-                    className={`mt-9 rounded-3xl border p-4 shadow-sm backdrop-blur-md transition-colors duration-500 sm:p-5 ${
-                        isDark
-                            ? 'border-emerald-500/20 bg-[#0A1F17]/80'
-                            : 'border-emerald-200/80 bg-[#F8FAF9]/90'
-                    }`}
+                    className={`mt-9 rounded-3xl border p-4 shadow-sm backdrop-blur-md transition-colors duration-500 sm:p-5 ${isDark
+                        ? 'border-emerald-500/20 bg-[#0A1F17]/80'
+                        : 'border-emerald-200/80 bg-[#F8FAF9]/90'
+                        }`}
                 >
                     <div className="flex flex-col items-center gap-4 lg:flex-row lg:justify-between">
                         {/* Left: 3 Floating Friction Chips */}
@@ -148,15 +141,14 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                     <span
                                         key={chip}
                                         style={{ animationDelay: `${idx * 0.45}s` }}
-                                        className={`problem-chip-drift inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all duration-500 ${
-                                            isAfterGlobal
-                                                ? isDark
-                                                    ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300/85 line-through decoration-[#50B000]/80'
-                                                    : 'border-emerald-200 bg-emerald-50/80 text-emerald-800/75 line-through decoration-[#50B000]'
-                                                : isDark
-                                                    ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
-                                                    : 'border-amber-200 bg-white text-amber-800 shadow-sm'
-                                        }`}
+                                        className={`problem-chip-drift inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all duration-500 ${isAfterGlobal
+                                            ? isDark
+                                                ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300/85 line-through decoration-[#50B000]/80'
+                                                : 'border-emerald-200 bg-emerald-50/80 text-emerald-800/75 line-through decoration-[#50B000]'
+                                            : isDark
+                                                ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                                                : 'border-amber-200 bg-white text-amber-800 shadow-sm'
+                                            }`}
                                     >
                                         {isAfterGlobal ? (
                                             <CheckCircle2 size={14} className="shrink-0 text-[#50B000]" />
@@ -176,13 +168,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                         >
                             <span className="problem-flow-beam h-[3px] flex-1 rounded-full" />
                             <span
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-500 ${
-                                    isAfterGlobal
-                                        ? 'border-[#50B000] bg-[#50B000] text-white scale-110 shadow-emerald-600/30'
-                                        : isDark
-                                            ? 'border-emerald-500/35 bg-[#061A13] text-emerald-300'
-                                            : 'border-emerald-200 bg-white text-[#50B000]'
-                                }`}
+                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border shadow-sm transition-all duration-500 ${isAfterGlobal
+                                    ? 'border-[#50B000] bg-[#50B000] text-white scale-110 shadow-emerald-600/30'
+                                    : isDark
+                                        ? 'border-emerald-500/35 bg-[#061A13] text-emerald-300'
+                                        : 'border-emerald-200 bg-white text-[#50B000]'
+                                    }`}
                             >
                                 {isAfterGlobal ? (
                                     <Sparkles size={15} />
@@ -195,13 +186,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
 
                         {/* Right: Unified Clarity Hub */}
                         <div
-                            className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-2.5 transition-all duration-500 lg:w-auto lg:min-w-[270px] ${
-                                isAfterGlobal
-                                    ? 'border-[#50B000]/60 bg-gradient-to-r from-[#50B000]/15 to-emerald-500/15 shadow-md shadow-emerald-600/10'
-                                    : isDark
-                                        ? 'border-emerald-500/30 bg-emerald-500/10'
-                                        : 'border-emerald-200 bg-white shadow-sm'
-                            }`}
+                            className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-2.5 transition-all duration-500 lg:w-auto lg:min-w-[270px] ${isAfterGlobal
+                                ? 'border-[#50B000]/60 bg-gradient-to-r from-[#50B000]/15 to-emerald-500/15 shadow-md shadow-emerald-600/10'
+                                : isDark
+                                    ? 'border-emerald-500/30 bg-emerald-500/10'
+                                    : 'border-emerald-200 bg-white shadow-sm'
+                                }`}
                         >
                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-sm">
                                 <CheckCircle2 size={17} />
@@ -211,9 +201,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                     {copy.clarityLabel}
                                 </p>
                                 <p
-                                    className={`mt-0.5 text-[11px] font-medium ${
-                                        isDark ? 'text-emerald-300' : 'text-[#3A8400]'
-                                    }`}
+                                    className={`mt-0.5 text-[11px] font-medium ${isDark ? 'text-emerald-300' : 'text-[#3A8400]'
+                                        }`}
                                 >
                                     {copy.claritySub}
                                 </p>
@@ -228,24 +217,22 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                     <div
                         role="tablist"
                         aria-label={copy.toggleHint}
-                        className={`inline-flex flex-wrap justify-center gap-1 rounded-2xl border p-1 ${
-                            isDark
-                                ? 'border-emerald-500/20 bg-[#04120D]'
-                                : 'border-emerald-200/80 bg-[#F2F8F4]'
-                        }`}
+                        className={`inline-flex flex-wrap justify-center gap-1 rounded-2xl border p-1 ${isDark
+                            ? 'border-emerald-500/20 bg-[#04120D]'
+                            : 'border-emerald-200/80 bg-[#F2F8F4]'
+                            }`}
                     >
                         <button
                             type="button"
                             role="tab"
                             aria-selected={mode === 'before'}
                             onClick={() => handleModeChange('before')}
-                            className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
-                                mode === 'before'
-                                    ? 'text-white'
-                                    : isDark
-                                        ? 'text-slate-300 hover:text-amber-200'
-                                        : 'text-[#314A3F] hover:text-amber-700'
-                            }`}
+                            className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${mode === 'before'
+                                ? 'text-white'
+                                : isDark
+                                    ? 'text-slate-300 hover:text-amber-200'
+                                    : 'text-[#314A3F] hover:text-amber-700'
+                                }`}
                         >
                             {mode === 'before' && (
                                 <motion.span
@@ -263,13 +250,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                             role="tab"
                             aria-selected={mode === 'after'}
                             onClick={() => handleModeChange('after')}
-                            className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
-                                mode === 'after'
-                                    ? 'text-white'
-                                    : isDark
-                                        ? 'text-slate-300 hover:text-emerald-200'
-                                        : 'text-[#314A3F] hover:text-[#3A8400]'
-                            }`}
+                            className={`relative z-10 inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${mode === 'after'
+                                ? 'text-white'
+                                : isDark
+                                    ? 'text-slate-300 hover:text-emerald-200'
+                                    : 'text-[#314A3F] hover:text-[#3A8400]'
+                                }`}
                         >
                             {mode === 'after' && (
                                 <motion.span
@@ -293,13 +279,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                     type="button"
                                     aria-pressed={isCatActive}
                                     onClick={() => setActiveCategory(cat.id)}
-                                    className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${
-                                        isCatActive
-                                            ? 'border-[#50B000] bg-[#50B000] text-white shadow-sm shadow-emerald-600/20'
-                                            : isDark
-                                                ? 'border-emerald-500/20 bg-white/5 text-slate-300 hover:border-emerald-400/40 hover:text-white'
-                                                : 'border-emerald-200/80 bg-white text-[#314A3F] hover:border-[#50B000]/50 hover:text-[#3A8400]'
-                                    }`}
+                                    className={`rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all duration-200 ${isCatActive
+                                        ? 'border-[#50B000] bg-[#50B000] text-white shadow-sm shadow-emerald-600/20'
+                                        : isDark
+                                            ? 'border-emerald-500/20 bg-white/5 text-slate-300 hover:border-emerald-400/40 hover:text-white'
+                                            : 'border-emerald-200/80 bg-white text-[#314A3F] hover:border-[#50B000]/50 hover:text-[#3A8400]'
+                                        }`}
                                 >
                                     {cat.label}
                                 </button>
@@ -309,9 +294,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                 </div>
 
                 <p
-                    className={`mt-3 text-center text-xs font-medium lg:text-left ${
-                        isDark ? 'text-slate-400' : 'text-slate-500'
-                    }`}
+                    className={`mt-3 text-center text-xs font-medium lg:text-left ${isDark ? 'text-slate-400' : 'text-slate-500'
+                        }`}
                 >
                     {copy.toggleHint}
                 </p>
@@ -340,24 +324,22 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                                 ? 'rgba(245, 158, 11, 0.16)'
                                                 : 'rgba(245, 158, 11, 0.13)'
                                     }
-                                    className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${
-                                        isCardSolved
-                                            ? isDark
-                                                ? 'border-emerald-400/45 bg-gradient-to-br from-[#0B261C] to-[#071A13] shadow-lg shadow-emerald-950/40'
-                                                : 'border-[#50B000]/45 bg-gradient-to-br from-white to-emerald-50/75 shadow-md shadow-emerald-950/5'
-                                            : isDark
-                                                ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-[#50B000]/50'
-                                                : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/45 hover:bg-white hover:shadow-lg hover:shadow-emerald-950/5'
-                                    }`}
+                                    className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${isCardSolved
+                                        ? isDark
+                                            ? 'border-emerald-400/45 bg-gradient-to-br from-[#0B261C] to-[#071A13] shadow-lg shadow-emerald-950/40'
+                                            : 'border-[#50B000]/45 bg-gradient-to-br from-white to-emerald-50/75 shadow-md shadow-emerald-950/5'
+                                        : isDark
+                                            ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-[#50B000]/50'
+                                            : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/45 hover:bg-white hover:shadow-lg hover:shadow-emerald-950/5'
+                                        }`}
                                 >
                                     {/* Animated Top Accent Bar */}
                                     <span
                                         aria-hidden="true"
-                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${
-                                            isCardSolved
-                                                ? 'scale-x-100 bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000]'
-                                                : 'scale-x-0 bg-gradient-to-r from-amber-500 via-[#50B000] to-emerald-400 group-hover:scale-x-100'
-                                        }`}
+                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${isCardSolved
+                                            ? 'scale-x-100 bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000]'
+                                            : 'scale-x-0 bg-gradient-to-r from-amber-500 via-[#50B000] to-emerald-400 group-hover:scale-x-100'
+                                            }`}
                                     />
 
                                     <button
@@ -370,13 +352,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="relative">
                                                 <div
-                                                    className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 ${
-                                                        isCardSolved
-                                                            ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/25'
-                                                            : isDark
-                                                                ? 'bg-amber-500/15 text-amber-300 group-hover:bg-[#50B000]/20 group-hover:text-emerald-300'
-                                                                : 'bg-amber-100/90 text-amber-600 group-hover:bg-[#50B000]/15 group-hover:text-[#50B000]'
-                                                    }`}
+                                                    className={`inline-flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:-rotate-3 ${isCardSolved
+                                                        ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/25'
+                                                        : isDark
+                                                            ? 'bg-amber-500/15 text-amber-300 group-hover:bg-[#50B000]/20 group-hover:text-emerald-300'
+                                                            : 'bg-amber-100/90 text-amber-600 group-hover:bg-[#50B000]/15 group-hover:text-[#50B000]'
+                                                        }`}
                                                 >
                                                     <ProblemIcon size={21} />
                                                 </div>
@@ -392,20 +373,18 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
 
                                             <div className="flex items-center gap-2">
                                                 <span
-                                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors duration-300 ${
-                                                        isCardSolved
-                                                            ? 'bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
-                                                            : isDark
-                                                                ? 'bg-amber-500/15 text-amber-300'
-                                                                : 'bg-amber-100/80 text-amber-700'
-                                                    }`}
+                                                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold transition-colors duration-300 ${isCardSolved
+                                                        ? 'bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
+                                                        : isDark
+                                                            ? 'bg-amber-500/15 text-amber-300'
+                                                            : 'bg-amber-100/80 text-amber-700'
+                                                        }`}
                                                 >
                                                     {isCardSolved ? copy.solvedTag : copy.painTag}
                                                 </span>
                                                 <span
-                                                    className={`font-mono text-xs font-bold opacity-45 ${
-                                                        isDark ? 'text-slate-300' : 'text-[#06281E]'
-                                                    }`}
+                                                    className={`font-mono text-xs font-bold opacity-45 ${isDark ? 'text-slate-300' : 'text-[#06281E]'
+                                                        }`}
                                                 >
                                                     {numLabel}
                                                 </span>
@@ -425,9 +404,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                                         className="flex flex-1 flex-col"
                                                     >
                                                         <span
-                                                            className={`text-[11px] font-semibold line-through opacity-65 ${
-                                                                isDark ? 'text-slate-400' : 'text-slate-500'
-                                                            }`}
+                                                            className={`text-[11px] font-semibold line-through opacity-65 ${isDark ? 'text-slate-400' : 'text-slate-500'
+                                                                }`}
                                                         >
                                                             {problem.title}
                                                         </span>
@@ -435,9 +413,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                                             {copy.fixLabel}
                                                         </h3>
                                                         <p
-                                                            className={`mt-2 text-sm font-medium leading-relaxed ${
-                                                                isDark ? 'text-emerald-100/90' : 'text-[#1E4435]'
-                                                            }`}
+                                                            className={`mt-2 text-sm font-medium leading-relaxed ${isDark ? 'text-emerald-100/90' : 'text-[#1E4435]'
+                                                                }`}
                                                         >
                                                             {problem.fix}
                                                         </p>
@@ -455,9 +432,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                                             {problem.title}
                                                         </h3>
                                                         <p
-                                                            className={`mt-2 text-sm leading-relaxed ${
-                                                                isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                            }`}
+                                                            className={`mt-2 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                                }`}
                                                         >
                                                             {problem.description}
                                                         </p>
@@ -468,13 +444,12 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
 
                                         {/* Always-readable Solution Reveal Footer Strip */}
                                         <div
-                                            className={`mt-5 border-t pt-3 transition-colors duration-300 ${
-                                                isCardSolved
-                                                    ? 'border-emerald-500/25'
-                                                    : isDark
-                                                        ? 'border-emerald-500/15 group-hover:border-emerald-400/35'
-                                                        : 'border-emerald-100 group-hover:border-[#50B000]/35'
-                                            }`}
+                                            className={`mt-5 border-t pt-3 transition-colors duration-300 ${isCardSolved
+                                                ? 'border-emerald-500/25'
+                                                : isDark
+                                                    ? 'border-emerald-500/15 group-hover:border-emerald-400/35'
+                                                    : 'border-emerald-100 group-hover:border-[#50B000]/35'
+                                                }`}
                                         >
                                             {isCardSolved ? (
                                                 <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#3A8400] dark:text-emerald-300">
@@ -494,11 +469,10 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                                                             <span>{copy.fixLabel}</span>
                                                         </p>
                                                         <p
-                                                            className={`mt-1 line-clamp-2 text-[11px] font-medium leading-relaxed transition-colors ${
-                                                                isDark
-                                                                    ? 'text-slate-300 group-hover:text-emerald-200'
-                                                                    : 'text-[#3A5A4B] group-hover:text-[#06281E]'
-                                                            }`}
+                                                            className={`mt-1 line-clamp-2 text-[11px] font-medium leading-relaxed transition-colors ${isDark
+                                                                ? 'text-slate-300 group-hover:text-emerald-200'
+                                                                : 'text-[#3A5A4B] group-hover:text-[#06281E]'
+                                                                }`}
                                                         >
                                                             {problem.fix}
                                                         </p>
@@ -521,9 +495,8 @@ export default function ProblemsShowcase({ isDark = false, problems = [], copy }
                 <div className="mt-12 flex justify-center">
                     <div className="problem-summary-pill animated-funnel-border w-full max-w-3xl rounded-2xl p-[1.5px] shadow-xl shadow-emerald-600/12">
                         <div
-                            className={`flex flex-col items-center justify-between gap-4 rounded-[14px] px-6 py-4 sm:flex-row ${
-                                isDark ? 'bg-[#081C15]' : 'bg-white'
-                            }`}
+                            className={`flex flex-col items-center justify-between gap-4 rounded-[14px] px-6 py-4 sm:flex-row ${isDark ? 'bg-[#081C15]' : 'bg-white'
+                                }`}
                         >
                             <div className="flex items-center gap-3 text-center sm:text-left">
                                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">

@@ -49,6 +49,15 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        $evaluation = app(\App\Services\Auth\AccountActiveStatusService::class)->evaluate(Auth::user());
+        if (! $evaluation['active']) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => $evaluation['reason'] ?? 'Your account has been deactivated.',
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

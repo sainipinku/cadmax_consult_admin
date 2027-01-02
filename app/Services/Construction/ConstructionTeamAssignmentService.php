@@ -233,6 +233,9 @@ class ConstructionTeamAssignmentService
         ProjectTeamMember $teamMember,
         ?Model $actor
     ): ProjectTeamMember {
+        $oldMemberId = (int) $teamMember->member_id;
+        $oldStatus = (string) $teamMember->status;
+
         $updated = DB::transaction(function () use (
             $project,
             $teamMember,
@@ -273,11 +276,16 @@ class ConstructionTeamAssignmentService
         });
 
         try {
-            if ($updated->status === 'active' && ((int) $updated->member_id !== $oldMemberId || $oldStatus !== 'active')) {
-                $assignedMember = \App\Models\Member::query()->find((int) $updated->member_id);
-                if ($assignedMember) {
+            $assignedMember = \App\Models\Member::query()->find((int) $updated->member_id);
+            if ($assignedMember) {
+                if ($updated->status === 'active' && ((int) $updated->member_id !== $oldMemberId || $oldStatus !== 'active')) {
                     app(\App\Services\Notifications\SurveyNotificationCoordinator::class)
                         ->notifyProjectAssigned($project, $assignedMember, $actor);
+                } elseif ($updated->status !== 'active') {
+                    $statusService = app(\App\Services\Auth\AccountActiveStatusService::class);
+                    if (! $statusService->evaluate($assignedMember)['active']) {
+                        $statusService->revokeMemberApiTokens($assignedMember);
+                    }
                 }
             }
 

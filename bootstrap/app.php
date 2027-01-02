@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\ContractorMiddleware;
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureConstructionPermission;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PartnerMiddleware;
@@ -25,8 +26,13 @@ return Application::configure(basePath: dirname(__DIR__))
     ]);
         $middleware->web(append: [
             \App\Http\Middleware\SeoMetadataMiddleware::class,
+            EnsureAccountIsActive::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
+        $middleware->api(append: [
+            EnsureAccountIsActive::class,
         ]);
 
         $middleware->alias([

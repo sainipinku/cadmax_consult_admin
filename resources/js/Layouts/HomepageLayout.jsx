@@ -25,7 +25,11 @@ import LanguageSelectorModal from '@/Components/Homepage/LanguageSelectorModal';
 import Footer from '@/Components/Homepage/Footer';
 import NewYearCelebrationLayer from '@/Components/Homepage/NewYearCelebrationLayer';
 import SnowDriftLayer from '@/Components/Homepage/SnowDriftLayer';
-import { RollButtonContent, ScrollProgressCircle } from '@/Components/PublicMotion';
+import {
+    RollButtonContent,
+    ScrollProgressCircle,
+    WidescreenSurveyRails,
+} from '@/Components/PublicMotion';
 import { useLenisGsap } from '@/lib/useLenisGsap';
 
 const BookDemoContext = createContext({
@@ -445,6 +449,9 @@ export default function HomepageLayout({ children, showFooter = true }) {
                     </AnimatePresence>
                 </nav>
                 </header>
+
+                {/* Architectural Widescreen Survey Rails (>= 1380px): eliminates empty side margins */}
+                <WidescreenSurveyRails isDark={isDark} currentPath={currentPath} />
 
                 {/* Main Content */}
                 <main id="main-content" tabIndex={-1}>{children}</main>

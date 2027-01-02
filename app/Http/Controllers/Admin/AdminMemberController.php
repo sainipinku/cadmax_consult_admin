@@ -179,6 +179,10 @@ class AdminMemberController extends Controller
         try {
             $member->update(['status' => $request->status]);
 
+            if ((int) $member->status !== Member::STATUS_ACTIVE) {
+                app(\App\Services\Auth\AccountActiveStatusService::class)->revokeMemberApiTokens($member);
+            }
+
             $phoneNumber = $member->phone;
             if ($phoneNumber) {
                 $templateName = $member->status == 1 ? 'member_account_reactivated_message' : 'member_account_deactivated_message';

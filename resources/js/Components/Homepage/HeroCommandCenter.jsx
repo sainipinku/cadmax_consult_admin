@@ -85,22 +85,20 @@ export default function HeroCommandCenter({
             {/* Floating Micro-Badge: Top Right (Desktop only, illuminates on Live Map & Field steps) */}
             {cmd.floatingCheckIn && (
                 <div
-                    className={`pointer-events-none absolute -right-3 -top-5 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${
-                        isGpsStageActive
-                            ? isDark
-                                ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
-                                : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
-                            : isDark
-                                ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
-                                : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
-                    }`}
+                    className={`pointer-events-none absolute -right-3 -top-5 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${isGpsStageActive
+                        ? isDark
+                            ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
+                            : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
+                        : isDark
+                            ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
+                            : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
+                        }`}
                 >
                     <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
-                            isGpsStageActive
-                                ? 'bg-[#50B000] text-white'
-                                : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
-                        }`}
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${isGpsStageActive
+                            ? 'bg-[#50B000] text-white'
+                            : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
+                            }`}
                     >
                         <CheckCircle2 size={15} />
                     </span>
@@ -118,22 +116,20 @@ export default function HeroCommandCenter({
             {/* Floating Micro-Badge: Bottom Left (Desktop only, illuminates on CAD & Closure step) */}
             {cmd.floatingCad && (
                 <div
-                    className={`pointer-events-none absolute -bottom-4 -left-3 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${
-                        isCadStageActive
-                            ? isDark
-                                ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
-                                : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
-                            : isDark
-                                ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
-                                : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
-                    }`}
+                    className={`pointer-events-none absolute -bottom-4 -left-3 z-20 hidden items-center gap-2 rounded-2xl border px-3 py-2 shadow-lg backdrop-blur-md transition-all duration-300 xl:flex ${isCadStageActive
+                        ? isDark
+                            ? 'scale-[1.03] border-emerald-400/70 bg-[#0A271D]/95 text-white ring-2 ring-[#50B000]/35 shadow-emerald-950/60'
+                            : 'scale-[1.03] border-[#50B000]/70 bg-white text-[#06281E] ring-2 ring-[#50B000]/25 shadow-emerald-900/15'
+                        : isDark
+                            ? 'border-emerald-400/25 bg-[#0A2219]/90 text-white shadow-black/40'
+                            : 'border-emerald-200/90 bg-white/95 text-[#06281E] shadow-emerald-950/10'
+                        }`}
                 >
                     <span
-                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${
-                            isCadStageActive
-                                ? 'bg-[#50B000] text-white'
-                                : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
-                        }`}
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl transition-colors duration-300 ${isCadStageActive
+                            ? 'bg-[#50B000] text-white'
+                            : 'bg-emerald-500/15 text-[#50B000] dark:text-emerald-300'
+                            }`}
                     >
                         <FileCheck2 size={15} />
                     </span>
@@ -152,26 +148,23 @@ export default function HeroCommandCenter({
                 maxTilt={3.2}
                 scaleOnHover={1.005}
                 glowColor={isDark ? 'rgba(128, 208, 0, 0.14)' : 'rgba(80, 176, 0, 0.12)'}
-                className={`rounded-[28px] border p-4 shadow-2xl backdrop-blur-xl sm:p-5 ${
-                    isDark
-                        ? 'border-emerald-500/25 bg-[#081C15]/95 shadow-black/55'
-                        : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/12'
-                }`}
+                className={`rounded-[28px] border p-4 shadow-2xl backdrop-blur-xl sm:p-5 ${isDark
+                    ? 'border-emerald-500/25 bg-[#081C15]/95 shadow-black/55'
+                    : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/12'
+                    }`}
             >
                 {/* Window Header */}
                 <div
-                    className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${
-                        isDark ? 'border-emerald-500/15' : 'border-emerald-100'
-                    }`}
+                    className={`flex flex-wrap items-center justify-between gap-2 border-b pb-3 ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'
+                        }`}
                 >
                     <PublicBrandMark isDark={isDark} size="sm" subtitle={heroCopy.cardSubtitle} />
                     <div className="flex items-center gap-2">
                         <span
-                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider ${
-                                isDark
-                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                    : 'bg-emerald-100/80 text-[#3A8400]'
-                            }`}
+                            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider ${isDark
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-emerald-100/80 text-[#3A8400]'
+                                }`}
                         >
                             <span>
                                 {flowMeta.stepLabel || 'Step'} {String(currentStepIdx + 1).padStart(2, '0')}/04
@@ -192,11 +185,10 @@ export default function HeroCommandCenter({
                 <div
                     role="tablist"
                     aria-label={flowMeta.kicker || cmd.sampleTag || 'Workflow preview stages'}
-                    className={`mt-3 grid grid-cols-2 gap-1 rounded-2xl border p-1 sm:grid-cols-4 ${
-                        isDark
-                            ? 'border-emerald-500/20 bg-[#05140E]'
-                            : 'border-emerald-100 bg-[#F2F8F4]'
-                    }`}
+                    className={`mt-3 grid grid-cols-2 gap-1 rounded-2xl border p-1 sm:grid-cols-4 ${isDark
+                        ? 'border-emerald-500/20 bg-[#05140E]'
+                        : 'border-emerald-100 bg-[#F2F8F4]'
+                        }`}
                 >
                     {tabs.map((tab, idx) => {
                         const isActive = currentStepIdx === idx;
@@ -211,17 +203,16 @@ export default function HeroCommandCenter({
                                 aria-selected={isActive}
                                 aria-controls={`hero-cmd-panel-${tab.id}`}
                                 onClick={() => handleTabSelect(idx)}
-                                className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${
-                                    isActive
-                                        ? 'text-white'
-                                        : isCompleted
-                                            ? isDark
-                                                ? 'text-emerald-300 hover:text-emerald-200'
-                                                : 'text-[#3A8400] hover:text-[#2F6E00]'
-                                            : isDark
-                                                ? 'text-slate-300 hover:text-emerald-200'
-                                                : 'text-[#314A3F] hover:text-[#3A8400]'
-                                }`}
+                                className={`relative z-10 inline-flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-bold transition-colors ${isActive
+                                    ? 'text-white'
+                                    : isCompleted
+                                        ? isDark
+                                            ? 'text-emerald-300 hover:text-emerald-200'
+                                            : 'text-[#3A8400] hover:text-[#2F6E00]'
+                                        : isDark
+                                            ? 'text-slate-300 hover:text-emerald-200'
+                                            : 'text-[#314A3F] hover:text-[#3A8400]'
+                                    }`}
                             >
                                 {isActive && (
                                     <motion.span
@@ -231,15 +222,14 @@ export default function HeroCommandCenter({
                                     />
                                 )}
                                 <span
-                                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-extrabold ${
-                                        isActive
-                                            ? 'bg-white/20 text-white'
-                                            : isCompleted
-                                                ? 'bg-[#50B000] text-white'
-                                                : isDark
-                                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                                    : 'bg-emerald-100 text-[#3A8400]'
-                                    }`}
+                                    className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-extrabold ${isActive
+                                        ? 'bg-white/20 text-white'
+                                        : isCompleted
+                                            ? 'bg-[#50B000] text-white'
+                                            : isDark
+                                                ? 'bg-emerald-500/15 text-emerald-300'
+                                                : 'bg-emerald-100 text-[#3A8400]'
+                                        }`}
                                 >
                                     {isCompleted ? <CheckCircle2 size={10} /> : idx + 1}
                                 </span>
@@ -268,11 +258,10 @@ export default function HeroCommandCenter({
                             >
                                 {/* Mini Site Blueprint & Budget Banner */}
                                 <div
-                                    className={`relative overflow-hidden rounded-2xl border p-3.5 ${
-                                        isDark
-                                            ? 'border-emerald-500/25 bg-[#04130D]'
-                                            : 'border-emerald-200/80 bg-[#F2F9F4]'
-                                    }`}
+                                    className={`relative overflow-hidden rounded-2xl border p-3.5 ${isDark
+                                        ? 'border-emerald-500/25 bg-[#04130D]'
+                                        : 'border-emerald-200/80 bg-[#F2F9F4]'
+                                        }`}
                                 >
                                     {/* Subtle parcel grid SVG backdrop */}
                                     <svg
@@ -313,11 +302,10 @@ export default function HeroCommandCenter({
                                     <div className="relative z-10 flex flex-wrap items-start justify-between gap-2">
                                         <div className="min-w-0">
                                             <span
-                                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] ${
-                                                    isDark
-                                                        ? 'border-emerald-400/30 bg-[#061A13]/90 text-emerald-300'
-                                                        : 'border-emerald-200 bg-white/95 text-[#3A8400]'
-                                                }`}
+                                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.14em] ${isDark
+                                                    ? 'border-emerald-400/30 bg-[#061A13]/90 text-emerald-300'
+                                                    : 'border-emerald-200 bg-white/95 text-[#3A8400]'
+                                                    }`}
                                             >
                                                 <FolderKanban size={10} />
                                                 <span>{projectSetup.dispatchBadge || 'Step 01 • Dispatched'}</span>
@@ -326,20 +314,18 @@ export default function HeroCommandCenter({
                                                 {projectSetup.projectName || 'Highway Corridor — Phase II'}
                                             </p>
                                             <p
-                                                className={`mt-0.5 font-mono text-[10px] font-semibold ${
-                                                    isDark ? 'text-emerald-300/90' : 'text-[#3A8400]'
-                                                }`}
+                                                className={`mt-0.5 font-mono text-[10px] font-semibold ${isDark ? 'text-emerald-300/90' : 'text-[#3A8400]'
+                                                    }`}
                                             >
                                                 {projectSetup.locationTag || 'Sector 14 • Khasra 118–124'}
                                             </p>
                                         </div>
 
                                         <div
-                                            className={`rounded-xl border px-2.5 py-1.5 text-right backdrop-blur-sm ${
-                                                isDark
-                                                    ? 'border-emerald-400/25 bg-[#071D15]/90'
-                                                    : 'border-emerald-200 bg-white/95'
-                                            }`}
+                                            className={`rounded-xl border px-2.5 py-1.5 text-right backdrop-blur-sm ${isDark
+                                                ? 'border-emerald-400/25 bg-[#071D15]/90'
+                                                : 'border-emerald-200 bg-white/95'
+                                                }`}
                                         >
                                             <p className="text-[9px] font-bold uppercase tracking-wider opacity-70">
                                                 {projectSetup.budgetLabel || 'Site Scope & Budget'}
@@ -365,11 +351,10 @@ export default function HeroCommandCenter({
                                                     delay: 0.08 * idx,
                                                     ease: [0.22, 1, 0.36, 1],
                                                 }}
-                                                className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${
-                                                    isDark
-                                                        ? 'border-emerald-500/20 bg-[#05150F]'
-                                                        : 'border-emerald-100 bg-[#F8FAF9]'
-                                                }`}
+                                                className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${isDark
+                                                    ? 'border-emerald-500/20 bg-[#05150F]'
+                                                    : 'border-emerald-100 bg-[#F8FAF9]'
+                                                    }`}
                                             >
                                                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">
                                                     <Icon size={15} />
@@ -377,9 +362,8 @@ export default function HeroCommandCenter({
                                                 <div className="min-w-0 flex-1">
                                                     <p className="truncate text-xs font-bold">{item.title}</p>
                                                     <p
-                                                        className={`truncate text-[11px] ${
-                                                            isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                        }`}
+                                                        className={`truncate text-[11px] ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                            }`}
                                                     >
                                                         {item.meta}
                                                     </p>
@@ -410,11 +394,10 @@ export default function HeroCommandCenter({
                             >
                                 {/* Interactive SVG Topographic Map Canvas */}
                                 <div
-                                    className={`relative h-[184px] overflow-hidden rounded-2xl border ${
-                                        isDark
-                                            ? 'border-emerald-500/25 bg-[#04130D]'
-                                            : 'border-emerald-200/80 bg-[#F2F9F4]'
-                                    }`}
+                                    className={`relative h-[184px] overflow-hidden rounded-2xl border ${isDark
+                                        ? 'border-emerald-500/25 bg-[#04130D]'
+                                        : 'border-emerald-200/80 bg-[#F2F9F4]'
+                                        }`}
                                 >
                                     <svg
                                         viewBox="0 0 480 200"
@@ -480,11 +463,10 @@ export default function HeroCommandCenter({
 
                                     {/* Sample Label Badge */}
                                     <div
-                                        className={`pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] backdrop-blur-md ${
-                                            isDark
-                                                ? 'border-emerald-400/25 bg-[#061A13]/85 text-emerald-300'
-                                                : 'border-emerald-200 bg-white/90 text-[#3A8400]'
-                                        }`}
+                                        className={`pointer-events-none absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.16em] backdrop-blur-md ${isDark
+                                            ? 'border-emerald-400/25 bg-[#061A13]/85 text-emerald-300'
+                                            : 'border-emerald-200 bg-white/90 text-[#3A8400]'
+                                            }`}
                                     >
                                         <Navigation size={10} className="shrink-0" />
                                         <span>{heroCopy.coordLabel}</span>
@@ -513,24 +495,22 @@ export default function HeroCommandCenter({
                                                         />
                                                     )}
                                                     <span
-                                                        className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 shadow-md transition-transform duration-200 group-hover/pin:scale-110 ${
-                                                            isSelected
-                                                                ? 'scale-110 border-white bg-[#50B000] text-white shadow-emerald-600/40'
-                                                                : isDark
-                                                                    ? 'border-emerald-400/50 bg-[#0A2219] text-emerald-300'
-                                                                    : 'border-emerald-300 bg-white text-[#3A8400]'
-                                                        }`}
+                                                        className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 shadow-md transition-transform duration-200 group-hover/pin:scale-110 ${isSelected
+                                                            ? 'scale-110 border-white bg-[#50B000] text-white shadow-emerald-600/40'
+                                                            : isDark
+                                                                ? 'border-emerald-400/50 bg-[#0A2219] text-emerald-300'
+                                                                : 'border-emerald-300 bg-white text-[#3A8400]'
+                                                            }`}
                                                     >
                                                         <PinIcon size={14} />
                                                     </span>
                                                     <span
-                                                        className={`mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-bold shadow-sm transition-colors ${
-                                                            isSelected
-                                                                ? 'bg-[#06281E] text-white dark:bg-emerald-400 dark:text-[#04120D]'
-                                                                : isDark
-                                                                    ? 'bg-[#0A2219]/90 text-slate-200 ring-1 ring-emerald-500/25'
-                                                                    : 'bg-white/95 text-[#06281E] ring-1 ring-emerald-200'
-                                                        }`}
+                                                        className={`mt-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[9px] font-bold shadow-sm transition-colors ${isSelected
+                                                            ? 'bg-[#06281E] text-white dark:bg-emerald-400 dark:text-[#04120D]'
+                                                            : isDark
+                                                                ? 'bg-[#0A2219]/90 text-slate-200 ring-1 ring-emerald-500/25'
+                                                                : 'bg-white/95 text-[#06281E] ring-1 ring-emerald-200'
+                                                            }`}
                                                     >
                                                         {pin.shortLabel}
                                                     </span>
@@ -543,11 +523,10 @@ export default function HeroCommandCenter({
                                 {/* Active Pin Telemetry Dock */}
                                 {activePin && (
                                     <div
-                                        className={`rounded-2xl border p-3 ${
-                                            isDark
-                                                ? 'border-emerald-500/20 bg-[#05150F]'
-                                                : 'border-emerald-100 bg-[#F8FAF9]'
-                                        }`}
+                                        className={`rounded-2xl border p-3 ${isDark
+                                            ? 'border-emerald-500/20 bg-[#05150F]'
+                                            : 'border-emerald-100 bg-[#F8FAF9]'
+                                            }`}
                                     >
                                         <div className="flex items-start justify-between gap-2">
                                             <div className="min-w-0">
@@ -555,9 +534,8 @@ export default function HeroCommandCenter({
                                                     {activePin.title}
                                                 </p>
                                                 <p
-                                                    className={`mt-0.5 text-[11px] font-medium ${
-                                                        isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                    }`}
+                                                    className={`mt-0.5 text-[11px] font-medium ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                        }`}
                                                 >
                                                     {activePin.role} • {activePin.detail}
                                                 </p>
@@ -568,16 +546,14 @@ export default function HeroCommandCenter({
                                         </div>
                                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-emerald-500/15 pt-2">
                                             <span
-                                                className={`font-mono text-[10px] font-semibold ${
-                                                    isDark ? 'text-emerald-300' : 'text-[#3A8400]'
-                                                }`}
+                                                className={`font-mono text-[10px] font-semibold ${isDark ? 'text-emerald-300' : 'text-[#3A8400]'
+                                                    }`}
                                             >
                                                 {activePin.coords}
                                             </span>
                                             <span
-                                                className={`text-[10px] font-medium ${
-                                                    isDark ? 'text-slate-400' : 'text-slate-500'
-                                                }`}
+                                                className={`text-[10px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'
+                                                    }`}
                                             >
                                                 {cmd.mapHint}
                                             </span>
@@ -612,11 +588,10 @@ export default function HeroCommandCenter({
                                                 delay: 0.08 * idx,
                                                 ease: [0.22, 1, 0.36, 1],
                                             }}
-                                            className={`flex items-start gap-3 rounded-2xl border p-3.5 transition-colors ${
-                                                isDark
-                                                    ? 'border-emerald-500/20 bg-[#05150F] hover:border-emerald-400/35'
-                                                    : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/35'
-                                            }`}
+                                            className={`flex items-start gap-3 rounded-2xl border p-3.5 transition-colors ${isDark
+                                                ? 'border-emerald-500/20 bg-[#05150F] hover:border-emerald-400/35'
+                                                : 'border-emerald-100 bg-[#F8FAF9] hover:border-[#50B000]/35'
+                                                }`}
                                         >
                                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-[#50B000] dark:text-emerald-300">
                                                 <Icon size={17} />
@@ -632,9 +607,8 @@ export default function HeroCommandCenter({
                                                     </span>
                                                 </div>
                                                 <p
-                                                    className={`mt-1 text-[11px] leading-relaxed ${
-                                                        isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                    }`}
+                                                    className={`mt-1 text-[11px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                        }`}
                                                 >
                                                     {item.meta}
                                                 </p>
@@ -644,11 +618,10 @@ export default function HeroCommandCenter({
                                 })}
 
                                 <div
-                                    className={`mt-0.5 flex items-center justify-between rounded-xl px-3 py-2 text-[10px] font-semibold ${
-                                        isDark
-                                            ? 'bg-emerald-500/10 text-emerald-300'
-                                            : 'bg-emerald-50 text-[#3A8400]'
-                                    }`}
+                                    className={`mt-0.5 flex items-center justify-between rounded-xl px-3 py-2 text-[10px] font-semibold ${isDark
+                                        ? 'bg-emerald-500/10 text-emerald-300'
+                                        : 'bg-emerald-50 text-[#3A8400]'
+                                        }`}
                                 >
                                     <span>{heroCopy.coordLabel}</span>
                                     <span className="uppercase tracking-wider">{cmd.sampleTag}</span>
@@ -683,26 +656,24 @@ export default function HeroCommandCenter({
                                                     delay: 0.09 * idx,
                                                     ease: [0.22, 1, 0.36, 1],
                                                 }}
-                                                className={`relative flex items-start gap-3 rounded-2xl border p-3 ${
-                                                    isActive
-                                                        ? isDark
-                                                            ? 'border-emerald-400/40 bg-emerald-500/10'
-                                                            : 'border-[#50B000]/45 bg-emerald-50/75'
-                                                        : isDark
-                                                            ? 'border-emerald-500/15 bg-[#05150F]'
-                                                            : 'border-emerald-100 bg-[#F8FAF9]'
-                                                }`}
+                                                className={`relative flex items-start gap-3 rounded-2xl border p-3 ${isActive
+                                                    ? isDark
+                                                        ? 'border-emerald-400/40 bg-emerald-500/10'
+                                                        : 'border-[#50B000]/45 bg-emerald-50/75'
+                                                    : isDark
+                                                        ? 'border-emerald-500/15 bg-[#05150F]'
+                                                        : 'border-emerald-100 bg-[#F8FAF9]'
+                                                    }`}
                                             >
                                                 <span
-                                                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
-                                                        isDone
-                                                            ? 'bg-[#50B000] text-white'
-                                                            : isActive
-                                                                ? 'border-2 border-[#50B000] bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
-                                                                : isDark
-                                                                    ? 'border border-slate-600 text-slate-400'
-                                                                    : 'border border-slate-300 text-slate-500'
-                                                    }`}
+                                                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${isDone
+                                                        ? 'bg-[#50B000] text-white'
+                                                        : isActive
+                                                            ? 'border-2 border-[#50B000] bg-emerald-500/15 text-[#3A8400] dark:text-emerald-300'
+                                                            : isDark
+                                                                ? 'border border-slate-600 text-slate-400'
+                                                                : 'border border-slate-300 text-slate-500'
+                                                        }`}
                                                 >
                                                     {isDone ? <CheckCircle2 size={14} /> : idx + 1}
                                                 </span>
@@ -716,9 +687,8 @@ export default function HeroCommandCenter({
                                                         )}
                                                     </div>
                                                     <p
-                                                        className={`mt-0.5 text-[11px] leading-relaxed ${
-                                                            isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                        }`}
+                                                        className={`mt-0.5 text-[11px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                            }`}
                                                     >
                                                         {step.meta}
                                                     </p>
@@ -730,11 +700,10 @@ export default function HeroCommandCenter({
 
                                 {/* Animated Workflow Closure Progress Bar */}
                                 <div
-                                    className={`rounded-2xl border p-3 ${
-                                        isDark
-                                            ? 'border-emerald-500/20 bg-[#05150F]'
-                                            : 'border-emerald-100 bg-[#F8FAF9]'
-                                    }`}
+                                    className={`rounded-2xl border p-3 ${isDark
+                                        ? 'border-emerald-500/20 bg-[#05150F]'
+                                        : 'border-emerald-100 bg-[#F8FAF9]'
+                                        }`}
                                 >
                                     <div className="flex items-center justify-between gap-2 text-[10px] font-bold">
                                         <span className={isDark ? 'text-slate-300' : 'text-[#314A3F]'}>
@@ -763,11 +732,10 @@ export default function HeroCommandCenter({
 
                 {/* Integrated Footer Strip: Live Active Flow Handoff + Admin Panel Quick View */}
                 <div
-                    className={`mt-3 rounded-2xl border p-3 ${
-                        isDark
-                            ? 'border-emerald-500/20 bg-emerald-950/40'
-                            : 'border-emerald-200 bg-emerald-50/70'
-                    }`}
+                    className={`mt-3 rounded-2xl border p-3 ${isDark
+                        ? 'border-emerald-500/20 bg-emerald-950/40'
+                        : 'border-emerald-200 bg-emerald-50/70'
+                        }`}
                 >
                     <div className="flex items-center justify-between gap-3">
                         <div className="min-w-0">
@@ -784,9 +752,8 @@ export default function HeroCommandCenter({
                                 )}
                             </p>
                             <p
-                                className={`mt-0.5 truncate text-xs font-medium ${
-                                    isDark ? 'text-slate-200' : 'text-[#314A3F]'
-                                }`}
+                                className={`mt-0.5 truncate text-xs font-medium ${isDark ? 'text-slate-200' : 'text-[#314A3F]'
+                                    }`}
                             >
                                 {currentFlowStep ? currentFlowStep.title : heroCopy.stripText}
                             </p>

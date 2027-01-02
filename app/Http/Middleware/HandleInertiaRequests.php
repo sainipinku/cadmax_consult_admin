@@ -274,6 +274,7 @@ class HandleInertiaRequests extends Middleware
                 : null,
             'flash' => [
                 'success' => $request->session()->get('success'),
+                'account_deactivated' => $request->session()->get('account_deactivated'),
                 // 'error' => $request->session()->get('errors')
                 //     ? null
                 //     : $request->session()->get('error'),

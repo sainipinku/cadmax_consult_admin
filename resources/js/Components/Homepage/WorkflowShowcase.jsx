@@ -66,11 +66,10 @@ export default function WorkflowShowcase({
     return (
         <section
             id="workflow"
-            className={`relative overflow-hidden border-t py-20 lg:py-24 ${
-                isDark
-                    ? 'border-emerald-500/15 bg-[#04120D]'
-                    : 'border-emerald-100 bg-[#F8FAF9]'
-            }`}
+            className={`relative overflow-hidden border-t py-20 lg:py-24 ${isDark
+                ? 'border-emerald-500/15 bg-[#04120D]'
+                : 'border-emerald-100 bg-[#F8FAF9]'
+                }`}
         >
             {/* Ambient Emerald Orbs */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -78,15 +77,14 @@ export default function WorkflowShowcase({
                 <div className="absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl dark:bg-[#50B000]/10" />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mx-auto max-w-3xl text-center">
                     <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] ${
-                            isDark
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
-                        }`}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] ${isDark
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                            : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
+                            }`}
                     >
                         <span
                             aria-hidden="true"
@@ -104,9 +102,8 @@ export default function WorkflowShowcase({
                     <PixelBarPrimitive className="mt-4" widthClass="w-28" />
                     {copy.intro && (
                         <p
-                            className={`mt-4 text-base leading-relaxed ${
-                                isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                            }`}
+                            className={`mt-4 text-base leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                }`}
                         >
                             {copy.intro}
                         </p>
@@ -115,20 +112,18 @@ export default function WorkflowShowcase({
 
                 {/* Interactive 6-Node Timeline Progress Rail & Stage Summary */}
                 <div
-                    className={`mt-10 rounded-3xl border p-4 shadow-lg backdrop-blur-md sm:p-6 ${
-                        isDark
-                            ? 'border-emerald-500/25 bg-[#081C15]/90 shadow-black/35'
-                            : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/8'
-                    }`}
+                    className={`mt-10 rounded-3xl border p-4 shadow-lg backdrop-blur-md sm:p-6 ${isDark
+                        ? 'border-emerald-500/25 bg-[#081C15]/90 shadow-black/35'
+                        : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/8'
+                        }`}
                 >
                     {/* Top Row: Connected 6-Node Track */}
                     <div className="relative px-2 py-2 sm:px-4">
                         {/* Background Track */}
                         <div
                             aria-hidden="true"
-                            className={`absolute left-6 right-6 top-1/2 h-1 -translate-y-1/2 rounded-full sm:left-8 sm:right-8 ${
-                                isDark ? 'bg-emerald-500/20' : 'bg-emerald-100'
-                            }`}
+                            className={`absolute left-6 right-6 top-1/2 h-1 -translate-y-1/2 rounded-full sm:left-8 sm:right-8 ${isDark ? 'bg-emerald-500/20' : 'bg-emerald-100'
+                                }`}
                         />
                         {/* Animated Active Track Fill */}
                         <div
@@ -162,15 +157,14 @@ export default function WorkflowShowcase({
                                             />
                                         )}
                                         <span
-                                            className={`relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 font-mono text-xs font-extrabold transition-all duration-300 ${
-                                                isCurrent
-                                                    ? 'scale-110 border-white bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-lg shadow-emerald-600/35'
-                                                    : isDone
-                                                        ? 'border-[#50B000] bg-[#50B000] text-white'
-                                                        : isDark
-                                                            ? 'border-emerald-500/30 bg-[#0A1F17] text-slate-300 group-hover:border-emerald-400/60 group-hover:text-white'
-                                                            : 'border-emerald-200 bg-white text-[#314A3F] group-hover:border-[#50B000] group-hover:text-[#3A8400]'
-                                            }`}
+                                            className={`relative z-10 flex h-full w-full items-center justify-center rounded-full border-2 font-mono text-xs font-extrabold transition-all duration-300 ${isCurrent
+                                                ? 'scale-110 border-white bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-lg shadow-emerald-600/35'
+                                                : isDone
+                                                    ? 'border-[#50B000] bg-[#50B000] text-white'
+                                                    : isDark
+                                                        ? 'border-emerald-500/30 bg-[#0A1F17] text-slate-300 group-hover:border-emerald-400/60 group-hover:text-white'
+                                                        : 'border-emerald-200 bg-white text-[#314A3F] group-hover:border-[#50B000] group-hover:text-[#3A8400]'
+                                                }`}
                                         >
                                             {isDone ? <CheckCircle2 size={15} /> : nodeLabel}
                                         </span>
@@ -183,9 +177,8 @@ export default function WorkflowShowcase({
                     {/* Bottom Stage Summary & Controls */}
                     {activeStep && (
                         <div
-                            className={`mt-4 flex flex-col gap-4 border-t pt-4 md:flex-row md:items-center md:justify-between ${
-                                isDark ? 'border-emerald-500/15' : 'border-emerald-100'
-                            }`}
+                            className={`mt-4 flex flex-col gap-4 border-t pt-4 md:flex-row md:items-center md:justify-between ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'
+                                }`}
                         >
                             <div className="min-w-0 flex-1">
                                 <AnimatePresence mode="wait">
@@ -210,20 +203,18 @@ export default function WorkflowShowcase({
                                                 </span>
                                             </div>
                                             <p
-                                                className={`mt-0.5 text-xs leading-relaxed sm:text-sm ${
-                                                    isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                }`}
+                                                className={`mt-0.5 text-xs leading-relaxed sm:text-sm ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                    }`}
                                             >
                                                 {activeStep.description}
                                             </p>
                                             <div className="mt-2 flex flex-wrap gap-2">
                                                 {activeStep.owner && (
                                                     <span
-                                                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                                                            isDark
-                                                                ? 'border-emerald-500/25 bg-white/5 text-slate-200'
-                                                                : 'border-emerald-200/80 bg-[#F4FAF6] text-[#314A3F]'
-                                                        }`}
+                                                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${isDark
+                                                            ? 'border-emerald-500/25 bg-white/5 text-slate-200'
+                                                            : 'border-emerald-200/80 bg-[#F4FAF6] text-[#314A3F]'
+                                                            }`}
                                                     >
                                                         <UserCheck size={11} className="text-[#50B000]" />
                                                         <span className="opacity-70">{copy.ownerLabel}:</span>
@@ -247,11 +238,10 @@ export default function WorkflowShowcase({
                                     type="button"
                                     onClick={() => handleMove(-1)}
                                     aria-label="Previous step"
-                                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                                        isDark
-                                            ? 'border-emerald-500/25 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:text-emerald-300'
-                                            : 'border-emerald-200 bg-white text-[#314A3F] hover:border-[#50B000] hover:text-[#3A8400]'
-                                    }`}
+                                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${isDark
+                                        ? 'border-emerald-500/25 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:text-emerald-300'
+                                        : 'border-emerald-200 bg-white text-[#314A3F] hover:border-[#50B000] hover:text-[#3A8400]'
+                                        }`}
                                 >
                                     <ChevronLeft size={16} />
                                 </button>
@@ -259,11 +249,10 @@ export default function WorkflowShowcase({
                                     type="button"
                                     onClick={() => handleMove(1)}
                                     aria-label="Next step"
-                                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                                        isDark
-                                            ? 'border-emerald-500/25 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:text-emerald-300'
-                                            : 'border-emerald-200 bg-white text-[#314A3F] hover:border-[#50B000] hover:text-[#3A8400]'
-                                    }`}
+                                    className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${isDark
+                                        ? 'border-emerald-500/25 bg-white/5 text-slate-200 hover:border-emerald-400/50 hover:text-emerald-300'
+                                        : 'border-emerald-200 bg-white text-[#314A3F] hover:border-[#50B000] hover:text-[#3A8400]'
+                                        }`}
                                 >
                                     <ChevronRight size={16} />
                                 </button>
@@ -322,30 +311,28 @@ export default function WorkflowShowcase({
                                                 ? 'rgba(80, 176, 0, 0.2)'
                                                 : 'rgba(80, 176, 0, 0.14)'
                                         }
-                                        className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${
-                                            isCurrent
+                                        className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${isCurrent
+                                            ? isDark
+                                                ? 'border-emerald-400/60 bg-gradient-to-br from-[#0C271D] to-[#081B14] shadow-lg shadow-emerald-950/50 ring-1 ring-emerald-400/25'
+                                                : 'border-[#50B000]/65 bg-white shadow-lg shadow-emerald-950/10 ring-1 ring-[#50B000]/20'
+                                            : isDone
                                                 ? isDark
-                                                    ? 'border-emerald-400/60 bg-gradient-to-br from-[#0C271D] to-[#081B14] shadow-lg shadow-emerald-950/50 ring-1 ring-emerald-400/25'
-                                                    : 'border-[#50B000]/65 bg-white shadow-lg shadow-emerald-950/10 ring-1 ring-[#50B000]/20'
-                                                : isDone
-                                                    ? isDark
-                                                        ? 'border-emerald-500/35 bg-[#0A2018]'
-                                                        : 'border-emerald-200 bg-emerald-50/40 shadow-sm hover:border-[#50B000]/50 hover:bg-white'
-                                                    : isDark
-                                                        ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-emerald-400/45'
-                                                        : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/45 hover:shadow-md'
-                                        }`}
+                                                    ? 'border-emerald-500/35 bg-[#0A2018]'
+                                                    : 'border-emerald-200 bg-emerald-50/40 shadow-sm hover:border-[#50B000]/50 hover:bg-white'
+                                                : isDark
+                                                    ? 'border-emerald-500/20 bg-[#0A1F17] hover:border-emerald-400/45'
+                                                    : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/45 hover:shadow-md'
+                                            }`}
                                     >
                                         {/* Animated Top Accent Bar */}
                                         <span
                                             aria-hidden="true"
-                                            className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${
-                                                isCurrent
-                                                    ? 'admin-progress-sweep scale-x-100'
-                                                    : isDone
-                                                        ? 'scale-x-100 bg-[#50B000]'
-                                                        : 'scale-x-0 bg-gradient-to-r from-[#50B000] to-emerald-400 group-hover:scale-x-100'
-                                            }`}
+                                            className={`absolute inset-x-0 top-0 h-[3px] origin-left transition-transform duration-500 ${isCurrent
+                                                ? 'admin-progress-sweep scale-x-100'
+                                                : isDone
+                                                    ? 'scale-x-100 bg-[#50B000]'
+                                                    : 'scale-x-0 bg-gradient-to-r from-[#50B000] to-emerald-400 group-hover:scale-x-100'
+                                                }`}
                                         />
 
                                         <button
@@ -358,13 +345,12 @@ export default function WorkflowShowcase({
                                             <div className="flex items-center justify-between gap-2">
                                                 <div className="flex items-center gap-2">
                                                     <span
-                                                        className={`rounded-lg px-3 py-1 text-xs font-extrabold tracking-wider shadow-sm transition-colors ${
-                                                            isCurrent || isDone
-                                                                ? 'bg-gradient-to-r from-[#50B000] to-emerald-600 text-white'
-                                                                : isDark
-                                                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                                                    : 'bg-emerald-50 text-[#3A8400]'
-                                                        }`}
+                                                        className={`rounded-lg px-3 py-1 text-xs font-extrabold tracking-wider shadow-sm transition-colors ${isCurrent || isDone
+                                                            ? 'bg-gradient-to-r from-[#50B000] to-emerald-600 text-white'
+                                                            : isDark
+                                                                ? 'bg-emerald-500/15 text-emerald-300'
+                                                                : 'bg-emerald-50 text-[#3A8400]'
+                                                            }`}
                                                     >
                                                         {item.step}
                                                     </span>
@@ -378,13 +364,12 @@ export default function WorkflowShowcase({
                                                 </div>
 
                                                 <span
-                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${
-                                                        isCurrent
-                                                            ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20'
-                                                            : isDark
-                                                                ? 'bg-emerald-500/15 text-emerald-300'
-                                                                : 'bg-[#50B000]/12 text-[#50B000]'
-                                                    }`}
+                                                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 ${isCurrent
+                                                        ? 'bg-gradient-to-br from-[#50B000] to-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                                                        : isDark
+                                                            ? 'bg-emerald-500/15 text-emerald-300'
+                                                            : 'bg-[#50B000]/12 text-[#50B000]'
+                                                        }`}
                                                 >
                                                     <StepIcon size={19} />
                                                 </span>
@@ -394,28 +379,25 @@ export default function WorkflowShowcase({
                                                 {item.title}
                                             </h3>
                                             <p
-                                                className={`mt-2 flex-1 text-sm leading-relaxed ${
-                                                    isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                }`}
+                                                className={`mt-2 flex-1 text-sm leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                    }`}
                                             >
                                                 {item.description}
                                             </p>
 
                                             {/* Dedicated Non-Overlapping Footer Strip */}
                                             <div
-                                                className={`mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-3 ${
-                                                    isDark
-                                                        ? 'border-emerald-500/15'
-                                                        : 'border-emerald-100'
-                                                }`}
+                                                className={`mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-3 ${isDark
+                                                    ? 'border-emerald-500/15'
+                                                    : 'border-emerald-100'
+                                                    }`}
                                             >
                                                 {item.owner && (
                                                     <span
-                                                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
-                                                            isDark
-                                                                ? 'text-slate-300'
-                                                                : 'text-[#314A3F]'
-                                                        }`}
+                                                        className={`inline-flex items-center gap-1 text-[11px] font-semibold ${isDark
+                                                            ? 'text-slate-300'
+                                                            : 'text-[#314A3F]'
+                                                            }`}
                                                     >
                                                         <UserCheck
                                                             size={12}
@@ -450,11 +432,10 @@ export default function WorkflowShowcase({
                 {/* Closing Workflow CTA Strip */}
                 <div className="mt-12 flex justify-center">
                     <div
-                        className={`flex w-full max-w-3xl flex-col items-center justify-between gap-4 rounded-2xl border px-6 py-4 shadow-sm sm:flex-row ${
-                            isDark
-                                ? 'border-emerald-500/20 bg-[#081C15]/90'
-                                : 'border-emerald-200/80 bg-white'
-                        }`}
+                        className={`flex w-full max-w-3xl flex-col items-center justify-between gap-4 rounded-2xl border px-6 py-4 shadow-sm sm:flex-row ${isDark
+                            ? 'border-emerald-500/20 bg-[#081C15]/90'
+                            : 'border-emerald-200/80 bg-white'
+                            }`}
                     >
                         <p className="text-center text-sm font-bold text-[#06281E] dark:text-white sm:text-left sm:text-base">
                             {copy.readyLine}

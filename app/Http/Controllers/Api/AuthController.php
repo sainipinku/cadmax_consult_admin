@@ -248,6 +248,16 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Your account is inactive. Please contact admin.',
+                'error_code' => 'ACCOUNT_DEACTIVATED',
+            ], 403);
+        }
+
+        $activeEvaluation = app(\App\Services\Auth\AccountActiveStatusService::class)->evaluate($member);
+        if (! $activeEvaluation['active']) {
+            return response()->json([
+                'success' => false,
+                'message' => $activeEvaluation['reason'],
+                'error_code' => $activeEvaluation['code'] ?? 'ACCOUNT_DEACTIVATED',
             ], 403);
         }
 
@@ -362,6 +372,16 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Account is not active.',
+                'error_code' => 'ACCOUNT_DEACTIVATED',
+            ], 403);
+        }
+
+        $otpActiveEvaluation = app(\App\Services\Auth\AccountActiveStatusService::class)->evaluate($member);
+        if (! $otpActiveEvaluation['active']) {
+            return response()->json([
+                'success' => false,
+                'message' => $otpActiveEvaluation['reason'],
+                'error_code' => $otpActiveEvaluation['code'] ?? 'ACCOUNT_DEACTIVATED',
             ], 403);
         }
 
@@ -478,6 +498,15 @@ class AuthController extends Controller
                 'success' => false,
                 'message' => 'No account found for this phone number.',
             ], 404);
+        }
+
+        $verifyStatus = app(\App\Services\Auth\AccountActiveStatusService::class)->evaluate($member);
+        if (! $verifyStatus['active']) {
+            return response()->json([
+                'success' => false,
+                'message' => $verifyStatus['reason'],
+                'error_code' => $verifyStatus['code'] ?? 'ACCOUNT_DEACTIVATED',
+            ], 403);
         }
 
         if (! $member->otp || ! $member->otp_expire || $member->otp_expire->isPast()) {
@@ -973,6 +1002,16 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Your account is inactive. Please contact admin.',
+                'error_code' => 'ACCOUNT_DEACTIVATED',
+            ], 403);
+        }
+
+        $activeEvaluation = app(\App\Services\Auth\AccountActiveStatusService::class)->evaluate($member);
+        if (! $activeEvaluation['active']) {
+            return response()->json([
+                'success' => false,
+                'message' => $activeEvaluation['reason'],
+                'error_code' => $activeEvaluation['code'] ?? 'ACCOUNT_DEACTIVATED',
             ], 403);
         }
 

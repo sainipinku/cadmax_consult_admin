@@ -19,6 +19,8 @@ import {
     Users,
 } from 'lucide-react';
 import {
+    LivingPhotoStage,
+    OpticalDepthFrame,
     PixelBarPrimitive,
     RollButtonContent,
     SplitHeading,
@@ -129,13 +131,12 @@ function ModuleSpotlightVisual({ number, isDark }) {
                     {['Today', 'Yesterday', 'Custom'].map((chip, idx) => (
                         <span
                             key={chip}
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                idx === 0
-                                    ? 'bg-[#50B000] text-white'
-                                    : isDark
-                                        ? 'bg-white/5 text-slate-300'
-                                        : 'bg-emerald-50 text-[#3A8400]'
-                            }`}
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${idx === 0
+                                ? 'bg-[#50B000] text-white'
+                                : isDark
+                                    ? 'bg-white/5 text-slate-300'
+                                    : 'bg-emerald-50 text-[#3A8400]'
+                                }`}
                         >
                             {chip}
                         </span>
@@ -289,16 +290,14 @@ function ModuleSpotlightVisual({ number, isDark }) {
                 {steps.map((label, idx) => (
                     <div
                         key={label}
-                        className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${
-                            idx === 1 ? subtleRow : surface
-                        }`}
+                        className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 ${idx === 1 ? subtleRow : surface
+                            }`}
                     >
                         <span
-                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-                                idx < 2
-                                    ? 'bg-[#50B000] text-white'
-                                    : 'border border-[#50B000] text-[#3A8400] dark:text-emerald-300'
-                            }`}
+                            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${idx < 2
+                                ? 'bg-[#50B000] text-white'
+                                : 'border border-[#50B000] text-[#3A8400] dark:text-emerald-300'
+                                }`}
                         >
                             {idx < 2 ? <CheckCircle2 size={13} /> : idx + 1}
                         </span>
@@ -398,11 +397,10 @@ export default function FeaturesShowcase({
     return (
         <section
             id="features"
-            className={`relative overflow-hidden border-t py-20 lg:py-24 ${
-                isDark
-                    ? 'border-emerald-500/15 bg-[#04120D]'
-                    : 'border-emerald-100 bg-[#F8FAF9]'
-            }`}
+            className={`relative overflow-hidden border-t py-20 lg:py-24 ${isDark
+                ? 'border-emerald-500/15 bg-[#04120D]'
+                : 'border-emerald-100 bg-[#F8FAF9]'
+                }`}
         >
             {/* Subtle Ambient Emerald Backdrop */}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -410,15 +408,14 @@ export default function FeaturesShowcase({
                 <div className="absolute bottom-10 -left-20 h-72 w-72 rounded-full bg-emerald-400/10 blur-3xl dark:bg-[#50B000]/10" />
             </div>
 
-            <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="relative mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
                 {/* Header */}
                 <div className="mx-auto max-w-3xl text-center">
                     <span
-                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] ${
-                            isDark
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
-                        }`}
+                        className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] ${isDark
+                            ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                            : 'border-emerald-200 bg-white text-[#3A8400] shadow-sm'
+                            }`}
                     >
                         <span
                             aria-hidden="true"
@@ -436,9 +433,8 @@ export default function FeaturesShowcase({
                     <PixelBarPrimitive className="mt-4" widthClass="w-32" />
                     {copy.intro && (
                         <p
-                            className={`mt-4 text-base leading-relaxed ${
-                                isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                            }`}
+                            className={`mt-4 text-base leading-relaxed ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                }`}
                         >
                             {copy.intro}
                         </p>
@@ -450,11 +446,10 @@ export default function FeaturesShowcase({
                     <div
                         role="group"
                         aria-label={copy.badge}
-                        className={`inline-flex flex-wrap justify-center gap-1 rounded-2xl border p-1 ${
-                            isDark
-                                ? 'border-emerald-500/20 bg-[#081C15]'
-                                : 'border-emerald-200/80 bg-white shadow-sm'
-                        }`}
+                        className={`inline-flex flex-wrap justify-center gap-1 rounded-2xl border p-1 ${isDark
+                            ? 'border-emerald-500/20 bg-[#081C15]'
+                            : 'border-emerald-200/80 bg-white shadow-sm'
+                            }`}
                     >
                         {suites.map((suite) => {
                             const isActive = activeSuite === suite.id;
@@ -464,13 +459,12 @@ export default function FeaturesShowcase({
                                     type="button"
                                     aria-pressed={isActive}
                                     onClick={() => handleSuiteChange(suite.id)}
-                                    className={`relative z-10 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${
-                                        isActive
-                                            ? 'text-white'
-                                            : isDark
-                                                ? 'text-slate-300 hover:text-emerald-200'
-                                                : 'text-[#314A3F] hover:text-[#3A8400]'
-                                    }`}
+                                    className={`relative z-10 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold transition-colors sm:text-sm ${isActive
+                                        ? 'text-white'
+                                        : isDark
+                                            ? 'text-slate-300 hover:text-emerald-200'
+                                            : 'text-[#314A3F] hover:text-[#3A8400]'
+                                        }`}
                                 >
                                     {isActive && (
                                         <motion.span
@@ -486,21 +480,105 @@ export default function FeaturesShowcase({
                     </div>
                 </div>
 
+                {/* Low-Key Living Field Equipment Cinemagraph Band (Breaks Card Repetition) */}
+                {activeFeature && (
+                    <div className="mt-8">
+                        <OpticalDepthFrame
+                            tone="lowkey"
+                            badge={`FIELD TELEMETRY CINEMAGRAPH · MODULE 0${activeFeature.number}`}
+                            coordinates="GNSS RTK · TOPOGRAPHIC SYNC"
+                            caption={activeFeature.title}
+                            scaleLabel={activeFeature.tag || 'LIVE FIELD LINK'}
+                        >
+                            <div className="grid items-stretch lg:grid-cols-12">
+                                <div className="relative min-h-[260px] lg:col-span-7 lg:min-h-[330px]">
+                                    <LivingPhotoStage
+                                        src="/images/cinematic/field-team-living.jpg"
+                                        depthSrc="/images/cinematic/field-team-living-depth.jpg"
+                                        alt="Low-key twilight survey field scene showing a GNSS RTK rover pole beside a rugged topographic contour tablet"
+                                        preset="field-rover"
+                                        intensity={0.78}
+                                        className="h-full w-full"
+                                    >
+                                        <div className="flex h-full flex-col justify-between bg-gradient-to-r from-[#030B08]/25 via-transparent to-[#030B08]/65 p-5">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-[#04120D]/80 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-300 backdrop-blur-md">
+                                                    <span className="h-1.5 w-1.5 rounded-full bg-[#80D000] animate-pulse" />
+                                                    RTK LOCK · PLOTAGRAPH DEPTH
+                                                </span>
+                                                <span className="rounded-full border border-white/15 bg-[#04120D]/75 px-3 py-1 font-mono text-[10px] font-semibold text-slate-200 backdrop-blur-md tabular-nums">
+                                                    0{activeFeature.number} / 09
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="rounded-lg border border-emerald-400/30 bg-[#04120D]/80 px-2.5 py-1 font-mono text-[10px] font-semibold text-emerald-200 backdrop-blur-md">
+                                                    GPS ATTENDANCE VERIFIED
+                                                </span>
+                                                <span className="rounded-lg border border-white/15 bg-[#04120D]/75 px-2.5 py-1 font-mono text-[10px] font-semibold text-slate-200 backdrop-blur-md">
+                                                    CONTOUR TABLET SYNC
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </LivingPhotoStage>
+                                </div>
+
+                                <div className="flex flex-col justify-between border-t border-emerald-500/15 bg-[#04110C]/95 p-6 lg:col-span-5 lg:border-l lg:border-t-0 sm:p-7">
+                                    <div>
+                                        <span className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#80D000]">
+                                            {copy.spotlightLabel} · 0{activeFeature.number}
+                                        </span>
+                                        <h3 className="mt-2.5 text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+                                            {activeFeature.title}
+                                        </h3>
+                                        <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
+                                            {activeFeature.bullets.slice(0, 3).map((bullet) => (
+                                                <li key={bullet} className="flex items-start gap-2.5">
+                                                    <CheckCircle2
+                                                        size={15}
+                                                        className="mt-0.5 shrink-0 text-[#80D000]"
+                                                    />
+                                                    <span>{bullet}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+
+                                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                                        {onOpenDemo && (
+                                            <button
+                                                type="button"
+                                                onClick={onOpenDemo}
+                                                className="group sr-cta-sheen inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#50B000] to-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-900/40 transition hover:from-[#439600] hover:to-emerald-500"
+                                            >
+                                                <RollButtonContent>
+                                                    <CalendarCheck size={14} />
+                                                    <span>{copy.demoCta || 'Book a Free Demo'}</span>
+                                                </RollButtonContent>
+                                            </button>
+                                        )}
+                                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-emerald-300/75">
+                                            {activeFeature.tag}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </OpticalDepthFrame>
+                    </div>
+                )}
+
                 {/* Interactive Animated Module Spotlight Stage */}
                 {activeFeature && (
                     <div
                         ref={spotlightRef}
-                        className={`mt-8 rounded-3xl border p-5 shadow-xl backdrop-blur-md sm:p-6 ${
-                            isDark
-                                ? 'border-emerald-500/25 bg-[#081C15]/90 shadow-black/40'
-                                : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/8'
-                        }`}
+                        className={`mt-8 rounded-3xl border p-5 shadow-xl backdrop-blur-md sm:p-6 ${isDark
+                            ? 'border-emerald-500/25 bg-[#081C15]/90 shadow-black/40'
+                            : 'border-emerald-200/90 bg-white/95 shadow-emerald-950/8'
+                            }`}
                     >
                         {/* Top Selector Bar: Quick Module Pills */}
                         <div
-                            className={`flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${
-                                isDark ? 'border-emerald-500/15' : 'border-emerald-100'
-                            }`}
+                            className={`flex flex-wrap items-center justify-between gap-3 border-b pb-4 ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'
+                                }`}
                         >
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#3A8400] dark:text-emerald-400">
                                 <Sparkles size={13} />
@@ -516,13 +594,12 @@ export default function FeaturesShowcase({
                                             type="button"
                                             aria-pressed={isSelected}
                                             onClick={() => handleSelectModule(item.number, false)}
-                                            className={`h-7 min-w-[2rem] rounded-lg px-2 font-mono text-[11px] font-bold transition-all ${
-                                                isSelected
-                                                    ? 'bg-[#50B000] text-white shadow-sm'
-                                                    : isDark
-                                                        ? 'bg-white/5 text-slate-300 hover:bg-emerald-500/20 hover:text-emerald-200'
-                                                        : 'bg-emerald-50 text-[#3A8400] hover:bg-emerald-100'
-                                            }`}
+                                            className={`h-7 min-w-[2rem] rounded-lg px-2 font-mono text-[11px] font-bold transition-all ${isSelected
+                                                ? 'bg-[#50B000] text-white shadow-sm'
+                                                : isDark
+                                                    ? 'bg-white/5 text-slate-300 hover:bg-emerald-500/20 hover:text-emerald-200'
+                                                    : 'bg-emerald-50 text-[#3A8400] hover:bg-emerald-100'
+                                                }`}
                                         >
                                             0{item.number}
                                         </button>
@@ -547,21 +624,19 @@ export default function FeaturesShowcase({
                                             <ActiveIcon size={19} />
                                         </span>
                                         <span
-                                            className={`rounded-full px-3 py-1 text-xs font-bold ${
-                                                isDark
-                                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                                    : 'bg-emerald-50 text-[#3A8400]'
-                                            }`}
+                                            className={`rounded-full px-3 py-1 text-xs font-bold ${isDark
+                                                ? 'bg-emerald-500/15 text-emerald-300'
+                                                : 'bg-emerald-50 text-[#3A8400]'
+                                                }`}
                                         >
                                             {copy.modulePrefix} 0{activeFeature.number}
                                         </span>
                                         {activeFeature.tag && (
                                             <span
-                                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-                                                    isDark
-                                                        ? 'border-emerald-500/25 text-slate-300'
-                                                        : 'border-emerald-200 text-[#314A3F]'
-                                                }`}
+                                                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${isDark
+                                                    ? 'border-emerald-500/25 text-slate-300'
+                                                    : 'border-emerald-200 text-[#314A3F]'
+                                                    }`}
                                             >
                                                 {activeFeature.tag}
                                             </span>
@@ -572,9 +647,8 @@ export default function FeaturesShowcase({
                                         {activeFeature.number}. {activeFeature.title}
                                     </h3>
                                     <p
-                                        className={`mt-1.5 text-sm font-medium ${
-                                            isDark ? 'text-emerald-300' : 'text-[#3A8400]'
-                                        }`}
+                                        className={`mt-1.5 text-sm font-medium ${isDark ? 'text-emerald-300' : 'text-[#3A8400]'
+                                            }`}
                                     >
                                         {activeFeature.subtitle}
                                     </p>
@@ -583,9 +657,8 @@ export default function FeaturesShowcase({
                                         {activeFeature.bullets.slice(0, 3).map((bullet) => (
                                             <li
                                                 key={bullet}
-                                                className={`flex items-start gap-2.5 ${
-                                                    isDark ? 'text-slate-200' : 'text-[#314A3F]'
-                                                }`}
+                                                className={`flex items-start gap-2.5 ${isDark ? 'text-slate-200' : 'text-[#314A3F]'
+                                                    }`}
                                             >
                                                 <CheckCircle2
                                                     size={15}
@@ -642,24 +715,22 @@ export default function FeaturesShowcase({
                                             ? 'rgba(80, 176, 0, 0.2)'
                                             : 'rgba(80, 176, 0, 0.14)'
                                     }
-                                    className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${
-                                        isSelected
-                                            ? isDark
-                                                ? 'border-emerald-400/55 bg-gradient-to-br from-[#0C271D] to-[#081A13] shadow-lg shadow-emerald-950/50'
-                                                : 'border-[#50B000]/60 bg-white shadow-lg shadow-emerald-950/10 ring-1 ring-[#50B000]/20'
-                                            : isDark
-                                                ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/45'
-                                                : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/45 hover:shadow-md'
-                                    }`}
+                                    className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border transition-all duration-300 ${isSelected
+                                        ? isDark
+                                            ? 'border-emerald-400/55 bg-gradient-to-br from-[#0C271D] to-[#081A13] shadow-lg shadow-emerald-950/50'
+                                            : 'border-[#50B000]/60 bg-white shadow-lg shadow-emerald-950/10 ring-1 ring-[#50B000]/20'
+                                        : isDark
+                                            ? 'border-emerald-500/20 bg-[#0A1F17]/90 hover:border-emerald-400/45'
+                                            : 'border-emerald-100 bg-white shadow-sm hover:border-[#50B000]/45 hover:shadow-md'
+                                        }`}
                                 >
                                     {/* Animated Top Accent Bar */}
                                     <span
                                         aria-hidden="true"
-                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-500 ${
-                                            isSelected
-                                                ? 'scale-x-100'
-                                                : 'scale-x-0 group-hover:scale-x-100'
-                                        }`}
+                                        className={`absolute inset-x-0 top-0 h-[3px] origin-left bg-gradient-to-r from-[#50B000] via-emerald-400 to-[#80D000] transition-transform duration-500 ${isSelected
+                                            ? 'scale-x-100'
+                                            : 'scale-x-0 group-hover:scale-x-100'
+                                            }`}
                                     />
 
                                     {/* Fixed Non-Overlapping Bottom-Right Watermark */}
@@ -684,13 +755,12 @@ export default function FeaturesShowcase({
                                                     </span>
                                                 )}
                                                 <span
-                                                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${
-                                                        isSelected
-                                                            ? 'bg-[#50B000] text-white'
-                                                            : isDark
-                                                                ? 'bg-emerald-500/15 text-emerald-300'
-                                                                : 'bg-emerald-50 text-[#3A8400]'
-                                                    }`}
+                                                    className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${isSelected
+                                                        ? 'bg-[#50B000] text-white'
+                                                        : isDark
+                                                            ? 'bg-emerald-500/15 text-emerald-300'
+                                                            : 'bg-emerald-50 text-[#3A8400]'
+                                                        }`}
                                                 >
                                                     {copy.modulePrefix} 0{feature.number}
                                                 </span>
@@ -701,9 +771,8 @@ export default function FeaturesShowcase({
                                             {feature.number}. {feature.title}
                                         </h3>
                                         <p
-                                            className={`mt-1.5 text-sm font-medium ${
-                                                isDark ? 'text-emerald-300' : 'text-[#3A8400]'
-                                            }`}
+                                            className={`mt-1.5 text-sm font-medium ${isDark ? 'text-emerald-300' : 'text-[#3A8400]'
+                                                }`}
                                         >
                                             {feature.subtitle}
                                         </p>
@@ -712,9 +781,8 @@ export default function FeaturesShowcase({
                                             {feature.bullets.map((bullet) => (
                                                 <li
                                                     key={bullet}
-                                                    className={`flex items-start gap-2.5 ${
-                                                        isDark ? 'text-slate-300' : 'text-[#4B6358]'
-                                                    }`}
+                                                    className={`flex items-start gap-2.5 ${isDark ? 'text-slate-300' : 'text-[#4B6358]'
+                                                        }`}
                                                 >
                                                     <CheckCircle2
                                                         size={15}
@@ -727,11 +795,10 @@ export default function FeaturesShowcase({
 
                                         {feature.note && (
                                             <div
-                                                className={`mt-4 flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed ${
-                                                    isDark
-                                                        ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
-                                                        : 'border-amber-200/80 bg-amber-50/90 text-amber-900'
-                                                }`}
+                                                className={`mt-4 flex items-start gap-2 rounded-xl border p-3 text-xs leading-relaxed ${isDark
+                                                    ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
+                                                    : 'border-amber-200/80 bg-amber-50/90 text-amber-900'
+                                                    }`}
                                             >
                                                 <Info size={14} className="mt-0.5 shrink-0 text-amber-500" />
                                                 <span>{feature.note}</span>
@@ -740,17 +807,15 @@ export default function FeaturesShowcase({
 
                                         {/* Card Interactive Footer */}
                                         <div
-                                            className={`mt-5 flex items-center justify-between gap-2 border-t pt-3.5 ${
-                                                isDark ? 'border-emerald-500/15' : 'border-emerald-100'
-                                            }`}
+                                            className={`mt-5 flex items-center justify-between gap-2 border-t pt-3.5 ${isDark ? 'border-emerald-500/15' : 'border-emerald-100'
+                                                }`}
                                         >
                                             {feature.tag && (
                                                 <span
-                                                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-                                                        isDark
-                                                            ? 'border-emerald-500/25 bg-white/5 text-slate-300'
-                                                            : 'border-emerald-200/80 bg-[#F4FAF6] text-[#314A3F]'
-                                                    }`}
+                                                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${isDark
+                                                        ? 'border-emerald-500/25 bg-white/5 text-slate-300'
+                                                        : 'border-emerald-200/80 bg-[#F4FAF6] text-[#314A3F]'
+                                                        }`}
                                                 >
                                                     {feature.tag}
                                                 </span>

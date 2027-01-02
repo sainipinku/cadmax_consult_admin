@@ -5,3 +5,7 @@ export { default as CountUpMetric } from './CountUpMetric';
 export { default as PixelBarPrimitive } from './PixelBarPrimitive';
 export { default as RollButtonContent } from './RollButtonContent';
 export { default as ScrollProgressCircle } from './ScrollProgressCircle';
+export { default as LivingPhotoStage } from './LivingPhotoStage';
+export { default as OpticalDepthFrame } from './OpticalDepthFrame';
+export { default as ExplodedViewStage } from './ExplodedViewStage';
+export { default as WidescreenSurveyRails } from './WidescreenSurveyRails';
