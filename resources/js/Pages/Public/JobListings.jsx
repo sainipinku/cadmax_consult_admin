@@ -673,7 +673,7 @@ function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters =
                 <meta head-key="twitter:description" name="twitter:description" content={pageDescription} />
                 <meta head-key="twitter:image" name="twitter:image" content={ogImage} />
                 <script type="application/ld+json" head-key="jsonld-0">
-                    {serializeJsonLd(buildJobsSchema(origin, pageTitle, pageDescription, initialJobs, jobsPagination, locale))}
+                    {serializeJsonLd(buildJobsSchema(origin, pageTitle, pageDescription, jobs || [], jobsPagination, locale))}
                 </script>
             </Head>
             <HomepageLayout>
@@ -792,67 +792,67 @@ function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters =
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                                         </svg>
                                     </div>
+                                    <input
+                                        id="jobs-search"
+                                        name="search"
+                                        type="text"
+                                        aria-label={t.searchLabel}
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        placeholder={t.searchPlaceholder}
+                                        className={`w-full pl-10 pr-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
+                                            isDark ? 'bg-[#04120D] border-emerald-500/25 text-white placeholder:text-slate-500' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
+                                        }`}
+                                    />
+                                </div>
 
-                                    {/* Job Type Filter */}
-                                    <select
-                                        aria-label={t.typeLabel}
-                                        value={selectedType}
-                                        onChange={(e) => setSelectedType(e.target.value)}
-                                        className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${isDark ? 'bg-[#04120D] border-emerald-500/25 text-white' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
-                                            }`}
-                                    >
-                                        <option value="">{t.allTypes}</option>
-                                        {jobTypes.map((type) => (
-                                            <option key={type} value={type}>
-                                                {type.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                                            </option>
-                                        ))}
-                                    </select>
-
-                                    {/* Main Content */}
-                                    <div id="jobs-grid-container" className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
-                                        <h2 className={`text-xl font-bold mb-6 ${textColor}`}>
-                                            {t.sectionHeading}
-                                        </h2>
-                                        {!filteredJobs || filteredJobs.length === 0 ? (
-                                            <div className={`text-center py-16 rounded-2xl border animate-fadeUp ${isDark ? 'bg-[#0A1F17] border-emerald-500/20' : 'bg-white border-emerald-100'}`}>
-                                                <Briefcase className={`w-16 h-16 mx-auto mb-4 ${subTextColor}`} />
-                                                <h3 className={`text-xl font-semibold mb-2 ${textColor}`}>{t.noJobsTitle}</h3>
-                                                <p className={`${subTextColor} mb-6`}>{t.noJobsBody}</p>
-                                                <Link
-                                                    href={localizedPath('/homepage')}
-                                                    className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white font-semibold rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors"
-                                                >
-                                                    {t.backHome}
-                                                    <ArrowRight className="w-4 h-4" />
-                                                </Link>
-                                            </div>
-                                        ) : (
-                                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                                                {filteredJobs.map((job) => (
-                                                    <div key={job.id} className="job-card-anim h-full">
-                                                        <CandidateJobCard
-                                                            job={job}
-                                                            onViewDetails={handleViewDetails}
-                                                            onApply={handleApply}
-                                                            isDark={isDark}
-                                                            isAuthenticated={isAuthenticated}
-                                                            onSaveJob={handleSaveJob}
-                                                            savedJobs={savedJobs}
-                                                        />
-                                                    </div>
-
-                                {/* Clear Filters Button */ }
-                                                    < button
-                                    onClick = {() => {
-                                                    setSearchQuery('');
-                                                setSelectedType('');
-                                                setSelectedLocation('');
-                                    }}
-                                                className="px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors font-semibold shadow-sm"
+                                {/* Job Type Filter */}
+                                <select
+                                    id="jobs-type"
+                                    name="job_type"
+                                    aria-label={t.typeLabel}
+                                    value={selectedType}
+                                    onChange={(e) => setSelectedType(e.target.value)}
+                                    className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
+                                        isDark ? 'bg-[#04120D] border-emerald-500/25 text-white' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
+                                    }`}
                                 >
-                                                {t.clearFilters}
-                                            </button>
+                                    <option value="">{t.allTypes}</option>
+                                    {jobTypes.map((type) => (
+                                        <option key={type} value={type}>
+                                            {type.replace('-', ' ').replace(/\b\w/g, (l) => l.toUpperCase())}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                {/* Location Filter */}
+                                <div className="relative">
+                                    <input
+                                        id="jobs-location"
+                                        name="location"
+                                        type="text"
+                                        aria-label={t.locationLabel}
+                                        value={selectedLocation}
+                                        onChange={(e) => setSelectedLocation(e.target.value)}
+                                        placeholder={t.locationPlaceholder}
+                                        className={`w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-[#50B000]/25 focus:border-[#50B000] focus:outline-none ${
+                                            isDark ? 'bg-[#04120D] border-emerald-500/25 text-white placeholder:text-slate-500' : 'bg-[#F8FAF9] border-emerald-200 text-[#06281E]'
+                                        }`}
+                                    />
+                                </div>
+
+                                {/* Clear Filters Button */}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearchQuery('');
+                                        setSelectedType('');
+                                        setSelectedLocation('');
+                                    }}
+                                    className="px-6 py-3 bg-gradient-to-r from-[#50B000] to-emerald-600 text-white rounded-xl hover:from-[#439600] hover:to-emerald-500 transition-colors font-semibold shadow-sm"
+                                >
+                                    {t.clearFilters}
+                                </button>
                             </div>
 
                                     {/* Active Filters Display */}
@@ -907,7 +907,7 @@ function PublicJobListingsContent({ auth, jobs, jobsPagination = null, filters =
                             </div>
 
                             {/* Main Content */}
-                            <div id="jobs-grid-container" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                            <div id="jobs-grid-container" className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
                                 <h2 className={`text-xl font-bold mb-6 ${textColor}`}>
                                     {t.sectionHeading}
                                 </h2>
